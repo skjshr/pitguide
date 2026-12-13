@@ -167,6 +167,7 @@ function readButton(reading:boolean){
 }
 function go(i:number,keepPlaying=false,keepUndo=false){
  if(i<0||i>=steps().length)return
+ const initial=!detail.firstElementChild
  if(!keepPlaying)stop()
  if(!keepUndo)clearRecentCompletion()
  work=true;index=i;time=0;document.body.classList.remove('reading')
@@ -224,8 +225,12 @@ function go(i:number,keepPlaying=false,keepUndo=false){
   if(!seekFrame)seekFrame=requestAnimationFrame(()=>{seekFrame=0;render()})
  }
  $('speed').onchange=e=>{speed=Number((e.target as HTMLSelectElement).value)}
- detail.scrollTop=0
- if(!keepPlaying)window.scrollTo(0,0)
+ // A direct link starts at the top. Forcing layout on the first insertion
+ // would block the renderer import and all six model requests.
+ if(!initial){
+  detail.scrollTop=0
+  if(!keepPlaying)window.scrollTo(0,0)
+ }
  if(!memory.available)toast('この端末で保存できないため、進捗は画面を閉じるまで保持します')
  render();sync()
 }
