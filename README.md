@@ -13,6 +13,8 @@
 | [ラジエター内板](https://pitguide.skjshr.com/triumph/daytona-675r/2014/side/?course=rad) | 7 | 7 |
 | [スクリーン・ミラー](https://pitguide.skjshr.com/triumph/daytona-675r/2014/side/?course=screen) | 2 | 2 |
 
+[トップ](https://pitguide.skjshr.com/)の[取り外し動画](https://pitguide.skjshr.com/triumph/daytona-675r/2014/side/?film=seat)と[取り付け動画](https://pitguide.skjshr.com/triumph/daytona-675r/2014/side/?film=indicator-on-r)はサイド・アンダーカウルの第1工程から開きます。3D表示の準備は動画を閉じてから始まります。動画の視聴には通信が必要です。
+
 「動画を見る」で全編、工程画面の「MP4」で選んだ箇所から再生できます。動画の選択欄で移動すると本文と注意点も追従します。動画を見ただけで作業済みにはなりません。形状・固定位置・工具の角度・動作量には推定が含まれます。実車と違う場合は作業を止めてください。
 
 [再現手順と差分ビルド](docs/reconstruction.md) に資料の集め方、部品ごとの推定と検証、映像の書き出しをまとめました。[他の外装の検証状況](docs/exterior-coverage.md) は先行版と分けて管理しています。
@@ -41,7 +43,7 @@ $env:PITGUIDE_PORT="8033"
 python tools/preview.py --side
 ```
 
-別のターミナルで `node test/collection.mjs` を実行するとローカル8033で全コースの「準備」、動画、説明、3D再生と再開を検証します。従来の車種選択の生成には履歴の `b547cdd` が必要です。配信する31ファイルは `.local/side-release/files.json` が示すものに限ります。テスト用ファイル、マニフェスト、未確認のコースは配信しません。
+別のターミナルで `node test/collection.mjs` を実行するとローカル8033で全コースの「準備」、動画、説明、3D再生と再開を検証します。車種選択画面は `public/garage.html` から生成し、動画リンクは先頭コースの取り外し・取り付けの第1工程を参照します。`$env:PITGUIDE_URL="http://127.0.0.1:8033/triumph/daytona-675r/2014/side/"` を指定して `node test/garage-film.mjs` を実行すると、ローカルのトップから動画の再生、進捗保持、動画を閉じた後の3D復帰を検査できます。配信する31ファイルは `.local/side-release/files.json` が示すものに限ります。テスト用ファイル、マニフェスト、未確認のコースは配信しません。
 
 このビルドでは操作画面の `bench.js`、共有データの `chunk-*.js`、Three.jsを含む `studio-*.js`、車体の形状を計算する `frame-*.js` を分けます。車体の座標・頂点色・法線はWeb Workerで準備します。Workerを起動できない場合は画面側で同じ計算を行います。通常の手順では描画コードと車体データを並行取得します。動画直通リンクでは閉じてから両方の取得を始めます。再生成時はHTML、JS、サービスワーカーを同じビルドから配信してください。`node test/cad-fallback.mjs` は8033のプレビューで通常時とWorkerを遮断した場合の描画を比較します。3D表示後にオフライン保存が完了したかを「資料」で確認できます。動画の再生には通信が必要です。
 
