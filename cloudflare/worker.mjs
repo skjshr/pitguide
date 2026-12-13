@@ -1,5 +1,6 @@
 const host = 'pitguide.skjshr.com'
 const garage = '/triumph/daytona-675r/2014/'
+const openingGuide = ''
 const chunk = 690000
 const staticWindow = 3
 function reject(status, extra = {}) {
@@ -31,7 +32,12 @@ export default {
   if (file==='index.html' && req.headers.get('Sec-Fetch-Mode')==='navigate' &&
       !url.searchParams.has('film') && !req.headers.has('Range')) {
     const studio=Object.keys(files).find(name=>/^studio-[A-Z0-9]{8}\.js$/.test(name))
-    if(studio)headers.set('Link','<'+garage+studio+'>; rel=modulepreload; as=script; fetchpriority=low')
+    // Only the explicit first course starts at removal step one. The menu
+    // may resume a different course or installation saved on this device.
+    const opening='media/open-off.webp'
+    if(openingGuide && url.searchParams.get('guide')===openingGuide && Object.hasOwn(files,opening))
+      headers.append('Link','<'+garage+opening+'>; rel=preload; as=image; fetchpriority=high')
+    if(studio)headers.append('Link','<'+garage+studio+'>; rel=modulepreload; as=script; fetchpriority=low')
   }
   if (req.headers.get('If-None-Match')===headers.get('ETag')) return new Response(null,{status:304,headers})
   let lo=0,hi=size-1,status=200
