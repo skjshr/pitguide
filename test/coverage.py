@@ -12,6 +12,17 @@ inspection=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(inspection)
 
 class CoverageTests(unittest.TestCase):
+    def test_left_support_is_distinct_from_the_regulator_and_the_tail_loom(self):
+        ids = ['battery', 'harnessL', 'regL', 'tailLoomC', 'seatLockDetail']
+        def electrical():
+            audit = inspection.coverage_report({'parts':[{'id': key} for key in ids]})
+            self.assertEqual(audit['unclassified_ids'], [])
+            return next(g for g in audit['groups'] if g['id']=='service-electrical')
+        self.assertIn('^regulatorBracketL$', electrical()['missing_required'])
+        ids.append('regulatorBracketL')
+        self.assertEqual(electrical()['missing_required'], [])
+        self.assertEqual(inspection.identify('regulatorBracketL')['profile'], 'layout')
+
     def test_radiator_is_estimated_and_explicitly_unmeasured(self):
         result=inspection.identify('radiator')
         self.assertEqual(result['profile'],'installation estimate')

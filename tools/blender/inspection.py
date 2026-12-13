@@ -28,6 +28,9 @@ EVIDENCE=[
     ('upper|lower|rib|sill|ventBack|duct', '16.27–16.30', 'right profile', 'depth, return lips, thickness, reverse surface'),
     ('flange|hooks|slotBridge|backing|stud|receiver|guard|belly', '16.27–16.30', 'layout', 'location, depth, release clearance'),
     ('radUpper|radLower|trim|reg|harness|blinker|loom', '16.27–16.30', 'layout', 'depth, routing and connectors'),
+    ('regulatorBracket', '16.29, 17.29', 'layout', 'T1300048 folded shape, contact faces, bend angles and holes are estimates'),
+    ('seatLockDetail', '16.21–16.23', 'layout', 'cable throw, lock shape and orientation'),
+    ('tailLoom', '16.21–16.23', 'layout', 'tail lamp wiring route, slack and connector shape'),
     ('noseWing|frontMask|screen|arch|mirror', '16', 'layout', 'screen bow, lamp optics, inner walls'),
     ('seat|passenger|tail|tailBase|tailTop|tailLamp|tailTongue|tailBody|subframe', '16', 'layout', 'lateral contours and mountings'),
     ('frontEar|front|rear|chain', '16', 'layout', 'flanges and fastener locations'),
@@ -145,7 +148,7 @@ GROUPS=[
     },
     {
         'id':'service-electrical', 'title':'Battery, connectors and service hardware', 'priority':3,
-        'required':[r'^battery$',r'^harness[LR]$',r'^reg[LR]$'],
+        'required':[r'^battery$',r'^harness[LR]$',r'^regL$',r'^regulatorBracketL$'],
         'sources':['owner-manual','service-manual','side-off-context','visual-evidence-index'],
         'reason':'Procedures establish access context; connector dimensions and hidden routes remain estimates.',
     },
@@ -153,11 +156,11 @@ GROUPS=[
 _GROUP_MEMBER_PATTERNS={
     'fairing-panels': (r'^(frontC|frontEar[LR]|flange[LR]|hooks[LR]|slotBridge[LR]|backing[LR]|trim[LR]|guard[LR])$',),
     'front-lighting': (r'^(frontC|frontEar[LR]|cockpit|indicator[LR])$',),
-    'tail-seat': (r'^(tailL|tailR|tailTongue[LR]|tailTopC|tailBaseC)$',),
+    'tail-seat': (r'^(tailL|tailR|tailTongue[LR]|tailTopC|tailBaseC|seatLockDetail|tailLoomC)$',),
     'engine-drive-cooling': (r'^(radUpper[LR]|radLowerC|harness[LR]|reg[LR])$',),
     'chassis-suspension': (r'^Öhlins.*fork.*$',),
     'wheels-brakes': (r'^(Front twin.*|Rear disc.*|Wheel hubs.*)$',),
-    'service-electrical': (r'^(battery.*|padbattery.*|harness[LR]|loom[LR]|reg[LR]|driver-.*|ex-.*|well-.*|(both|low|high|three|two|guard|lift|hook|trim|seat|indicator|reg)-.*)$',),
+    'service-electrical': (r'^(battery.*|padbattery.*|harness[LR]|loom[LR]|regL|regulatorBracketL|tailLoomC|driver-.*|ex-.*|well-.*|(both|low|high|three|two|guard|lift|hook|trim|seat|indicator|reg)-.*)$',),
 }
 GROUP_BY_ID={g['id']:g for g in GROUPS}
 def identify(name):
