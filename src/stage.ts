@@ -126,7 +126,7 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
  })
  const c=ink.getContext('2d')!
  let w=0,h=0,frame:State|null=null,manual=false,selected=-1,flip=false,ghost=false,cut=false
- let mode='',part='',fixed:Shot|null=null,click:[number,number]=[0,0]
+ let mode='',part='',fixed:Shot|null=null
  let locator=false
  let inspection:Diagram|null=null
  const pointer=new T.Vector2(),ray=new T.Raycaster()
@@ -727,9 +727,21 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
  function choose(index:number){
   selected=selected===index?-1:index;manual=false;fixed=null;change(selected);draw()
  }
- canvas.addEventListener('pointerdown',e=>{click=[e.clientX,e.clientY]})
+ // A loop can finish at its starting pixel. Keep the entire gesture out
+ // of the expensive part picker once it becomes a drag or a pinch.
+ let tap:PointerEvent|null=null
+ canvas.addEventListener('pointerdown',e=>{
+  tap=e.isPrimary&&e.button===0?e:null
+ })
+ function trackTap(e:PointerEvent){
+  if(tap&&(e.pointerId!==tap.pointerId||Math.hypot(e.clientX-tap.clientX,e.clientY-tap.clientY)>5))tap=null
+ }
+ canvas.addEventListener('pointermove',trackTap)
+ canvas.addEventListener('pointercancel',()=>{tap=null})
  canvas.addEventListener('pointerup',e=>{
-  if(Math.hypot(e.clientX-click[0],e.clientY-click[1])>5)return
+  trackTap(e)
+  if(!tap)return
+  tap=null
   const b=canvas.getBoundingClientRect(),x=e.clientX-b.left,y=e.clientY-b.top
   const hit=hits.find(p=>Math.hypot(p.x-x,p.y-y)<22)
   if(hit){choose(hit.index);return}
@@ -756,7 +768,7 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
   settle=window.setTimeout(()=>{
    if(!orbiting||dragging)return
    orbiting=false
-   if(resize())draw(frame,introShot)
+   if(resize())present(frame,true,poseTarget())
   },180)
  }
  control.addEventListener('start',()=>{dragging=true;manual=true;fixed=null;change()})
