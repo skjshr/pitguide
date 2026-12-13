@@ -138,10 +138,64 @@ try {
     await assertStep(oemPage, vehicle.id, 'lamp', 'on', 'lamp-on-l', /左ウインカーを取り付ける/)
     await oemPage.screenshot({ path: path.join(evidence, 'oem-left-install.png'), fullPage: true })
 
+    // Keep the both-side recovery branch isolated from the lamp-only checks
+    // above. The opposite lamp must be the first remaining task before the
+    // side fairing may be offered for refit.
+    await checkBothSideRecovery()
+
     assert.deepEqual(errors, [], 'no uncaught page errors')
     console.log(`PASS lamp left flow; evidence: ${path.relative(project, evidence)}`)
   } finally {
     await context.close()
+  }
+
+  async function checkBothSideRecovery() {
+    assert.equal(side.off.length, 19, 'the prerequisite removal sequence has 19 steps')
+    const recoveryContext = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 })
+    try {
+      const recovery = await recoveryContext.newPage()
+      recovery.setDefaultTimeout(90_000)
+      recovery.on('pageerror', error => errors.push(error.message))
+      const route = new URL(base)
+      route.searchParams.set('guide', 'side')
+      await recovery.goto(route.href, { waitUntil: 'domcontentloaded' })
+      await recovery.locator('#loading').waitFor({ state: 'hidden' })
+      for (let i = 0; i < side.off.length; i++) await recovery.locator('[data-action="done"]').click()
+      await recovery.locator('dialog[open] [data-action="open-bench"][data-value="lamp"]').click()
+      await assertStep(recovery, vehicle.id, 'lamp', 'off', 'lamp-off-r', /右ウインカーを外す/)
+
+      // Match the saved flow: record the first lamp, dismiss its intermediate
+      // state, then finish the second removal and refit the left lamp.
+      await recovery.locator('[data-action="done"]').click()
+      await recovery.locator('dialog[open] [data-action="close"]').click()
+      await recovery.locator('.nav [data-action="jump"]').click()
+      await recovery.locator('[data-action="done"]').click()
+      await recovery.locator('dialog[open] [data-action="bench-refit"]').click()
+      await assertStep(recovery, vehicle.id, 'lamp', 'on', 'lamp-on-l', /左ウインカーを取り付ける/)
+
+      await recovery.locator('[data-action="done"]').click()
+      const pending = recovery.locator('dialog[open]')
+      await pending.waitFor({ state: 'visible' })
+      assert.equal(await pending.locator('[data-action="base-guide"]').count(), 0,
+        'do not offer fairing refit while the opposite lamp is still out')
+      assert.match(await pending.innerText(), /反対側の取り付けが未確認/)
+      const firstMissing = pending.locator('[data-action="jump"]')
+      assert.match(await firstMissing.innerText(), /右側の取り付けを確認/,
+        'the completion sheet directs the user to the incomplete opposite side')
+      await firstMissing.click()
+      await assertStep(recovery, vehicle.id, 'lamp', 'on', 'lamp-on-r', /右ウインカーを取り付ける/)
+
+      await recovery.locator('[data-action="done"]').click()
+      await recovery.locator('dialog[open] [data-action="base-guide"][data-value="on"]').click()
+      await assertStep(recovery, vehicle.id, 'side', 'on', side.on[0],
+        new RegExp(escapeRegExp(procedures.steps.find(step => step.id === side.on[0]).title)))
+      const saved = await readProgress(recovery, vehicle.id)
+      assert.equal(Object.values(saved.done).filter(Boolean).length, 23,
+        'nineteen cowl removals, two lamp removals and two lamp refits are recorded')
+      assert.equal(saved.last.step, side.on[0], 'return at the first incomplete fairing installation step')
+    } finally {
+      await recoveryContext.close()
+    }
   }
 } finally {
   await browser.close()

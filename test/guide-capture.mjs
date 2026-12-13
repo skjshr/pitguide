@@ -105,7 +105,7 @@ try {
     process.stdout.write(`PASS ${course.key}: ${course.off.length}/${course.on.length} chapter IDs\n`)
   }
 
-  if (uniqueMode) assert.equal(uniqueCount, 79, 'expected 79 first-seen step IDs outside the side course')
+  if (uniqueMode) assert.equal(uniqueCount, 83, 'expected 83 first-seen step IDs outside the side course')
   await context.close()
   process.stdout.write(uniqueMode
     ? `PASS ${uniqueCount} unique chapters; 0/.5/1 JPEGs saved under ${path.relative(project, frameDir)}\n`
