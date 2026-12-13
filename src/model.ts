@@ -348,6 +348,7 @@ export async function assemble(scene:T.Scene,includeDetail=true,signal?:AbortSig
   if(a.kind==='nut')bolt.add(hardwareInstance('mirror-cap',mirrorCap))
   const tool=a.kind==='nut'?hardwareInstance('mirror-socket',mirrorSocket):hardwareInstance('driver-'+a.kind,()=>driver(a.kind as 'screw'|'rivet'|'terminal'));tool.quaternion.copy(q);scene.add(tool);tools.set(a.key,tool)
   const well=new T.Mesh(wellGeometry,wellMaterial)
+  well.userData.side=bolt.userData.side=a.side
   well.quaternion.copy(q);add('well-'+a.key,'hole',well,home)
  }
  const detail=await detailModel

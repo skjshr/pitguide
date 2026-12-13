@@ -11,6 +11,9 @@ await mkdir(out,{recursive:true})
 const bundle=path.join(out,'workshop-view.mjs')
 await build({entryPoints:[path.join(root,'src/workshop-view.ts')],outfile:bundle,bundle:true,format:'esm',platform:'node',external:['three']})
 const {workshopView}=await import(pathToFileURL(bundle).href+'?v='+Date.now())
+const hookModule=path.join(out,'hook-backdrop.mjs')
+await build({entryPoints:[path.join(root,'src/hook-backdrop.ts')],outfile:hookModule,bundle:true,format:'esm',platform:'node'})
+const {hookBackdrop}=await import(pathToFileURL(hookModule).href+'?v='+Date.now())
 const overview=path.join(out,'overview.mjs')
 await build({entryPoints:[path.join(root,'src/overview.ts')],outfile:overview,bundle:true,format:'esm',platform:'node',external:['three']})
 const {overviewBatches}=await import(pathToFileURL(overview).href+'?v='+Date.now())
@@ -324,3 +327,58 @@ console.log('PASS workshop-view: orthographic culling, selective batches, pose c
  workshopView(scene,camera)(renderer,undefined,false)
 }
 console.log('PASS workshop-view: hook material pairing, uniform refresh, exception restoration, and disposal')
+
+// The automatic hook cutaway hides cockpit/far-side clutter only while its
+// guided draw runs. Preserve the target side's hooks, bridge, wiring and
+// retained context, and restore even meshes that were initially invisible.
+{
+ const makePiece=(id,group,side)=>{
+  const mesh=new T.Group();mesh.userData={pid:id,group}
+  if(side)mesh.userData.side=side
+  return {id,group,mesh,home:new T.Vector3()}
+ }
+ const pieces=[
+  makePiece('cockpit','frame'),makePiece('screenC','screen'),
+  makePiece('hooksR','side'),makePiece('hooksL','side'),
+  makePiece('slotBridgeR','nose'),makePiece('slotBridgeL','nose'),
+  makePiece('harnessR','side'),makePiece('harnessL','side'),
+  makePiece('loomR','frame'),makePiece('loomL','frame'),
+  makePiece('upperR','side'),makePiece('upperL','side'),
+  makePiece('noseWingR','nose'),makePiece('noseWingL','nose'),
+  makePiece('blinkerR','indicator'),makePiece('blinkerL','indicator'),
+  makePiece('receiverR','frame'),makePiece('receiverL','frame'),
+  makePiece('studR','side'),makePiece('studL','side'),
+  makePiece('panel-coupler-r','connector','R'),makePiece('panel-coupler-l','connector','L'),
+  makePiece('regL','side'),makePiece('regulatorBracketL','side'),
+  makePiece('three-R-0','fastener','R'),makePiece('well-three-R-0','hole','R'),
+  makePiece('frame','frame'),makePiece('tank','frame'),makePiece('engine','frame'),
+ ]
+ pieces.find(p=>p.id==='noseWingL').mesh.visible=false
+ pieces.find(p=>p.id==='engine').mesh.visible=false
+ const initial=new Map(pieces.map(p=>[p.id,p.mesh.visible]))
+ const filter=hookBackdrop(pieces)
+ const shown={
+  R:new Set(['frame','tank','hooksR','slotBridgeR','harnessR','loomR','upperR','noseWingR',
+    'blinkerR','receiverR','studR','panel-coupler-r','three-R-0','well-three-R-0']),
+  L:new Set(['frame','tank','hooksL','slotBridgeL','harnessL','loomL','upperL',
+    'blinkerL','receiverL','studL','panel-coupler-l','regL','regulatorBracketL']),
+ }
+ for(const side of ['R','L']){
+  let called=false
+  filter(side,()=>{
+   called=true
+   for(const p of pieces){
+    const expected=shown[side].has(p.id)
+    assert.equal(p.mesh.visible,expected,`${side} hook draw visibility: ${p.id}/${p.group}`)
+   }
+  })
+  assert.ok(called)
+  for(const p of pieces)assert.equal(p.mesh.visible,initial.get(p.id),`${side} normal return restores ${p.id}`)
+ }
+ assert.throws(()=>filter('R',()=>{
+  for(const p of pieces)assert.equal(p.mesh.visible,shown.R.has(p.id))
+  throw new Error('sentinel hook backdrop failure')
+ }),/sentinel hook backdrop failure/)
+ for(const p of pieces)assert.equal(p.mesh.visible,initial.get(p.id),`exception return restores ${p.id}`)
+}
+console.log('PASS workshop-view: hook backdrop filters far-side clutter and restores all original visibility')

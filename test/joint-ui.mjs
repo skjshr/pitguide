@@ -74,6 +74,21 @@ try {
       }
     }
 
+    // Compare projected text anchors rather than antialiased canvas bytes.
+    await page.addInitScript(() => {
+      const context = CanvasRenderingContext2D.prototype
+      const { fillText, clearRect } = context
+      context.clearRect = function (...args) {
+        if (this.canvas.id === 'overlay') window.jointLabels = {}
+        return clearRect.apply(this, args)
+      }
+      context.fillText = function (label, x, y, ...args) {
+        if (this.canvas.id === 'overlay' && ['フック', '受け'].includes(label)) {
+          window.jointLabels[label] = [Math.round(x), Math.round(y)]
+        }
+        return fillText.call(this, label, x, y, ...args)
+      }
+    })
     await page.goto(url, { waitUntil: 'domcontentloaded' })
     await page.locator('#loading').waitFor({ state: 'hidden', timeout: 45_000 })
     for (const [phase, rows] of Object.entries(cases)) {
@@ -91,6 +106,21 @@ try {
         await checkHeaderGeometry(`${width}px ${phase} ${row.n}`)
 
         if (row.selectHooks) {
+          // Returning from the overview must restore the same pose, arrow
+          // and callouts, even when the user has never pressed play.
+          await page.emulateMedia({ reducedMotion: 'no-preference' })
+          await seek(phase === 'on' ? 550 : 430)
+          // A slider event schedules its draw on the next animation frame.
+          await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => resolve())))
+          const overlay = () => page.evaluate(() => window.jointLabels)
+          const paused = await overlay()
+          assert.deepEqual(Object.keys(paused).sort(), ['フック', '受け'])
+          await action('map').click()
+          assert.deepEqual(await overlay(), {}, 'whole-bike view must hide joint labels')
+          await action('map').click()
+          assert.deepEqual(await overlay(), paused, 'return from map must restore the paused hook view')
+          await page.emulateMedia({ reducedMotion: 'reduce' })
+          await seek(0)
           const hooks = page.locator('.targets [data-action="focus"]')
           assert.equal(await hooks.count(), 2, `${phase} ${row.n}: both hook targets should be selectable`)
           const labels = await hooks.allInnerTexts()

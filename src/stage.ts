@@ -5,6 +5,7 @@ import {drawSupport} from './support'
 import {studioLight,drawingScale,reflectionCards} from './rendering'
 import {overviewBatches} from './overview'
 import {workshopView} from './workshop-view'
+import {hookBackdrop} from './hook-backdrop'
 import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js'
 import {RoomEnvironment} from 'three/examples/jsm/environments/RoomEnvironment.js'
 import {assemble,pos,vec,mm} from './model'
@@ -62,6 +63,7 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
  scene.environmentIntensity=.74
  room.dispose();generator.dispose()
  const model=await pending
+ const drawHook=hookBackdrop(model.pieces)
  await input?.whenVisible?.()
  const shadows=studioLight(renderer,scene,model)
  // In a loose-part inspection the normal may point straight at the floor.
@@ -225,7 +227,7 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
   // the fork from this angle. Keep its label in the close-up only.
   if(r.k==='indicator'&&selected<0&&!fixed&&(r.on?r.t<.17:r.t>.73))return
   const upperClose=!manual&&!flip&&!fixed&&(r.k==='hook'||r.k==='stud'&&r.on&&r.t<.43&&selected<0)
-   &&(introShot||selected>=0)&&hookGuide(c,project,r,w,h,Math.max(0,selected))
+   &&(introShot||selected>=0)&&hookGuide(c,project,r,w,h,Math.max(0,selected),r.k==='hook'&&!ghost&&!cut)
   // On narrow screens the four infill arrows would cross the opposite
   // rivets. Leave all numbers visible, showing the active tool axis only.
   const compact=w<=500&&selected<0&&(r.k==='low'||r.k==='high')
@@ -742,6 +744,9 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
   if(overviewDraw&&assembled()){
    overviewDraw(true)
    try{renderer.render(scene,displayCamera)}finally{overviewDraw(false)}
+  }else if(r?.k==='hook'&&!manual&&!fixed&&!flip&&!ghost&&!cut&&
+    (r.step.side==='R'||r.step.side==='L')){
+   drawHook(r.step.side,()=>interactive?renderWork(renderer,undefined,!a):renderer.render(scene,cam))
   }else if(interactive&&r&&displayCamera===cam&&!ground.visible){
    const wide=playing&&r.k==='seat'&&!flip&&!cut&&!ghost&&!a&&(cam.right-cam.left)/cam.zoom>650*mm
    const faded=(r.k==='hook'||r.k==='reg'||r.k==='indicator')&&!ghost&&!cut&&!flip&&!a
@@ -826,7 +831,9 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
   if(k==='ghost')ghost=!ghost
   if(k==='cut')cut=!cut
   if(k==='reset')reset()
-  draw()
+  // Preserve the paused guided camera and its labels when leaving an
+  // inspection view, including the reduced-motion choice made by the UI.
+  draw(frame,introShot)
  }
  function test(shot:Shot,style='',side='R'){reset();fixed=shot;mode=style;part=side;draw(null)}
  function lock(shot:Shot,area=false){fixed=shot;locator=area}

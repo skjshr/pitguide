@@ -28,8 +28,12 @@ export function slotView(r:State,lower:Shot,detail?:number,interactive=false):Sh
   at.x+=.46*delta.x/projectedUnit
   at.z+=.46*delta.z/projectedUnit
   dir.y+=.38*ease(Math.abs(delta.z)/projectedUnit,3,31)
+  // When the panel is still well behind its seat, leave space outside
+  // both ends for their labels even after the lateral gap has closed.
+  const spread=interactive&&r.on?ease(Math.abs(delta.x)/projectedUnit,10,40)*36:0
+  const extra=Math.max(spread,ease(Math.abs(delta.z)/projectedUnit,3,31)*55)
   return {center:centre.lerp(at,amount).toArray(),dir:vec(lower.dir).lerp(dir.normalize(),amount).toArray(),
-   span:T.MathUtils.lerp(lower.span,76+ease(Math.abs(delta.z)/projectedUnit,3,31)*55,amount)}
+   span:T.MathUtils.lerp(lower.span,76+extra,amount)}
  }
  const travel=ease(r.t,.43,.65)
  return {center:at.lerp(new T.Vector3(...lower.center),travel).toArray(),
@@ -46,7 +50,7 @@ function overlap(r:State){
  const {rotation,offset}=r.panelPose(r.step.side)
  return pos(x+tip,h-9,z).applyQuaternion(rotation).add(offset).x-pos(x+lip,h-5,z).x
 }
-export function hookGuide(c:CanvasRenderingContext2D,project:(p:T.Vector3)=>number[],r:State,w:number,h:number,index=0){
+export function hookGuide(c:CanvasRenderingContext2D,project:(p:T.Vector3)=>number[],r:State,w:number,h:number,index=0,names=false){
  const [x,y,z]=lugs.filter(a=>a.side===r.step.side)[index].position
  const {rotation,offset}=r.panelPose(r.step.side)
  const front=pos(x+tip,y-9,z).applyQuaternion(rotation).add(offset)
@@ -73,6 +77,33 @@ export function hookGuide(c:CanvasRenderingContext2D,project:(p:T.Vector3)=>numb
  c.moveTo(end-sign*6*d,rail-4*d);c.lineTo(end,rail);c.lineTo(end-sign*6*d,rail+4*d)
  c.lineWidth=d*4.5;c.strokeStyle='white';c.stroke()
  c.lineWidth=d*2.1;c.strokeStyle='#c61428';c.stroke()
+ // Put a short leader on each solid outside edge, leaving the slot,
+ // tracking marks and the travel arrow clear in the centre.
+ if(names){
+  const size=T.MathUtils.clamp(w*.027,11,20)
+  const facing=f>a?1:-1
+  const alpha=ease(unit*360/w,1.45,2.25)
+  const name=(p:T.Vector3,sign:number,label:string,color:string)=>{
+   const [x,y]=project(p)
+   const gap=size*1.24,width=size*(label.length+1),height=size*1.72
+   const outer=sign===1?w-x:x
+   const opacity=alpha*ease(outer-width-gap,3,14)
+   if(opacity<=0||y<height/2+54||y>h-height/2-56)return
+   const start=x+sign*gap,centre=start+sign*width/2
+   c.globalAlpha=opacity
+   c.beginPath();c.moveTo(x,y);c.lineTo(start,y)
+   c.lineWidth=4;c.strokeStyle='white';c.stroke()
+   c.lineWidth=2;c.strokeStyle=color;c.stroke()
+   c.beginPath();c.roundRect(centre-width/2,y-height/2,width,height,4)
+   c.fillStyle=color;c.fill()
+   c.lineWidth=1.5;c.strokeStyle='white';c.stroke()
+   c.font='bold '+size+'px "Yu Gothic UI",sans-serif'
+   c.textAlign='center';c.textBaseline='middle';c.fillStyle='#fff'
+   c.fillText(label,centre,y)
+  }
+  name(pos(x-2,y-8.2,z).applyQuaternion(rotation).add(offset),-facing,'フック','#a31525')
+  name(pos(x+30,y-7.5,z),facing,'受け','#095583')
+ }
  c.restore()
  return true
 }

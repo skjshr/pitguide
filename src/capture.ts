@@ -74,11 +74,14 @@ export function capture(stage:Awaited<ReturnType<typeof studio>>,gl:HTMLCanvasEl
    stage.reset()
    c.save()
    c.globalAlpha=rear
+   // Keep the second view above the working joint. A side inset would
+   // cover the left socket label as the cowl approaches the slot.
+   c.translate(1469,-259)
    c.fillStyle='#24272b';c.fillRect(32,402,387,253)
    c.fillStyle='#edf0f2';c.fillRect(35,405,381,205)
    const sw=gl.height*381/205
    c.drawImage(gl,(gl.width-sw)/2,0,sw,gl.height,35,405,381,205)
-   text('2　後ろのフックも連動',48,642,30,355)
+   text('2　後ろもカウルと一緒に動く',48,642,26,355)
    c.restore()
   }
   // Keep the three header columns disjoint even with fallback CJK fonts.
