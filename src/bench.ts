@@ -277,20 +277,26 @@ function render(){
 function stop(){playing=false;cancelAnimationFrame(request);stage?.playback(false);sync()}
 function tick(now:number){
  if(!playing)return
+ // A click can arrive after this display frame's timestamp. Keep the
+ // paused image until time actually advances and never move stamp back.
+ if(now<=stamp){request=requestAnimationFrame(tick);return}
  // A slow frame or returning from the background must not jump past an
  // entire fastener. Show the last pose, then the first pose on each repeat.
- const elapsed=Math.min(150,Math.max(0,now-stamp))
+ const elapsed=Math.min(150,now-stamp)
  stamp=now
  if(time>=1&&loop===1){
   time=0
   render()
  }else{
   time=Math.min(1,time+elapsed*speed/(duration(step(),phase)*1000))
+  const finished=time===1&&loop!==1
+  const advance=finished&&loop===2&&index+1<steps().length
+  // Render the terminal pose once at still resolution. Manual pause
+  // still restores the current pose immediately, even without a next tick.
+  if(finished&&!advance)stage?.playback(false,true)
   render()
-  if(time===1&&loop!==1){
-   if(loop===2&&index+1<steps().length)go(index+1,true)
-   else{stop();return}
-  }
+  if(advance)go(index+1,true)
+  else if(finished){stop();return}
  }
  request=requestAnimationFrame(tick)
 }

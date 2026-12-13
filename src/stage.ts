@@ -137,7 +137,7 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
  const ctx=()=>({w,h,selected,flip,ghost,cut,mode,overview:fixed===whole})
  const hits:{x:number,y:number,index:number}[]=[]
  let playing=false,introShot=false,orbiting=false,orbitFrame=0,settle=0,dragging=false
- let resizeOnPlay=false
+ let resizeOnDraw=false
  let overviewDraw:ReturnType<typeof overviewBatches>|undefined,scheduled=false,fromWork=false
  const assembled=()=>interactive&&!frame&&!inspection&&!mode&&!fixed&&!cut&&!ghost
  const pausedSeat=()=>interactive&&frame?.k==='seat'&&!frame.on&&frame.t===0&&
@@ -151,13 +151,13 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
   ink.width=Math.round(w*dpr);ink.height=Math.round(h*dpr);c.setTransform(dpr,0,0,dpr,0,0)
   return true
  }
- function playback(active:boolean){
+ function playback(active:boolean,willDraw=false){
   if(playing===active)return
   playing=active
-  // Leave the paused frame in place until the next animated pose. Resizing
-  // immediately clears WebGL and forces a redundant render before the tick.
-  resizeOnPlay=active
-  if(!active&&resize())draw(frame,introShot)
+  // Resizing clears WebGL. When a tick is about to draw, let it set the
+  // new resolution before drawing the first or last pose.
+  resizeOnDraw=active||willDraw
+  if(!resizeOnDraw&&resize())draw(frame,introShot)
  }
  function project(p:T.Vector3){
   const v=p.clone().project(cam)
@@ -401,7 +401,7 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
  const painted=new Map<T.Object3D,boolean>()
  let styleKey=''
  function draw(r:State|null=frame,intro=false,labels=true){
-  if(resizeOnPlay){resizeOnPlay=false;resize()}
+  if(resizeOnDraw){resizeOnDraw=false;resize()}
   if(!w||!h)return
   introShot=intro
   frame=r
