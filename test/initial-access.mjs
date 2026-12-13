@@ -119,9 +119,40 @@ try {
 
       await page.locator('[data-action="start"]').click()
       const firstStep = await page.locator('.text h2').innerText()
-      await page.locator('[data-action="next"]').click()
+      const nextStepButton = page.locator('[data-action="next"]')
+      await nextStepButton.focus()
+      await page.keyboard.press('Enter')
+      await page.waitForFunction(title => document.querySelector('.text h2')?.textContent !== title, firstStep)
       const selectedStep = await page.locator('.text h2').innerText()
       assert.notEqual(selectedStep, firstStep, `${url}: step navigation should work before model load`)
+      assert.equal(await page.evaluate(() => document.activeElement === document.querySelector('.text h2')), true,
+        `${url}: keyboard next should focus the new step heading`)
+
+      const backStepButton = page.locator('[data-action="back"]')
+      await backStepButton.focus()
+      await page.keyboard.press('Enter')
+      await page.waitForFunction(title => document.querySelector('.text h2')?.textContent !== title, selectedStep)
+      assert.equal(await page.locator('.text h2').innerText(), firstStep,
+        `${url}: keyboard back should restore the previous step`)
+      assert.equal(await page.evaluate(() => document.activeElement === document.querySelector('.text h2')), true,
+        `${url}: keyboard back should focus the restored step heading`)
+
+      await page.locator('[data-action="steps"]').click()
+      const stepDialog = page.getByRole('dialog', { name: '工程一覧' })
+      await stepDialog.waitFor({ state: 'visible' })
+      const currentStep = page.locator('#sheet [data-action="jump"][aria-current="step"]')
+      assert.equal(await currentStep.count(), 1,
+        `${url}: step list should expose exactly one current step`)
+      assert.equal(await currentStep.getAttribute('data-value'), '0',
+        `${url}: current step in the list should match the first procedure`)
+      const jumpSecondStep = page.locator('#sheet [data-action="jump"][data-value="1"]')
+      await jumpSecondStep.focus()
+      await page.keyboard.press('Enter')
+      await page.waitForFunction(title => document.querySelector('.text h2')?.textContent !== title, firstStep)
+      assert.equal(await page.locator('.text h2').innerText(), selectedStep,
+        `${url}: Enter on a step-list item should open its procedure`)
+      assert.equal(await page.evaluate(() => document.activeElement === document.querySelector('.text h2')), true,
+        `${url}: step-list navigation should focus the new step heading`)
       await page.locator('#step-preview').waitFor({ state: 'visible' })
       const priorSeek = await seekTo(page, 0.62)
       assert.ok(priorSeek > 0.1 && priorSeek < 0.9,
@@ -175,6 +206,7 @@ try {
         `${url}: closing the full MP4 dialog should preserve the prepared seek position`)
 
       const stepMovie = page.locator('[data-action="preview-movie"]')
+      await stepMovie.focus()
       await stepMovie.click()
       const video = page.locator('#sheet video')
       await video.waitFor({ state: 'visible' })
@@ -208,7 +240,11 @@ try {
         `${url}: video should keep progressing while CAD is released`)
       await page.locator('#sheet [data-action="close"]').click()
       assert.equal(await page.locator('#sheet').evaluate(dialog => dialog.open), false)
+      assert.equal(await page.evaluate(() => document.activeElement === document.querySelector('[data-action="preview-movie"]')), true,
+        `${url}: closing the step movie should return focus to its invocation button while CAD is pending`)
       await page.locator('#loading').waitFor({ state: 'hidden', timeout: 90_000 })
+      assert.equal(await page.evaluate(() => document.activeElement === document.querySelector('[data-action="movie"]')), true,
+        `${url}: focus on the current-step movie action should move to the MP4 control when CAD is ready`)
       await page.waitForFunction(before => window.__pitguideDrawCalls > before, drawsBeforeRelease,
         { timeout: 30_000 })
       const canvas = await page.locator('#gl').evaluate(element => ({
