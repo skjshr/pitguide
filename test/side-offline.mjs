@@ -92,6 +92,24 @@ try {
   })
   result.checks.onlineVideo = { ...media, playingAt: await video.evaluate(el => el.currentTime) }
   await shot('movie-playing-online.png')
+  // A tab still handling an old event may read after the new worker has
+  // retired its cache. A read must fall back without re-creating that cache.
+  // This browser context is disposable and has its own CacheStorage.
+  const retired = await page.evaluate(async () => {
+    const names = (await caches.keys()).filter(name => name.startsWith('pitguide-side-2014-'))
+    if (names.length !== 1) throw new Error('expected one installed guide generation')
+    const [name] = names
+    const key = new URL('bench.css', location.href)
+    const prior = await caches.match(key, { cacheName: name })
+    if (!prior || !await caches.delete(name)) throw new Error('missing guide cache')
+    const response = await fetch(key, { cache: 'reload' })
+    return {
+      sameBytes: response.ok && await response.text() === await prior.text(),
+      reopened: await caches.has(name),
+    }
+  })
+  assert.deepEqual(retired, { sameBytes: true, reopened: false })
+  result.checks.retiredCache = retired
   assert.deepEqual(pageErrors, [], 'no page errors')
   result.status = 'PASS'
 } catch (error) {

@@ -14,6 +14,7 @@ const scenarios = [
   { label: 'seat', title: 'ライダーシートを外す' },
   { label: 'right-hook', title: '右カウルのフックを後方へ抜く' },
   { label: 'left-regulator', title: '左レギュレーターのコネクター2個を外す' },
+  { label: 'left-hook', title: '左カウルのフックを後方へ抜く' },
 ]
 
 const browser = await chromium.launch({

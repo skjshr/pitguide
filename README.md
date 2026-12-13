@@ -50,7 +50,8 @@ python tools/preview.py --side
 - `node test/infill-geometry.mjs` で内板3点の形状・法線と固定点を従来の形状と照合します。実車の採寸精度を示す検査ではありません。
 - `node test/workshop-view.mjs` で視野外の判定と、動く部品や変更した材質をまとめ描画から除外できるか確認します。描画後に元の選択対象を復元するところまで検査します。
 - `node test/mobile-startup.mjs` で、回線とCPUを制限したスマホ相当の表示を3回計測します。メニューが操作できる時点と、3Dの準備が済む時点を区別します。
-- `node test/playback-perf.mjs` で、シート、右フック、左レギュレーターの接写をスマホ幅とPC幅で再生します。CPUを4倍低速にする場合はPowerShellで先に `$env:PITGUIDE_CPU_RATE='4'` を指定します。結果の `draw` はWebGLの描画があったフレーム間の時間です。ディスプレイの実測表示間隔は取得できません。
+- `node test/playback-perf.mjs` で、シート、左右フック、左レギュレーターの接写をスマホ幅とPC幅で再生します。CPUを4倍低速にする場合はPowerShellで先に `$env:PITGUIDE_CPU_RATE='4'` を指定します。結果の `draw` はWebGLの描画があったフレーム間の時間です。ディスプレイの実測表示間隔は取得できません。
+- `node test/side-offline.mjs` は使い捨てのブラウザー環境で進捗保存、オフライン再開、通信復帰後の動画、削除されたキャッシュを読み取りで作り直さないことを確認します。
 - `node test/step-pixels.mjs` は通常のローカルプレビュー専用です。`PITGUIDE_URL` に `http://127.0.0.1:8000/triumph/daytona-675r/2014/` を指定し、全描画での見た目と、画面外を省いて順送り・逆送りした見た目を全39工程の各3地点で照合します。検査用のコードはメモリ上で組み立てます。
 
 通常プレビューの車種ディレクトリ（既定ポート8000）で `node test/attachment-integrity.mjs` を実行すると、詳細GLBに含まれる子ノードの構造と車体への取り付け後の変換を照合できます。`node tools/locator.mjs` は同じ通常プレビューを使い、工程の位置表示を `.local/locator.webp` に書き出します。画像を確認してから `public/locator.webp` を更新します。
