@@ -108,6 +108,17 @@ assert.ok((await (await request('/')).text()).includes('href="'+side+'"'))
 for(const p of [side,side+'?guide=side',side+'bench.js',side+'sw.js'])assert.equal((await request(p)).status,200)
 for(const p of ['worker.mjs','files.json','side.mjs','cad.html','original.mjs','media/all.mp4','.local/'])assert.equal((await request(side+p)).status,404)
 assert.equal((await request(side,{method:'POST'})).status,405)
+const navigate={headers:{'Sec-Fetch-Mode':'navigate'}}
+for(const path of [side,side+'index.html',side+'?guide=side']){
+  const response=await request(path,navigate)
+  assert.equal(response.headers.get('vary'),'Sec-Fetch-Mode')
+  assert.equal(response.headers.get('link'),
+    '<'+side+modules[1]+'>; rel=modulepreload; as=script; fetchpriority=low')
+}
+for(const path of ['/',side+'?film=',side+'?film=fairing-hook-off-r',side+'?guide=side&film=fairing-hookin-l',side+'sw.js']){
+  assert.equal((await request(path,navigate)).headers.get('link'),null)
+}
+assert.equal((await request(side)).headers.get('link'),null,'offline install must not save a preload for film links')
 for(const file of packedCad){
   const response=await request(side+file)
   assert.equal(response.status,200,file+' GET')

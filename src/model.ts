@@ -274,6 +274,7 @@ export async function assemble(scene:T.Scene,includeDetail=true,signal?:AbortSig
   add(id,id==='seat'||id==='passenger'?'tail':'frame',id==='seat'?riderPad(geo,mat):new T.Mesh(geo,mat))
  }
  add('screenC','screen',shield())
+ const maskPatterns=new Map<string,T.BufferGeometry>()
  for(const s of [1,-1]){
   await pause()
   const side=s===1?'R':'L'
@@ -281,7 +282,7 @@ export async function assemble(scene:T.Scene,includeDetail=true,signal?:AbortSig
   add('mirror'+side,'screen',mirror(s))
   if(performance.now()>deadline)await pause()
   add('arch'+side,'nose',returnPanel(s))
-  add('noseWing'+side,'nose',mask(s))
+  add('noseWing'+side,'nose',mask(s,maskPatterns))
   if(performance.now()>deadline)await pause()
   add('loom'+side,'frame',frameHarness(s))
   add('noseWire'+side,'frame',noseLoom(s,pos)).visible=false

@@ -38,7 +38,7 @@ function finish(name:string,color:number,roughness=.38,metalness=.1){
  m.name=name
  return m
 }
-export function mask(s:number){
+export function mask(s:number,patterns?:Map<string,T.BufferGeometry>){
  const group=new T.Group()
  group.name='front mask '+(s>0?'right':'left')
  const at=(x:number,h:number,z:number)=>new T.Vector3(x-260,533-h,s*z).multiplyScalar(S)
@@ -61,6 +61,21 @@ export function mask(s:number){
  const glass=new T.MeshPhysicalMaterial({color:0xe4eeff,side:T.DoubleSide,roughness:.06,metalness:.03,transmission:.86,ior:1.48,transparent:true,opacity:.14,depthWrite:false})
  glass.name='clear cover'
  function patch(name:string,mat:T.Material,a:number,b:number,n:number,m:number,point:Surface,occlusion?:(u:number,t:number)=>number){
+  // Preserve the independently sampled intake walls. Their signed
+  // interpolation differs from a reflection after rounding to Float32.
+  const independent=name==='ram-air outer tunnel wall'||name==='ram-air upper tunnel wall'
+  const pattern=s<0&&!independent?patterns?.get(name):undefined
+  if(pattern){
+   const geo=pattern.clone()
+   const p=geo.getAttribute('position'),ix=geo.getIndex()!
+   for(let i=0;i<p.count;i++)p.setZ(i,-p.getZ(i))
+   for(let i=0;i<ix.count;i+=3){
+    const v=ix.getX(i+1);ix.setX(i+1,ix.getX(i+2));ix.setX(i+2,v)
+   }
+   geo.computeVertexNormals()
+   const mesh=new T.Mesh(geo,mat);mesh.name=name;group.add(mesh)
+   return
+  }
   const count=(n+1)*(m+1),vertices=new Float32Array(count*3),faces:number[]=[],shade=occlusion?new Float32Array(count*3):null
   for(let i=0;i<=n;i++)for(let j=0;j<=m;j++){
    const u=lerp(a,b,i/n),t=j/m,k=i*(m+1)+j,o=k*3,p=point(u,t)
@@ -74,6 +89,7 @@ export function mask(s:number){
   const geo=new T.BufferGeometry()
   if(shade)geo.setAttribute('color',new T.BufferAttribute(shade,3))
   geo.setAttribute('position',new T.BufferAttribute(vertices,3));geo.setIndex(faces);geo.computeVertexNormals()
+  if(s>0&&!independent)patterns?.set(name,geo)
   const mesh=new T.Mesh(geo,mat);mesh.name=name;group.add(mesh)
  }
  function bead(name:string,material:T.Material,radius:number,a:number,b:number,n:number,point:(u:number)=>T.Vector3){

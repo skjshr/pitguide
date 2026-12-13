@@ -25,6 +25,14 @@ export default {
     'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer',
     'X-Robots-Tag':'noindex, nofollow','Accept-Ranges':'bytes','ETag':'"'+sha+'"'
   })
+  // Start the viewer alongside the menu. Keep the hint out of chapter
+  // links and the shared HTML saved by the offline installer.
+  if (file==='index.html')headers.append('Vary','Sec-Fetch-Mode')
+  if (file==='index.html' && req.headers.get('Sec-Fetch-Mode')==='navigate' &&
+      !url.searchParams.has('film') && !req.headers.has('Range')) {
+    const studio=Object.keys(files).find(name=>/^studio-[A-Z0-9]{8}\.js$/.test(name))
+    if(studio)headers.set('Link','<'+garage+studio+'>; rel=modulepreload; as=script; fetchpriority=low')
+  }
   if (req.headers.get('If-None-Match')===headers.get('ETag')) return new Response(null,{status:304,headers})
   let lo=0,hi=size-1,status=200
   const range=req.headers.get('Range')
