@@ -128,11 +128,17 @@ function filmLinks(){
   positionPreview(thumbnail,n)
   return '<button data-action="film-at" data-value="'+id+'">'+thumbnail.outerHTML+'<b>'+pad(n+1)+'</b><span>'+label+'</span>'+icon('play')+'</button>'
  }).join('')
- return '<section class="film-links" aria-label="動画で予習"><h3>動画で予習<span>全'+guide[phase].length+'工程</span></h3>'+
+ return '<section class="film-links" aria-label="動画で予習"><h3>動画で予習<span>'+(guide.benchAfter?'作業する側を選択':'全'+guide[phase].length+'工程')+'</span></h3>'+
   '<p class="film-safety">形状や動きは推定。現車と違えば中止</p>'+buttons+'</section>'
 }
+// A detached component can be serviced on either side independently.
+const prerequisite=()=>guides.find(g=>g.key===guide.benchAfter)
+function followUp(){
+ const next=guides.find(g=>g.benchAfter===guide.key)
+ return next?btn('open-bench','取り外し後　'+next.name+'へ','arrow','course-link',next.key):''
+}
 function guideRows(){
- return guides.map((g,i)=>'<button class="menurow" data-action="select" data-value="'+i+'" aria-pressed="'+(g===guide)+'"><b>'+pad(i+1)+'</b><span>'+g.name+'</span><small>'+g[phase].length+'工程</small>'+icon('next')+'</button>').join('')
+ return guides.map((g,i)=>'<button class="menurow" data-action="select" data-value="'+i+'" aria-pressed="'+(g===guide)+'"><b>'+pad(i+1)+'</b><span>'+g.name+'</span><small>'+(g.benchAfter?'片側ずつ':g[phase].length+'工程')+'</small>'+icon('next')+'</button>').join('')
 }
 function hero(){
  textSize.disconnect()
@@ -154,13 +160,16 @@ function hero(){
  detail.innerHTML='<div class="top">'+heading+(preview?btn('prepare','準備','tool','plain'):'')+btn('oem','品番検索','search','plain')+'</div>'+
   '<div class="switch">'+(['off','on'] as const).map(p=>'<button data-action="phase" data-value="'+p+'" aria-pressed="'+(phase===p)+'">'+phaseText[p]+'</button>').join('')+'</div>'+
   (prev&&prevStep?btn('resume','再開　'+prev.name+' / '+phaseText[last!.phase]+' '+pad(prevIndex+1)+' '+prevStep.title,'rewind','resume'):'')+
-  '<div class="menus">'+(preview?filmLinks()+'<p class="preview-note">先行版　実作業は最初の工程から。形状・工具の向き・動作量は推定です。現車と違えば作業を止めてください。</p>':guideRows())+'</div><div class="bottom"><small>VIN '+vehicle.vin+'以降　/　'+vehicle.trim+'</small>'+
+  '<div class="menus">'+(preview?filmLinks()+'<p class="preview-note">'+
+   (guide.benchAfter?'カウルを外してから、作業する側だけを確認してください。':'先行版　実作業は最初の工程から。')+
+   '形状・工具の向き・動作量は推定です。現車と違えば作業を止めてください。</p>'+
+   (prerequisite()?btn('base-guide','先にカウルを外す手順へ','prev','course-link','off'):phase==='off'?followUp():''):guideRows())+'</div><div class="bottom"><small>VIN '+vehicle.vin+'以降　/　'+vehicle.trim+'</small>'+
   btn('start',guide.name+'の'+phaseText[phase]+'へ','arrow','primary')+'</div>'
  if(picked>3)action('start')?.closest('aside')?.querySelector('[aria-pressed=true].menurow')?.scrollIntoView({block:'nearest'})
  render()
 }
 function chooseGuide(g:typeof guide){
- guide=g;hero();stage?.highlight(g.key)
+ guide=g;hero();stage?.highlight(g.highlightGroup||g.key)
 }
 function readButton(reading:boolean){
  const b=action('read')!,s=step()
@@ -185,7 +194,7 @@ function go(i:number,keepPlaying=false,keepUndo=false){
  updatePreview()
  memory.visit(guide.key,phase,s.id)
  const n=steps().filter(done).length
- const label=phaseText[phase]+'　'+pad(index+1)+' / '+pad(steps().length)
+ const label=phaseText[phase]+'　'+(guide.benchAfter?'片側ずつ':pad(index+1)+' / '+pad(steps().length))
  const canUndo=recentCompletion&&recentCompletion.guide===guide.key&&recentCompletion.phase===phase&&
    (index===recentCompletion.index||index===recentCompletion.index+1)
  const counter=canUndo
@@ -195,7 +204,7 @@ function go(i:number,keepPlaying=false,keepUndo=false){
  const upperJoint=['hook','hookin','stud'].includes(s.motion)
  const orientation=upperJoint?'乗車時の'+sideText[s.side]:
   underView?'底面図　作業は横から':s.motion==='reg'?sideText[s.side]+'カウル裏':s.motion==='lift'?'左右・片側ずつ':sideText[s.side]+'　/　乗車基準'
- const hasCue=upperJoint||['both','reg','indicator','mirror','tail-08','tail-10'].includes(s.motion)
+ const hasCue=upperJoint||['both','reg','indicator','indy','mirror','tail-08','tail-10'].includes(s.motion)
  $('status').classList.toggle('upper-joint',upperJoint)
  $('status').innerHTML='<span class="plate">'+orientation+'</span>'+(hasCue?'<span class="joint-action" id="joint-action"></span>':'')
  $('views').innerHTML=(clip()?btn('movie','MP4','play','glass video-trigger'):'')+btn('reset','視点を戻す','reset','glass','',true)+btn('full','全画面','full','glass','',true)
@@ -204,6 +213,11 @@ function go(i:number,keepPlaying=false,keepUndo=false){
  '<select id="speed" aria-label="再生速度">'+[.25,.5,1,2].map(v=>'<option value="'+v+'" '+(speed===v?'selected':'')+'>'+v+'×</option>').join('')+'</select></div>'+
  '<div class="options">'+btn('loop',['単発','反復','連続'][loop],'repeat')+btn('ghost','透過','ghost')+btn('flip','裏側','flip')+btn('cut','断面','cut')+'</div>'
  const sidePicker=s.selectSide?'<div class="switch" role="group" aria-label="取り外したカウルの側">'+(['R','L'] as const).map(side=>'<button data-action="work-side" data-value="'+side+'" aria-pressed="'+(s.side===side)+'">'+sideText[side]+'カウル</button>').join('')+'</div>':''
+ const otherSide=guide.benchAfter?steps().findIndex(row=>row.side!==s.side):-1
+ const nav=otherSide>=0
+  ?btn('jump',sideText[steps()[otherSide].side]+'側を見る','','',String(otherSide))+
+   btn('done',sideText[s.side]+(done(s)?'側は確認済み':'側の完了を記録'),'check','primary')
+  :btn('back','前の工程','prev','','',true)+btn('done',done(s)?'確認済み・次へ':i===steps().length-1?'完了を記録':'確認して次へ','check','primary')+btn('next','次の工程','next','','',true)
  const connector=list.length===1&&list[0].kind==='coupler'
  const zoom=connector?'<span class="zoom-in">'+icon('zoomIn')+'接続部を拡大</span><span class="zoom-out">'+icon('zoomOut')+'拡大を解除</span>':''
  const markers=list.length?'<div class="targets'+(connector?' connector':'')+'">'+list.map((a,j)=>'<button data-action="focus" data-value="'+j+'"><b>'+(j+1)+'</b>'+sideText[a.side]+' '+a.label+zoom+'</button>').join('')+'</div>':''
@@ -218,8 +232,9 @@ function go(i:number,keepPlaying=false,keepUndo=false){
  '<p class="check">'+icon('check')+s.check+'</p>'+
  (list.some(a=>a.kind==='screw')?'<p class="tool-check">ねじ頭が傷んでいる、または工具の形やサイズを判断できないときは、回さずに作業を止めてください。</p>':'')+
  '<small>'+s.ref+'</small>'+
- '<small class="estimate">形状・位置・動作量は推定。実車と合わなければ中止。'+(s.confidence==='unverified'?' この工程は実車未検証。':'')+'</small></div>'+
- '<div class="bottom"><div class="nav">'+btn('back','前の工程','prev','','',true)+btn('done',done(s)?'確認済み・次へ':i===steps().length-1?'完了を記録':'確認して次へ','check','primary')+btn('next','次の工程','next','','',true)+'</div></div>'
+ '<small class="estimate">形状・位置・動作量は推定。実車と合わなければ中止。'+(s.confidence==='unverified'?' この工程は実車未検証。':'')+'</small>'+
+ (guide.benchAfter?btn('base-guide','カウルを外す手順へ','prev','course-link','off'):'')+'</div>'+
+ '<div class="bottom"><div class="nav">'+nav+'</div></div>'
  const content=detail.querySelector<HTMLElement>('.text')!
  if(!stage){
   if(clip())player.insertAdjacentHTML('beforeend',btn('preview-movie','この工程から動画を再生','play','primary'))
@@ -230,7 +245,7 @@ function go(i:number,keepPlaying=false,keepUndo=false){
  content.addEventListener('scroll',syncReadingCue,{passive:true})
  readButton(false)
  action('home')!.title=guide.name+'のメニューへ'
- action('back')!.disabled=i===0;action('next')!.disabled=i===steps().length-1
+ if(otherSide<0){action('back')!.disabled=i===0;action('next')!.disabled=i===steps().length-1}
  $('map').hidden=!stage;$('map').setAttribute('aria-pressed','false')
  const pt=focus(s).center
  $('map').style.setProperty('--mx',Math.min(92,Math.max(8,(pt[0]+55)/14.5))+'%')
@@ -378,13 +393,13 @@ document.addEventListener('click',async e=>{
  if(a==='oem'){
   sheet('純正品番を探す','<div class="oem-search"><input id="number-search" type="search" placeholder="品番・部品名・左右で検索" aria-label="品番・部品名・左右で検索" autocomplete="off" spellcheck="false"><label>VIN下6桁で絞り込む<input id="oem-vin" type="text" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="任意"></label><output id="oem-count" for="number-search oem-vin"></output></div>'+
    '<p class="oem-disclaimer">販売店の部品表から抜粋。左右は乗車基準で、3Dは位置の目安です。色・仕向地・現物は発注前に別途照合してください。</p><div id="oem-list"></div>')
-  lookup(modal,v||'',stage?parts(stage.model):[])
+  lookup(modal,v||'',stage&&!preview?parts(stage.model):[])
  }
  if(a==='oem-step'){
   const {guide:id,side,phase:direction,step:target}=b.dataset
   const selected=guides.find(g=>g.key===id)
   if(!selected||(side!=='L'&&side!=='R')||(direction!=='on'&&direction!=='off'))return
-  const at=selected[direction].findIndex(s=>s.id===target&&s.selectSide)
+  const at=selected[direction].findIndex(s=>s.id===target&&(s.selectSide||selected.benchAfter&&s.side===side))
   if(at<0)return
   selectedSide=side
   memory.record('view:side',side)
@@ -494,7 +509,7 @@ document.addEventListener('click',async e=>{
   if(reading)body.querySelector('.location')!.after(warning,check,tools)
   else {
    body.querySelector('.tool-check,small')!.before(warning,check)
-   ;(body.querySelector('.targets:not(.connector)')||body.querySelector('.instruction')!).after(tools)
+   ;(body.querySelector('.legend')||body.querySelector('.targets:not(.connector)')||body.querySelector('.instruction')!).after(tools)
   }
   body.scrollTop=0
   syncReadingCue()
@@ -507,6 +522,18 @@ document.addEventListener('click',async e=>{
   chooseGuide(guides[Number(v)])
   action('courses')?.focus({preventScroll:true})
  }
+ if(a==='open-bench'){
+  const next=guides.find(g=>g.key===v&&g.benchAfter===guide.key)
+  if(next){modal.close();guide=next;phase='off';go(0)}
+ }
+ if(a==='bench-refit'&&guide.benchAfter){
+  const match=guide.on.findIndex(row=>row.side===step().side)
+  if(match>=0){modal.close();phase='on';go(match)}
+ }
+ if(a==='base-guide'&&(v==='off'||v==='on')){
+  const base=prerequisite()
+  if(base){modal.close();guide=base;phase=v;go(0)}
+ }
  if(a==='phase'){phase=v as Phase;hero()}
  if(a==='resume')resume()
  if(a==='start')go(0)
@@ -518,13 +545,27 @@ document.addEventListener('click',async e=>{
   stop()
   const current=step(),wasDone=done(current)
   if(!wasDone){memory.mark(key(current),true);recentCompletion={guide:guide.key,phase,step:current.id,index}}
+  if(guide.benchAfter){
+   go(index,false,!wasDone)
+   const undo=recentCompletion?btn('undo-last','この工程の完了を取り消す','prev','undo-completion'):''
+   const pending=phase==='on'?guide.on.findIndex(row=>row.side!==current.side&&!done(row)&&
+    guide.off.some(off=>off.side===row.side&&memory.has([guide.key,'off',off.id].join('/')))):-1
+   const next=phase==='off'?btn('bench-refit',sideText[current.side]+'側の取り付けへ','arrow','primary'):
+    pending>=0?btn('jump',sideText[guide.on[pending].side]+'側の取り付けを確認','arrow','primary',String(pending)):
+     btn('base-guide','カウルの取り付けに戻る','arrow','primary','on')
+   const note=pending>=0?'反対側の取り付けが未確認です。':'反対側の記録は変わりません。'
+   sheet(sideText[current.side]+'側の'+phaseText[phase]+'を記録',undo+next+
+    '<p>'+note+(phase==='on'?'外した部品がすべて戻ってからカウルを復旧してください。':'')+'</p>')
+   return
+  }
   if(index+1<steps().length)go(index+1,false,!wasDone)
   else{
    go(index,false,!wasDone)
    const first=steps().findIndex(s=>!done(s))
    const undo=recentCompletion?btn('undo-last','この工程の完了を取り消す','prev','undo-completion'):''
    sheet(first>=0?'未確認の工程があります':phaseText[phase]+'を記録しました',
-     undo+(first>=0?btn('jump','未確認の工程へ','next','primary',String(first)):btn('finish',phase==='off'?'取り付け手順へ':'整備メニューへ','arrow','primary')))
+     undo+(first>=0?btn('jump','未確認の工程へ','next','primary',String(first)):btn('finish',phase==='off'?'取り付け手順へ':'整備メニューへ','arrow','primary'))+
+     (first<0&&phase==='off'?followUp():''))
   }
  }
  if(a==='undo-last'){
@@ -543,7 +584,7 @@ document.addEventListener('click',async e=>{
  if(a==='jump'){modal.close();go(Number(v))}
  if(a==='tray')tray()
  if(a==='focus'){if(document.body.classList.contains('reading'))action('read')!.click();stage?.choose(Number(v))}
- if(a==='accent'){const on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',String(on));if(on)stage?.highlight(guide.key);else {stage?.reset();render()}}
+ if(a==='accent'){const on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',String(on));if(on)stage?.highlight(guide.highlightGroup||guide.key);else {stage?.reset();render()}}
  if(a==='wake'){wantWake=!wantWake;await wake()}
  if(a==='full'){
   const box=$('workshop')
@@ -584,7 +625,11 @@ async function init(){
   const previous=last&&guides.find(g=>g.key===last.guide&&g[last.phase].some(s=>s.id===last.step))
   if(previous&&last){guide=previous;phase=last.phase}
  }
- if(!watch&&params.has('guide')&&requestedGuide)go(0)
+ if(!watch&&params.has('guide')&&requestedGuide){
+  if(guide.benchAfter&&params.get('phase')==='on')phase='on'
+  const at=guide.benchAfter?guide[phase].findIndex(row=>row.side===params.get('side')):0
+  go(Math.max(0,at))
+ }
  else{
   hero()
   if(watch){

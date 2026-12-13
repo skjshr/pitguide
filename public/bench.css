@@ -179,6 +179,8 @@ dialog p{line-height:1.7;margin:12px 0}.steprow{border-bottom:1px solid var(--ed
 #local-views button{border:1px solid var(--edge)}
 .cad-options button{min-width:36px;padding:0 3px}.bottom #how{width:100%}
 dialog:has(video){width:min(94vw,1050px)}dialog video{display:block;width:100%;max-height:58dvh;background:#16191e}
+.course-link{display:flex;width:100%;min-height:46px;border:1px solid var(--edge);margin-top:9px;text-align:left;white-space:normal;line-height:1.45;font-size:14px}
+.course-link span{min-width:0}
 .preview-note{font-size:13px;line-height:1.55;margin:9px 0;color:#474c54}
 .film-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 7px}
 .film-links h3{font-size:13px;line-height:17px;margin:8px 0 0;grid-column:1/-1}

@@ -9,7 +9,7 @@ const normalize=(s:string)=>s.normalize('NFKC').toLowerCase().replace(/×/g,'x')
 const guides=catalog()
 const rows=records.map(record=>{
  const side=record.side==='U'?'位置未確認':sideText[record.side as Side]
- const guide=guides.find(g=>g.key===record.guide)
+ const guide=guides.find(g=>g.key===record.guide)??guides.find(g=>g.benchAfter&&g.off.some(s=>s.partNo===record.number))
  const names=normalize([record.number,record.name,record.name.replace('フェアリング','カウル'),side,guide?.name,record.note].join(' '))
  return {record,side,guide,names}
 })
@@ -80,6 +80,20 @@ export function lookup(element:HTMLElement, query:string, parts:Part[]){
      links.before(detail)
     }
    }
+   // Resolve a detached part directly from the course master. This works
+   // before WebGL starts and on the release that has no separate CAD page.
+   if(guide?.benchAfter){
+    for(const phase of ['off','on'] as const){
+     const row=guide[phase].find(s=>s.partNo===record.number&&s.side===record.side)
+     if(!row)continue
+     const action=document.createElement('button')
+     action.type='button'
+     action.className='oem-step-link'
+     Object.assign(action.dataset,{action:'oem-step',guide:guide.key,phase,step:row.id,side:row.side})
+     action.textContent=row.title+'（カウル取り外し後）'
+     links.append(action)
+    }
+   }
    for(const id of record.pieces){
     const piece=byId.get(id)
     if(!piece)continue
@@ -107,7 +121,7 @@ export function lookup(element:HTMLElement, query:string, parts:Part[]){
     link.textContent='3D　'+piece.label
     links.append(link)
    }
-   if(guide)links.insertAdjacentHTML('beforeend',button('oem-guide',guide.name+'の手順','book','',guide.key))
+   if(guide&&!guide.benchAfter)links.insertAdjacentHTML('beforeend',button('oem-guide',guide.name+'の手順','book','',guide.key))
    const source=document.createElement('a')
    source.href=record.source
    source.target='_blank'
