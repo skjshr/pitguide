@@ -5,22 +5,22 @@ const url = process.env.PITGUIDE_URL ?? 'http://127.0.0.1:8000/triumph/daytona-6
 const parsed = new URL(url)
 assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(parsed.hostname), 'preview test must target the local site')
 assert.equal(parsed.pathname, '/triumph/daytona-675r/2014/')
-const browser = await chromium.launch({ channel: 'chromium', headless: true, args: ['--disable-gpu'] })
+const browser = await chromium.launch({ channel: 'chromium', headless: true, args: [
+  '--disable-gpu', '--use-angle=swiftshader', '--enable-unsafe-swiftshader',
+] })
 try {
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 })
-  const page = await context.newPage()
-  page.setDefaultTimeout(20_000)
-  await page.addInitScript(() => {
-    const getContext = HTMLCanvasElement.prototype.getContext
-    HTMLCanvasElement.prototype.getContext = function (type, ...args) {
-      if (type === 'webgl' || type === 'webgl2' || type === 'experimental-webgl') return null
-      return getContext.call(this, type, ...args)
-    }
+  // Install the worker from a successful online WebGL visit first. The app
+  // intentionally registers it only after the 3D studio has initialized.
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 }, deviceScaleFactor: 1,
+    serviceWorkers: 'allow',
   })
+  const page = await context.newPage()
+  page.setDefaultTimeout(90_000)
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
   await page.goto(url, { waitUntil: 'domcontentloaded' })
-  await page.waitForFunction(() => document.body.dataset.offline === 'ready', null, { timeout: 20_000 })
+  await page.waitForFunction(() => document.querySelector('#loading')?.hidden, null, { timeout: 90_000 })
 
   const mediaState = await page.evaluate(() => ({ present: 'pitMovies' in window, value: window.pitMovies ?? null }))
   assert.equal(mediaState.present, true, 'media.js must define window.pitMovies')
@@ -32,12 +32,31 @@ try {
     assert.equal(movies.phases.off.chapters.length, 19)
     assert.equal(movies.phases.on.chapters.length, 20)
 
-    // First online load installs the worker; the next load becomes controlled.
+    await page.waitForFunction(() => document.body.dataset.offline === 'ready', null, { timeout: 90_000 })
+    const registration = await page.evaluate(async () => {
+      const reg = await navigator.serviceWorker?.getRegistration()
+      return reg ? { scope: reg.scope, state: reg.active?.state } : null
+    })
+    assert.equal(registration?.state, 'activated',
+      `a successful WebGL visit registers the offline worker: ${JSON.stringify(registration)}`)
+
+    // The first successful load installs the worker; a reload is then
+    // controlled before going offline and blocking WebGL.
     await page.reload({ waitUntil: 'domcontentloaded' })
-    await page.waitForFunction(() => Boolean(navigator.serviceWorker?.controller))
+    await page.waitForFunction(() => Boolean(navigator.serviceWorker?.controller) &&
+      document.body.dataset.offline === 'ready', null, { timeout: 90_000 })
+    await page.addInitScript(() => {
+      const getContext = HTMLCanvasElement.prototype.getContext
+      HTMLCanvasElement.prototype.getContext = function (type, ...args) {
+        if (typeof type === 'string' && /^(webgl2?|experimental-webgl)$/i.test(type)) return null
+        return getContext.call(this, type, ...args)
+      }
+    })
     await context.setOffline(true)
     await page.reload({ waitUntil: 'domcontentloaded' })
-    await page.waitForFunction(() => Boolean(navigator.serviceWorker?.controller))
+    await page.waitForFunction(() => Boolean(navigator.serviceWorker?.controller) &&
+      document.body.classList.contains('text-only') && !document.querySelector('#loading')?.hidden,
+    null, { timeout: 90_000 })
     assert.ok(await page.evaluate(async () => {
       const reply = await fetch('./hero.webp', {cache:'no-store'}).catch(() => null)
       if (!reply?.ok) return false
@@ -52,7 +71,18 @@ try {
       return { ok: true, width: image.width, height: image.height }
     })
     assert.deepEqual(offlineAtlas, { ok: true, width: 3600, height: 2352 },
-      'the atlas is available from the service worker while offline')
+      'the legacy full atlas remains available offline')
+    const previewSheets = movies.previews ?? []
+    const sheetFiles = previewSheets.length ? previewSheets.map(sheet => sheet.file) : ['preview.webp']
+    const sheets = await page.evaluate(async files => Promise.all(files.map(async file => {
+      const response = await fetch('./media/' + file, { cache: 'no-store' })
+      if (!response.ok) return { file, ok: false, status: response.status }
+      const image = await createImageBitmap(await response.blob())
+      return { file, ok: true, width: image.width, height: image.height }
+    })), sheetFiles)
+    assert.ok(sheets.length > 0, 'the movie manifest supplies preview sheets')
+    assert.ok(sheets.every(sheet => sheet.ok && sheet.width === 3600),
+      `all chapter preview sheets are available offline: ${JSON.stringify(sheets)}`)
     assert.equal(await page.evaluate(() => document.createElement('canvas').getContext('webgl')), null,
       'the test blocks WebGL contexts')
 
@@ -60,12 +90,12 @@ try {
     await page.locator('[data-action="select"][data-value="0"]').click()
     await page.locator('[data-action="phase"][data-value="off"]').click()
     await page.locator('[data-action="start"]').click()
-    await checkPhase(page, 'off', movies.phases.off.chapters)
+    await checkPhase(page, 'off', movies.phases.off.chapters, previewSheets)
 
     await page.locator('[data-action="home"]').click()
     await page.locator('[data-action="phase"][data-value="on"]').click()
     await page.locator('[data-action="start"]').click()
-    await checkPhase(page, 'on', movies.phases.on.chapters)
+    await checkPhase(page, 'on', movies.phases.on.chapters, previewSheets)
 
     // Isolate the narrow, short-height fallback case: no WebGL, offline, and
     // only the final installation step completed. This combines conditions
@@ -97,7 +127,8 @@ try {
     await page.locator('[data-action="done"]').click()
     await page.waitForFunction(() => /完了\s*1/.test(document.querySelector('.readout')?.textContent ?? ''))
     await page.reload({ waitUntil: 'domcontentloaded' })
-    await page.waitForFunction(() => document.body.dataset.offline === 'ready' && Boolean(navigator.serviceWorker?.controller))
+    await page.waitForFunction(() => Boolean(navigator.serviceWorker?.controller) &&
+      document.body.classList.contains('text-only'), null, { timeout: 90_000 })
     assert.equal(await page.evaluate(() => document.createElement('canvas').getContext('webgl')), null,
       'offline no-WebGL 320x568: WebGL remains unavailable after reload')
     await page.locator('[data-action="resume"]').click()
@@ -106,14 +137,54 @@ try {
       'offline no-WebGL 320x568: completed-step count is visible after reload and resume')
 
     assert.deepEqual(errors, [], 'no uncaught page errors while WebGL is unavailable')
-    process.stdout.write('checked preview atlas offline access and 320x568 no-WebGL read/complete/reload path\n')
+    process.stdout.write('checked online worker installation, offline no-WebGL 39-step preview access, and 320x568 progress resume\n')
     await context.close()
+
+    // A separate fresh context verifies the actual no-WebGL-first-visit
+    // fallback: it must show the preview online without registering the SW
+    // and issuing a second wave of CAD requests through its installer.
+    const fallbackContext = await browser.newContext({
+      viewport: { width: 390, height: 844 }, deviceScaleFactor: 1,
+      serviceWorkers: 'allow',
+    })
+    const fallbackPage = await fallbackContext.newPage()
+    fallbackPage.setDefaultTimeout(90_000)
+    const cadRequests = new Map()
+    fallbackPage.on('request', request => {
+      const pathname = new URL(request.url()).pathname
+      if (pathname.includes('/cad/')) cadRequests.set(pathname, (cadRequests.get(pathname) ?? 0) + 1)
+    })
+    await fallbackPage.addInitScript(() => {
+      const getContext = HTMLCanvasElement.prototype.getContext
+      HTMLCanvasElement.prototype.getContext = function (type, ...args) {
+        if (typeof type === 'string' && /^(webgl2?|experimental-webgl)$/i.test(type)) return null
+        return getContext.call(this, type, ...args)
+      }
+    })
+    const directStep = new URL(url)
+    directStep.searchParams.set('guide', 'side')
+    await fallbackPage.goto(directStep.href, { waitUntil: 'domcontentloaded' })
+    await fallbackPage.locator('#step-preview').waitFor({ state: 'visible', timeout: 90_000 })
+    await fallbackPage.waitForFunction(() => document.body.classList.contains('text-only'))
+    assert.equal(await fallbackPage.evaluate(async () => Boolean(await navigator.serviceWorker?.getRegistration())),
+      false, 'a new no-WebGL-first visit must not register the worker')
+    const fallbackImage = await fallbackPage.locator('#step-preview').evaluate(el => getComputedStyle(el).backgroundImage)
+    assert.match(fallbackImage, /(?:open-off|preview)\.webp/, 'the opening chapter preview appears online without WebGL')
+    assert.ok(cadRequests.size > 0, 'the failed 3D attempt may start CAD requests before aborting')
+    assert.ok([...cadRequests.values()].every(count => count === 1),
+      `no second CAD request wave after the WebGL failure: ${JSON.stringify([...cadRequests])}`)
+    await fallbackPage.waitForTimeout(250)
+    assert.ok([...cadRequests.values()].every(count => count === 1),
+      `CAD requests remain single after fallback settles: ${JSON.stringify([...cadRequests])}`)
+    assert.deepEqual(await fallbackPage.evaluate(() => navigator.serviceWorker?.controller ?? null), null,
+      'no-WebGL-first fallback remains uncontrolled')
+    await fallbackContext.close()
   }
 } finally {
   await browser.close()
 }
 
-async function checkPhase(page, phase, chapters) {
+async function checkPhase(page, phase, chapters, previewSheets = []) {
   for (let index = 0; index < chapters.length; index++) {
     const chapter = chapters[index]
     const preview = page.locator('#step-preview')
@@ -126,13 +197,18 @@ async function checkPhase(page, phase, chapters) {
       const style = getComputedStyle(element)
       return { image: style.backgroundImage, position: style.backgroundPosition }
     })
-    const atlasIndex = (phase === 'off' ? 0 : 19) + index
+    const globalIndex = (phase === 'off' ? 0 : 19) + index
+    const sheet = previewSheets.find(item => item.tiles.includes(globalIndex))
+    const atlasIndex = sheet ? sheet.tiles.indexOf(globalIndex) : globalIndex
+    const rows = sheet ? Math.ceil(sheet.tiles.length / 5) : 8
     const column = atlasIndex % 5
     const row = Math.floor(atlasIndex / 5)
     const expectedX = column * 25
-    const expectedY = row * 100 / 7
+    const expectedY = row * 100 / Math.max(1, rows - 1)
     const positions = actual.position.split(/\s+/).map(value => Number.parseFloat(value))
-    assert.match(actual.image, /preview\.webp/, `${phase} chapter ${index}: preview atlas is the background`)
+    const expectedFile = sheet?.file ?? 'preview.webp'
+    assert.match(actual.image, new RegExp(expectedFile.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')),
+      `${phase} chapter ${index}: expected ${expectedFile} preview sheet`)
     assert.equal(positions.length, 2, `${phase} chapter ${index}: background position has x and y values`)
     assert.ok(Math.abs(positions[0] - expectedX) < 0.01,
       `${phase} chapter ${index}: expected column ${expectedX}%, got ${positions[0]}%`)
