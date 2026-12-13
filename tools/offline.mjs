@@ -39,9 +39,13 @@ self.addEventListener('install', event => {
 });
 
 self.addEventListener('activate', event => {
-  event.waitUntil(caches.keys().then(keys => Promise.all(
-    keys.filter(key => key.startsWith(CACHE_PREFIX) && key !== CACHE).map(key => caches.delete(key))
-  )).then(() => self.clients.claim()));
+  event.waitUntil((async () => {
+    // Switch open tabs before retiring the cache their old worker still uses.
+    await self.clients.claim();
+    const keys = await caches.keys();
+    await Promise.all(keys.filter(key => key.startsWith(CACHE_PREFIX) && key !== CACHE)
+      .map(key => caches.delete(key)));
+  })());
 });
 
 self.addEventListener('fetch', event => {
@@ -53,10 +57,8 @@ self.addEventListener('fetch', event => {
   const file = relative ? './' + relative : './';
   if (!FILES.includes(file)) return;
   const key = new URL(file, self.registration.scope).href;
-  event.respondWith(caches.open(CACHE).then(async cache => {
-    const cached = await cache.match(key);
-    return cached || fetch(request);
-  }));
+  // An in-flight read from a retired worker must never re-create its cache.
+  event.respondWith(caches.match(key, {cacheName: CACHE}).then(cached => cached || fetch(request)));
 });
 `
 
