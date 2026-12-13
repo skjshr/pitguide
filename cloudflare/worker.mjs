@@ -38,6 +38,12 @@ export default {
     if(openingGuide && url.searchParams.get('guide')===openingGuide && Object.hasOwn(files,opening))
       headers.append('Link','<'+garage+opening+'>; rel=preload; as=image; fetchpriority=high')
     if(studio)headers.append('Link','<'+garage+studio+'>; rel=modulepreload; as=script; fetchpriority=low')
+    // Fetch only the small base meshes alongside the viewer. Leave the
+    // two large skins behind the first illustration and the step text.
+    if(studio)for(const name of Object.keys(files)){
+      if(/^cad\/(body|chassis)\.bin\.[a-f0-9]{16}\.gz$/.test(name))
+        headers.append('Link','<'+garage+name+'>; rel=preload; as=fetch; crossorigin=anonymous; fetchpriority=low')
+    }
   }
   if (req.headers.get('If-None-Match')===headers.get('ETag')) return new Response(null,{status:304,headers})
   let lo=0,hi=size-1,status=200

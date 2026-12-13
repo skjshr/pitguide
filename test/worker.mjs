@@ -179,6 +179,30 @@ async function testParallelStaticUnit() {
   console.log('PASS: non-video static assets prefetch at most three chunks in parallel, preserve order/ranges, and fail safely')
 }
 
+async function testGuideHints() {
+  const assets = ['body.bin','chassis.bin','fairing.glb','detail.glb'].map(name => 'cad/'+name+'.0123456789abcdef.gz')
+  const requests = ['index.html','studio-ABCD1234.js','media/open-off.webp',...assets]
+  const files = Object.fromEntries(requests.map(file => [file, { s: 1, sha: 'test', type: 'text/html' }]))
+  const text = 'const files = '+JSON.stringify(files)+';\n'+source.replace("const openingGuide = ''","const openingGuide = 'side'")
+  const { default: handler } = await import('data:text/javascript;base64,'+Buffer.from(text).toString('base64'))
+  const link = async (query, headers={}) => {
+    const request = new Request('https://pitguide.skjshr.com'+prefix+query,
+      {method:'HEAD', headers:{'Sec-Fetch-Mode':'navigate',...headers}})
+    return (await handler.fetch(request, {})).headers.get('Link') || ''
+  }
+  const first = await link('?guide=side')
+  assert.match(first, /open-off\.webp/)
+  assert.match(first, /studio-ABCD1234\.js/)
+  for(const file of assets.slice(0,2))assert.ok(first.includes(file+'>; rel=preload; as=fetch; crossorigin=anonymous; fetchpriority=low'))
+  assert.doesNotMatch(first, /\.glb\./)
+  assert.doesNotMatch(await link(''), /open-off\.webp/)
+  assert.equal(await link('?guide=side&film=seat'), '')
+  assert.equal(await link('?guide=side', {'Sec-Fetch-Mode':'cors'}), '')
+  assert.equal(await link('?guide=side', {Range:'bytes=0-0'}), '')
+  console.log('PASS guide resource hints: opening step, menu, direct film, offline install and range')
+}
+
+await testGuideHints()
 await testSmallStreamingUnit()
 await testParallelStaticUnit()
 if (process.argv.includes('--unit-only')) process.exit(0)

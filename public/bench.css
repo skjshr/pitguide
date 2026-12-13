@@ -1,5 +1,5 @@
 *{box-sizing:border-box}
-:root{font-family:Inter,"Segoe UI","Yu Gothic UI","Hiragino Kaku Gothic ProN",sans-serif;color:#1a1c20;background:#101216;--red:#d61932;--edge:#dee0e2;--dark:#16191e;--gap:clamp(16px,2vw,32px);font-variant-numeric:tabular-nums}
+:root{font-family:"Hiragino Sans","Noto Sans JP","BIZ UDPGothic","Yu Gothic UI","Segoe UI",sans-serif;color:#1a1c20;background:#101216;--red:#d61932;--edge:#dee0e2;--dark:#16191e;--gap:clamp(16px,2vw,32px);font-variant-numeric:tabular-nums}
 body,h1,h2,h3,p{margin:0}body{min-height:100dvh}button,input,select{font:inherit;color:inherit}button,a,select{touch-action:manipulation}
 button,a{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;min-width:44px;text-decoration:none;background:none;border:0;color:inherit;font-size:14px;font-weight:650;padding:0 12px;cursor:pointer;border-radius:6px;transition:background-color .15s,transform .14s}
 button:hover,a:hover{background:#80889321}button:active,a:active{transform:scale(.97)}button:disabled{opacity:.28;cursor:default}button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #e33147;outline-offset:-3px}svg{flex:none}button[aria-pressed=true]{background:#383e47;color:white}
@@ -17,7 +17,8 @@ main{display:grid;grid-template-columns:minmax(0,1fr) clamp(388px,32vw,532px);he
 #views{position:absolute;top:16px;right:16px;display:flex;gap:5px}.glass,.plate{background:#fffffff2;border:1px solid #171a2021;color:#171a1f;box-shadow:0 2px 6px #14171c0c}.glass{padding:0}.glass:hover{background:white}.plate{display:block;padding:8px 11px;font-size:12px;font-weight:750;border-radius:4px}
 #loading{position:absolute;inset:0;background:#e6e8ea;display:grid;place-content:center;text-align:center;font-size:14px;font-weight:650;padding:20px;z-index:3}
 #loading:after{content:"";display:block;height:3px;width:142px;background:linear-gradient(90deg,#bdc2c6 33%,var(--red) 48%,#bdc2c6 67%);background-size:300% 100%;animation:load 1.25s infinite linear;margin:15px auto}
-.preparing:not(.working) #stage{background:#e6e8ea url(locator.webp) center 62% / min(80%,640px) auto no-repeat}
+.preparing:not(.working) #stage{background:#e6e8ea}
+.preparing:not(.working) #stage::before{content:"";position:absolute;inset:min(35%,80px) 10% min(25%,44px);max-width:640px;margin:auto;background:url(locator.webp) center / contain no-repeat;pointer-events:none}
 .preparing #gl,.preparing #overlay,.preparing #views [data-action=reset],.preparing [data-action=accent]{visibility:hidden}
 .preparing #loading{inset:auto auto 8px 50%;transform:translateX(-50%);padding:6px 10px;background:#16191ee8;border-radius:4px;color:white;pointer-events:none;font-size:12px}
 .preparing #loading:after{width:108px;margin:4px auto 0;height:2px}
