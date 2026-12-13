@@ -12,6 +12,7 @@ const viewports = (process.env.PITGUIDE_VIEWPORTS ?? '390x844@3,1366x768@1').spl
 })
 const scenarios = [
   { label: 'seat', title: 'ライダーシートを外す' },
+  { label: 'join', title: '左右カウル下端の連結ねじを外す' },
   { label: 'right-hook', title: '右カウルのフックを後方へ抜く' },
   { label: 'left-regulator', title: '左レギュレーターのコネクター2個を外す' },
   { label: 'left-hook', title: '左カウルのフックを後方へ抜く' },
@@ -62,12 +63,17 @@ try {
           return ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : 'unavailable'
         })(),
       }))
-      await page.evaluate(() => window.__playPerfStart())
-      await page.locator('[data-action="play"]').click()
-      await page.waitForFunction(() => Number(document.querySelector('#time')?.value) > 0)
-      const during = await page.evaluate(() => window.__playBuffer())
-      await page.waitForTimeout(2_000)
-      await page.locator('[data-action="play"]').click()
+      // Keep the controller silent between the two clicks. Polling via
+      // waitForFunction injects a DevTools payload during the first frames.
+      const during = await page.evaluate(async ms => {
+        const button = document.querySelector('[data-action="play"]')
+        window.__playPerfStart()
+        button.click()
+        await new Promise(resolve => setTimeout(resolve, ms))
+        const buffer = window.__playBuffer()
+        button.click()
+        return buffer
+      }, 2_000)
       const after = await page.evaluate(() => window.__playBuffer())
       await page.evaluate(() => window.__playPerfStop())
       const measured = await page.evaluate(() => window.__playPerfSummary())
@@ -95,7 +101,7 @@ try {
       await context.close()
     }
   }
-  console.log(JSON.stringify({ url, method: 'fresh context per viewport and step; no drag before playback', results }, null, 2))
+  console.log(JSON.stringify({ url, method: 'fresh context per viewport and step; in-page clicks; no controller polling during playback', results }, null, 2))
 } finally {
   await browser.close()
 }
