@@ -293,7 +293,7 @@ try {
       page.on('request', request => {
         const pathname = new URL(request.url()).pathname
         if (/\/cad\//.test(pathname)) { cadRequests.push(request.url()); signalCad() }
-        if (/(?:^|\/)studio[^/]*\.js(?:$|[?#])/i.test(request.url())) studioRequests.push(request.url())
+        if (/(?:^|\/)(?:studio|frame)-[^/]*\.js(?:$|[?#])/i.test(request.url())) studioRequests.push(request.url())
       })
 
       const directUrl = new URL(url)

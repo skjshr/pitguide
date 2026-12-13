@@ -37,6 +37,13 @@ try {
     await seeked(index + 1)
     await page.locator('dialog [data-action="close"]').click()
     assert.ok(await film.evaluate(v => v.paused && !v.hasAttribute('src')))
+    // Closing a direct movie link starts the deferred renderer. Exercise
+    // that transition fully before replacing the document for the next film.
+    await page.waitForFunction(() => document.querySelector('#loading')?.hidden ||
+      document.body.classList.contains('text-only'), null, { timeout: 90_000 })
+    assert.equal(await page.evaluate(() => document.body.classList.contains('text-only')), false,
+      'the 3D workshop should open after the film')
+    assert.ok(await page.locator('#gl').evaluate(el => el.width && el.height && !!el.getContext('webgl2')))
     console.log('PASS WebKit', phase, id, 'play at', time, 'and seek to', times[index + 1])
   }
   assert.deepEqual(errors, [])

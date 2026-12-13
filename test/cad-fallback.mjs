@@ -123,6 +123,24 @@ try {
   })
   try {
     const page = await controlContext.newPage()
+    await page.addInitScript(() => {
+      const NativeWorker = window.Worker
+      window.__frameSections = 0
+      window.Worker = class extends NativeWorker {
+        constructor(url, options) {
+          super(url, options)
+          if (/frame-[a-f0-9]{16}\.js$/.test(String(url))) {
+            this.addEventListener('message', ({data}) => {
+              if (data.every(({positions, normals, rgb}) =>
+                positions instanceof Float32Array && positions.length > 0 &&
+                normals instanceof Float32Array && normals.length === positions.length &&
+                rgb instanceof Float32Array && rgb.length === positions.length))
+                window.__frameSections = data.length
+            }, {once:true})
+          }
+        }
+      }
+    })
     page.setDefaultTimeout(20_000)
     const cadRequests = []
     const cadFailures = []
@@ -136,10 +154,12 @@ try {
     })
 
     await page.goto(target.href, { waitUntil: 'domcontentloaded' })
-    await page.waitForFunction(() => {
+    const ready = () => page.waitForFunction(() => {
       const loading = document.querySelector('#loading')
       return loading?.hidden === true && !document.body.classList.contains('text-only')
     }, null, { timeout: 90_000 })
+    await ready()
+    assert.ok(await page.evaluate(() => window.__frameSections > 0), 'worker should return valid typed geometry')
     assert.ok(cadRequests.length > 0, 'the normal control run should request CAD assets')
     assert.deepEqual(cadFailures, [],
       `successful CAD responses must not be mistaken for cancellations: ${JSON.stringify(cadFailures)}`)
@@ -153,6 +173,18 @@ try {
     assert.deepEqual(pageErrors, [], 'browser page errors occurred during the normal control run')
     console.log('PASS CAD control:', target.href,
       `${cadRequests.length} CAD request(s) completed without cancellation`)
+    const picture = () => page.locator('#gl').screenshot({ animations:'disabled' })
+    const expected = await picture()
+    let blocked = 0
+    await page.route('**/frame-*.js', route => { blocked++; return route.abort() })
+    await page.reload({ waitUntil:'domcontentloaded' })
+    await ready()
+    assert.equal(blocked, 1)
+    assert.equal(await page.evaluate(() => window.__frameSections), 0)
+    assert.deepEqual(cadFailures, [])
+    assert.deepEqual(pageErrors, [])
+    assert.ok(expected.equals(await picture()), 'worker and synchronous fallback must render the same motorcycle')
+    console.log('PASS blocked worker renders the same 3D canvas')
   } finally {
     await controlContext.close()
   }
