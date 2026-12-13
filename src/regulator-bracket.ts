@@ -24,8 +24,12 @@ export function regulatorBracket(pos:Position):T.Group{
  // from profile anchor [1013,336]. Convert that modeled offset to profile
  // coordinates so the estimated receiver follows the actual assembly datum.
  const indicatorHoleX=1013-10/scale
+ // Internal fit against the current GLB. The receiver and return initially
+ // crossed the inner skin by up to ~0.7 mm. This correction is in scene
+ // millimetres, not profile coordinates or a measured vehicle clearance.
+ const returnInsetMm=1
 
- function plate(name:string,outline:[number,number][],depth:number,thickness:number,hole?:{x:number,h:number,r:number}){
+ function plate(name:string,outline:[number,number][],depth:number,thickness:number,hole?:{x:number,h:number,r:number},inboard=0){
   const shape=new T.Shape()
   shape.moveTo(outline[0][0],outline[0][1])
   for(let i=1;i<outline.length;i++)shape.lineTo(outline[i][0],outline[i][1])
@@ -40,7 +44,7 @@ export function regulatorBracket(pos:Position):T.Group{
   for(let i=0;i<p.count;i++){
    const x=p.getX(i),h=p.getY(i)
    const slope=hole? .14*(h-336)+.085*(x-indicatorHoleX):0
-   const v=pos(x,h,depth+slope+p.getZ(i))
+   const v=pos(x,h,depth+slope+p.getZ(i)).add(new T.Vector3(0,0,inboard))
    p.setXYZ(i,v.x,v.y,v.z)
   }
   p.needsUpdate=true
@@ -81,7 +85,7 @@ export function regulatorBracket(pos:Position):T.Group{
   const corner=(height:number,side:number)=>{
    const x=p.x-.65*side*tangent.y,d=p.y+.65*side*tangent.x
    const slope=.14*height*T.MathUtils.smoothstep(-p.y,133,139)
-   return pos(x,center+height,d+slope)
+   return pos(x,center+height,d+slope).add(new T.Vector3(0,0,returnInsetMm))
   }
   const corners=[corner(-half,-1),corner(-half,1),corner(half,1),corner(half,-1)]
   // Independent edges preserve the hard perimeter and smooth bend radii.
@@ -105,6 +109,6 @@ export function regulatorBracket(pos:Position):T.Group{
  // The virtual shank passes through, while the modeled head cannot.
  plate('bracket-indicator-receiver',[
   [1001,339],[1003,341],[1009.5,341],[1009.5,331],[1003,331],[1001,333],
- ],-140.25,1.3,{x:indicatorHoleX,h:336,r:1.65})
+ ],-140.25,1.3,{x:indicatorHoleX,h:336,r:1.65},returnInsetMm)
  return root
 }

@@ -45,7 +45,7 @@ const expectedParts = [
   'bracket-carrier-plate', 'bracket-folded-bridge', 'bracket-indicator-receiver',
 ]
 assert.deepEqual(bracket.children.map(child => child.name), expectedParts,
-  'bracket should contain only the documented carrier, folded bridge, receiver and return lip')
+  'bracket should contain only the documented carrier, folded bridge and receiver')
 for (const mesh of bracket.children) {
   assert.ok(mesh.isMesh, `${mesh.name}: expected a mesh`)
   const positions = mesh.geometry.attributes.position
