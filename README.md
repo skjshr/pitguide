@@ -2,9 +2,17 @@
 
 スマートフォンで外装の脱着を確認する非公式の整備ガイド。対象は Triumph Daytona 675R 2014 年式、VIN 564948 以降の純正公道仕様。左右は乗車姿勢が基準です。
 
-[本番の車種選択](https://pitguide.skjshr.com/) · [本番の整備画面](https://pitguide.skjshr.com/triumph/daytona-675r/2014/) · [検証状況](docs/STATUS.md) · [外装ごとの対応状況](docs/exterior-coverage.md)
+[カウル脱着を開く](https://pitguide.skjshr.com/triumph/daytona-675r/2014/side/) · [取り外しの第1工程](https://pitguide.skjshr.com/triumph/daytona-675r/2014/side/?guide=side) · [全外装メニュー](https://pitguide.skjshr.com/triumph/daytona-675r/2014/) · [検証状況](docs/STATUS.md)
 
-このブランチは開発中です。[再現手順と差分ビルド](docs/reconstruction.md) に、資料の集め方、部品ごとの推定と検証、映像を書き出すまでの手順をまとめました。
+先行版は左右のサイド・アンダーカウルを対象とし、取り外し19工程と取り付け20工程を収録しています。「動画を見る」で全編、工程画面の「MP4」で選んだ箇所から再生できます。動画の選択欄で移動すると本文と注意点も追従します。動画を見ただけで作業済みにはなりません。形状・固定位置・工具の角度・動作量には推定が含まれます。実車と違う場合は作業を止めてください。
+
+[再現手順と差分ビルド](docs/reconstruction.md) に資料の集め方、部品ごとの推定と検証、映像の書き出しをまとめました。[他の外装の検証状況](docs/exterior-coverage.md) は先行版と分けて管理しています。
+
+### カウル先行版の再生成
+
+通常ビルドで動画2本、章情報とプレビューが `out/media/` に揃ったら `node tools/build-side.mjs` と `node test/side-release.mjs` を実行します。従来の車種選択の生成には履歴の `b547cdd` が必要です。配信する18ファイルは `.local/side-release/files.json` が示すものに限ります。テスト用ファイル、マニフェスト、未確認のコースは配信しません。
+
+`cloudflare/side-entry.mjs` はルートとカウルのURLを新しい `side.mjs` に振り分けます。他のURLは切り替え直前の本番コードを `original.mjs` として保持して処理します。テスト専用の代替モジュールは使用しません。KVの全ブロックを読み戻して比較し、バージョンを切り替えます。旧版のコードとKVキーは復旧用に残します。
 
 製作者向けに [写真のトレースツール](tools/trace/index.html)、[サイドカウルの確認手順](docs/field-check.md)、[固定具10か所を記録するA4現車確認票](tools/field-check/index.html) を用意しています。記録票の位置記号はパーツトレーの表示と対応します。ツールはダウンロードしたリポジトリの HTML を直接開いて使用します。
 

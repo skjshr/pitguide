@@ -41,7 +41,9 @@ const garage=execFileSync('git',['show','b547cdd:out/garage.html'],{encoding:'ut
 const cta='<a class="action" href="'+vehicle.route+'">'
 assert.equal(garage.split(cta).length,2)
 const home=garage.replace(cta,'<a class="action" href="'+scope+'">').replace('整備手順\n','カウル脱着\n')
-
+  .replaceAll(vehicle.route+'hero.webp',scope+'hero.webp')
+  .replace('右側面','右前方')
+  .replace('純正外装 10部位<span></span>整備動画 4本','カウル脱着 39工程<span></span><a href="'+vehicle.route+'" style="display:inline-flex;align-items:center;min-height:44px;color:inherit;text-decoration:underline;text-underline-offset:4px">全外装メニュー</a>')
 assert.ok(home.includes('カウル脱着'))
 await writeFile(path.join(out,'garage.html'),home)
 const files={}
