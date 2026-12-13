@@ -4,15 +4,42 @@
 
 [カウル脱着を開く](https://pitguide.skjshr.com/triumph/daytona-675r/2014/side/) · [取り外しの第1工程](https://pitguide.skjshr.com/triumph/daytona-675r/2014/side/?guide=side) · [全外装メニュー](https://pitguide.skjshr.com/triumph/daytona-675r/2014/) · [検証状況](docs/STATUS.md)
 
-先行版は左右のサイド・アンダーカウルを対象とし、取り外し19工程と取り付け20工程を収録しています。「動画を見る」で全編、工程画面の「MP4」で選んだ箇所から再生できます。動画の選択欄で移動すると本文と注意点も追従します。動画を見ただけで作業済みにはなりません。形状・固定位置・工具の角度・動作量には推定が含まれます。実車と違う場合は作業を止めてください。
+部位名の横の矢印で作業を切り替えます。「準備」で必要なもの、中止条件、取り付けの締付値を確認できます。先行版で選べる作業は次の4つです。
+
+| 作業 | 取り外し | 取り付け |
+| --- | ---: | ---: |
+| [サイド・アンダー](https://pitguide.skjshr.com/triumph/daytona-675r/2014/side/?course=side) | 19 | 20 |
+| [コックピット内板](https://pitguide.skjshr.com/triumph/daytona-675r/2014/side/?course=trim) | 4 | 5 |
+| [ラジエター内板](https://pitguide.skjshr.com/triumph/daytona-675r/2014/side/?course=rad) | 7 | 7 |
+| [スクリーン・ミラー](https://pitguide.skjshr.com/triumph/daytona-675r/2014/side/?course=screen) | 2 | 2 |
+
+「動画を見る」で全編、工程画面の「MP4」で選んだ箇所から再生できます。動画の選択欄で移動すると本文と注意点も追従します。動画を見ただけで作業済みにはなりません。形状・固定位置・工具の角度・動作量には推定が含まれます。実車と違う場合は作業を止めてください。
 
 [再現手順と差分ビルド](docs/reconstruction.md) に資料の集め方、部品ごとの推定と検証、映像の書き出しをまとめました。[他の外装の検証状況](docs/exterior-coverage.md) は先行版と分けて管理しています。
 
-「動画で予習」から各方向4か所を直接開けます。例えば [底の連結ねじを外す](https://pitguide.skjshr.com/triumph/daytona-675r/2014/side/?film=fairing-join-two-off)、[右のフックを外す](https://pitguide.skjshr.com/triumph/daytona-675r/2014/side/?film=fairing-hook-off-r)、[左の配線を戻す](https://pitguide.skjshr.com/triumph/daytona-675r/2014/side/?film=regulator-on-l) に移れます。実作業は先頭から進めてください。
+サイド・アンダーは「動画で予習」から各方向4か所を直接開けます。例えば [底の連結ねじを外す](https://pitguide.skjshr.com/triumph/daytona-675r/2014/side/?film=fairing-join-two-off)、[右のフックを外す](https://pitguide.skjshr.com/triumph/daytona-675r/2014/side/?film=fairing-hook-off-r)、[左の配線を戻す](https://pitguide.skjshr.com/triumph/daytona-675r/2014/side/?film=regulator-on-l) に移れます。実作業は先頭から進めてください。
 
 ### カウル先行版の再生成
 
-通常ビルドで動画2本、章情報とプレビューが `out/media/` に揃ったら `node tools/build-side.mjs` と `node test/side-release.mjs` を実行します。従来の車種選択の生成には履歴の `b547cdd` が必要です。配信する18ファイルは `.local/side-release/files.json` が示すものに限ります。テスト用ファイル、マニフェスト、未確認のコースは配信しません。
+通常ビルドのサイド・アンダーの動画2本、章情報とプレビューは `out/media/` に揃えます。追加コースは `vehicles/daytona-675r-2014/guides.json` の掲載範囲に限定します。通常のローカルプレビューをポート8000で起動し、別の端末で次の順に実行してください。各コースを収録した後は `render/guides/<部位ID>/` の動画と章情報を再利用できます。
+
+```powershell
+foreach ($key in @('trim','rad','screen')) {
+  node tools/render.mjs --guide $key
+  if ($LASTEXITCODE) { throw "Rendering failed for $key" }
+  $env:PITGUIDE_RENDER_DIR="render/guides/$key"
+  $env:PITGUIDE_MOVIE_QA_DIR=".local/qa/movies/$key"
+  node test/movie.mjs
+  if ($LASTEXITCODE) { throw "Movie QA failed for $key" }
+}
+Remove-Item Env:PITGUIDE_RENDER_DIR,Env:PITGUIDE_MOVIE_QA_DIR
+node tools/build-side.mjs
+node test/side-release.mjs
+$env:PITGUIDE_PORT="8033"
+python tools/preview.py --side
+```
+
+別端末で `node test/collection.mjs` を実行するとローカル8033で全コースの「準備」、動画、説明、3D再生と再開を検証します。従来の車種選択の生成には履歴の `b547cdd` が必要です。配信する27ファイルは `.local/side-release/files.json` が示すものに限ります。テスト用ファイル、マニフェスト、未確認のコースは配信しません。
 
 `cloudflare/side-entry.mjs` はルートとカウルのURLを新しい `side.mjs` に振り分けます。他のURLは切り替え直前の本番コードを `original.mjs` として保持して処理します。テスト専用の代替モジュールは使用しません。KVの全ブロックを読み戻して比較し、バージョンを切り替えます。旧版のコードとKVキーは復旧用に残します。
 
