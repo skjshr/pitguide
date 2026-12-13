@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { crease } from './crease'
+import { restoreCad } from './cad-stream'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { harness, batteryHarness, frameHarness } from './harness'
 import { frontGuard, guardEar, guardCaps } from './mudguard'
@@ -162,7 +163,9 @@ type Section={id:string,start:number,end:number}
 type Body={id:string,side:string,g:string,n:number,t:number}
 async function binary(path:string,gzip=path.endsWith('.gz')){
  const response=await read(path)
- return gzip?new Response(response.body!.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer():response.arrayBuffer()
+ if(!gzip)return response.arrayBuffer()
+ const bytes=await new Response(response.body!.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+ return path.endsWith('.gz')?restoreCad(bytes):bytes
 }
 async function glb(path:string){
  return new GLTFLoader().parseAsync(await binary(path),'')
@@ -191,7 +194,8 @@ export async function assemble(scene:T.Scene,includeDetail=true){
   const p=new Int16Array(body,offset,o.n*3)
   const f=new Uint16Array(body,offset+o.n*6,o.t*3)
   offset+=(o.n+o.t)*6
-  if(['upper','lower','belly','tail','arch','screen','noseWing','lens','vent','lip','frameBolts','rivet','plug','stud','flange','hooks','blinker','indicatorLens'].includes(o.id))continue
+  // Replaced legacy geometry is not part of the compact transfer.
+  // Procedural parts below still need their catalog identity and side.
   if(o.id==='front'){
    const material=paint(0xe5e4e6,.29,.12)
    material.map=carbonMap
@@ -206,6 +210,7 @@ export async function assemble(scene:T.Scene,includeDetail=true){
    add(o.id+o.side,o.g,regulator(pos))
    continue
   }
+  if(!vehicle.legacyShellMeshes.includes(o.id))continue
   const positions=new Float32Array(f.length*3)
   for(let i=0;i<f.length;i++){
    const j=f[i]

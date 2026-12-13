@@ -9,6 +9,11 @@ import {resolve} from 'node:path'
 
 const out='.local/side-release/'
 const files=JSON.parse(await readFile(out+'files.json','utf8'))
+const {build}=await import('esbuild')
+const compiled=await build({entryPoints:['src/cad-stream.ts'],format:'esm',write:false})
+const {restoreCad}=await import('data:text/javascript;base64,'+Buffer.from(compiled.outputFiles[0].contents).toString('base64'))
+const vehicle=JSON.parse(await readFile('vehicles/daytona-675r-2014/vehicle.json','utf8'))
+assert.throws(()=>restoreCad(new ArrayBuffer(4)),/transport/)
 const blocks=new Map()
 const expected=['bench.css','bench.js','cad/chassis-groups.json','cad/index.json','garage.html','hero.webp','locator.webp','index.html',
   'mark.svg','media.js','media/chapters.json','media/off.mp4','media/on.mp4','media/preview.webp','sw.js']
@@ -35,7 +40,27 @@ for(const [file,entry] of Object.entries(files)){
   if(cad){
     assert.equal(cad[2],createHash('sha256').update(bytes).digest('hex').slice(0,16),file+' filename SHA256')
     const publicBytes=await readFile('public/cad/'+cad[1])
-    assert.deepEqual(cad[1]==='chassis.bin'?bytes:gunzipSync(bytes),publicBytes,file+' public CAD bytes')
+    const raw=gunzipSync(bytes)
+    const restored=Buffer.from(restoreCad(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength)))
+    if(cad[1]==='body.bin'){
+      const parts=JSON.parse(await readFile('public/cad/index.json','utf8'))
+      assert.equal(restored.length,publicBytes.length)
+      let start=0
+      const kept=new Set()
+      for(const {id,n,t} of parts){
+        const end=start+6*(n+t)
+        if(vehicle.legacyShellMeshes.includes(id)){
+          assert.ok(restored.subarray(start,end).equals(publicBytes.subarray(start,end)),id+' used mesh changed')
+          kept.add(id)
+        }else assert.ok(restored.subarray(start,end).every(b=>!b),id+' unused mesh transmitted')
+        start=end
+      }
+      assert.equal(start,restored.length)
+      assert.deepEqual([...kept].sort(),['chain','frontEar','rear','tailBase','tailTongue','tailTop','trim'])
+    }else{
+      const original=cad[1]==='chassis.bin'?gunzipSync(publicBytes):publicBytes
+      assert.ok(restored.equals(original),file+' restored bytes must equal authoring data')
+    }
   }
   for(let start=0;start<bytes.length;start+=690000){
     blocks.set(entry.prefix+file+(bytes.length>690000?'~'+(start/690000):''),bytes.subarray(start,start+690000))

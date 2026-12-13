@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
 import {createHash} from 'node:crypto'
-import {gzipSync} from 'node:zlib'
+import {gzipSync,gunzipSync} from 'node:zlib'
 import {mkdir, readFile, copyFile, writeFile} from 'node:fs/promises'
 import path from 'node:path'
 import {build} from 'esbuild'
@@ -37,14 +37,43 @@ for(const course of courses)for(const phase of ['off','on']){
   for(const c of chapters)assert.equal(c.title,steps.find(row=>row.id===c.id).title)
 }
 assert.equal(steps.length,ids.size)
-// Pack the transfer copy only. The original Blender exports and the local
-// capture pipeline still use standard GLBs. No resampling or quantisation.
+// Delta-code corresponding bytes before gzip. The GLB JSON prefix remains
+// verbatim and the browser restores the exact original before parsing.
+function pack(input,stride,prefix=0){
+  const out=Buffer.allocUnsafe(input.length+8)
+  out.set([80,71,1,stride])
+  out.writeUInt32LE(prefix,4)
+  input.copy(out,8,0,prefix)
+  let dest=8+prefix
+  for(let lane=0;lane<stride;lane++){
+    let prev=0
+    for(let i=prefix+lane;i<input.length;i+=stride){
+      out[dest++]=input[i]-prev
+      prev=input[i]
+    }
+  }
+  assert.equal(dest,out.length)
+  return gzipSync(out,{level:9})
+}
+const shellParts=await json('public/'+vehicle.assets.index)
 await Promise.all(['cad','media'].map(f=>mkdir(path.join(out,f),{recursive:true})))
 const packed=[]
 for(const key of ['shell','panels','detail','frame']){
   const file=vehicle.assets[key]
   const input=await readFile('public/'+file)
-  const bytes=key==='frame'?input:gzipSync(input,{level:9})
+  // Keep the original catalog offsets but omit all legacy shell meshes
+  // superseded by GLB or procedural geometry. Only the transfer copy changes.
+  if(key==='shell'){
+    let offset=0
+    for(const {id,n,t} of shellParts){
+      const end=offset+6*(n+t)
+      if(!vehicle.legacyShellMeshes.includes(id))input.fill(0,offset,end)
+      offset=end
+    }
+    assert.equal(offset,input.length)
+  }
+  const bytes=key==='frame'?pack(gunzipSync(input),18):
+    key==='shell'?pack(input,6):pack(input,12,input.readUInt32LE(12)+28)
   const hash=createHash('sha256').update(bytes).digest('hex').slice(0,16)
   const name=file+'.'+hash+'.gz'
   await writeFile(path.join(out,name),bytes)
