@@ -62,6 +62,40 @@ try {
   assert.ok(result.moving.widths[0] < result.still)
   assert.deepEqual(result.end, {widths:[result.still],value:1000}, 'draw the last pose once at still resolution')
   assert.equal(result.playing, '再生')
+  await page.locator('[data-action="home"]').click()
+  await page.locator('[data-action="phase"][data-value="on"]').click()
+  await page.locator('[data-action="start"]').click()
+  await page.locator('[data-action="steps"]').click()
+  await page.locator('dialog [data-action="jump"]').last().click()
+  assert.match(await page.locator('.text h2').innerText(),/灯火/)
+  const lights=await page.evaluate(()=>{
+    const play=document.querySelector('[data-action="play"]')
+    const overlay=document.querySelector('#overlay').getContext('2d')
+    const time=document.querySelector('#time')
+    const original=window.requestAnimationFrame,clear=overlay.clearRect
+    let next,count=0
+    window.requestAnimationFrame=cb=>{next=cb;return 1}
+    overlay.clearRect=function(...args){count++;return clear.apply(this,args)}
+    try{
+      play.click()
+      const start=performance.now()
+      const changes=[]
+      for(let i=1;i<=120;i++){
+        const was=count
+        next(start+50*i)
+        if(count!==was)changes.push(i)
+      }
+      return {changes,time:time.value,stopped:play.getAttribute('aria-label')}
+    }finally{
+      window.requestAnimationFrame=original
+      overlay.clearRect=clear
+    }
+  })
+  // Six flashes, each with an on and an off edge, then restore still size.
+  assert.equal(lights.changes.length,13,JSON.stringify(lights))
+  assert.equal(lights.time,'1000')
+  assert.equal(lights.stopped,'再生')
+  console.log('PASS indicator inspection', JSON.stringify(lights))
   assert.deepEqual(errors, [])
   console.log('PASS playback boundaries', JSON.stringify(result))
 } finally {

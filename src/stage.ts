@@ -108,8 +108,22 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
  patch(tyres[1].getCenter(new T.Vector3()).x/2,tyres[0].min.y-3,2350,935,.32)
  scene.add(ground)
  const clip=new T.Plane(new T.Vector3(0,0,-1),0)
- for(const p of model.pieces)p.mesh.traverse(o=>{
-  if(o instanceof T.Mesh){
+ // Only share a material within one independently highlighted piece.
+ // Lamps, plugs, cable ends and retainers change colour by individual mesh.
+ // Three sorts opaque faces by material id. Retain their previous traversal
+ // order at overlapping seams even when two meshes use the same material.
+ let order=0
+ if(interactive)renderer.setOpaqueSort((a,b)=>a.groupOrder-b.groupOrder||a.renderOrder-b.renderOrder||
+  (a.object.userData.drawOrder??a.material.id)-(b.object.userData.drawOrder??b.material.id)||a.z-b.z||a.id-b.id)
+ for(const p of model.pieces){
+  const shared=new Map<T.Material,T.Material>()
+  p.mesh.traverse(o=>{
+   if(!(o instanceof T.Mesh))return
+   const source=o.material
+   if(interactive&&order)o.userData.drawOrder=++order
+   const unique=p.id==='tailLoomC'||/^(indicator-|lock$|main-9|regulator-harness-|nose-loom-)/.test(o.name)||o.name.endsWith('-shell')
+   const cached=interactive&&!unique&&shared.get(source)
+   if(cached){o.material=cached;return}
    let m=o.material=o.material.clone()
    // The clear covers used to require a second complete render of every
    // opaque object even when the windscreen was a few pixels in the corner.
@@ -128,8 +142,10 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
     m.envMapIntensity=1.75
    }
    m.userData={opacity:m.opacity,transparent:m.transparent,depthWrite:m.depthWrite,map:m.map}
-  }
- })
+   if(interactive&&!unique)shared.set(source,m)
+   if(interactive&&!order)o.userData.drawOrder=order=m.id
+  })
+ }
  const c=ink.getContext('2d')!
  let w=0,h=0,frame:State|null=null,manual=false,selected=-1,flip=false,ghost=false,cut=false
  let mode='',part='',fixed:Shot|null=null
@@ -139,7 +155,7 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
  const ctx=()=>({w,h,selected,flip,ghost,cut,mode,overview:fixed===whole})
  const hits:{x:number,y:number,index:number}[]=[]
  let playing=false,introShot=false,orbiting=false,orbitFrame=0,settle=0,dragging=false
- let resizeOnDraw=false
+ let resizeOnDraw=false,lampQueued=false
  let overviewDraw:ReturnType<typeof overviewBatches>|undefined,scheduled=false,fromWork=false
  // A wide manual view of the seat can reuse the assembled batches.
  // Its highlighted screws must not invalidate every other matching screw.
@@ -147,9 +163,10 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
  const assembled=()=>interactive&&!frame&&!inspection&&!mode&&!fixed&&!cut&&!ghost
  const pausedWideSeat=()=>interactive&&frame?.k==='seat'&&!frame.on&&
   !playing&&fixed===whole&&!flip&&!ghost&&!cut&&selected<0
- let pixelRatio=0
+ let pixelRatio=0,lastBlink:string|null=null
  function resize(width=canvas.clientWidth,height=canvas.clientHeight,dpr=drawingScale(width,height,samples,playing||orbiting)){
   if(!width||!height||width===w&&height===h&&dpr===pixelRatio)return false
+  lastBlink=null
   pixelRatio=dpr
   w=width;h=height
   renderer.setDrawingBufferSize(w,h,dpr)
@@ -159,6 +176,7 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
  function playback(active:boolean,willDraw=false){
   if(playing===active)return
   playing=active
+  lastBlink=null
   // Resizing clears WebGL. When a tick is about to draw, let it set the
   // new resolution before drawing the first or last pose.
   resizeOnDraw=active||willDraw
@@ -411,6 +429,14 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
   introShot=intro
   frame=r
   if(orbitFrame){cancelAnimationFrame(orbitFrame);orbitFrame=0}
+  // In the stationary final inspection only the two lamps change. Keep
+  // updating the clock and scrubber, but submit a new vehicle frame only
+  // for a light transition. Orbit, resize, pause and export still redraw.
+  const light=r?.k==='final'&&Math.sin(r.t*12*Math.PI)>0?(r.t<.5?'blinkerR':'blinkerL'):''
+  const blink=interactive&&playing&&labels&&r?.k==='final'&&!r.list.length&&
+   !manual&&!fixed&&!flip&&!ghost&&!cut&&selected<0?light:null
+  if(blink!==null&&blink===lastBlink)return
+  lastBlink=blink
   const active=pose(model,r,mode,part)
   if(inspection){
    const v=inspection
@@ -600,7 +626,7 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
    if(!r&&!inspection&&/^(hooks|tailTongue)/.test(id)&&mode!=='solo'&&mode!=='explode'){mesh.visible=false;continue}
    if(upperJoint&&id==='hooks'+r!.step.side)active.add(id)
    const focusPiece=a?id===a.key||a.kind==='point'&&active.has(id):active.has(id)
-   const lamp=r?.k==='final'&&id===(r.t<.5?'blinkerR':'blinkerL')&&Math.sin(r.t*12*Math.PI)>0
+   const lamp=id===light
    const fixedSupport=id==='regL'||id==='regulatorBracketL'
    const showFins=r?.k==='reg'&&fixedSupport&&!flip&&!ghost
    const opaque=showFins||(upperJoint&&id==='slotBridge'+r!.step.side)||(electrical&&(id.startsWith('harness')||id.startsWith('loom')))||(infill&&group==='rad')||(r?.k==='stud'&&id==='receiver'+r.step.side)||focusPiece||group==='hole'||(r?.k==='battery'&&(id.startsWith('pad')||id.startsWith('battery')))
@@ -753,6 +779,18 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
    renderWork(renderer,wide?overviewDraw:undefined,faded)
   }
   else renderer.render(scene,displayCamera)
+  // Queue the work-light shaders after the first usable frame. Activating
+  // the lamp on a moving fastener would otherwise link them mid-animation.
+  if(interactive&&r&&!lampQueued){
+   lampQueued=true
+   const prepareLamp=()=>{
+    if(workLight.visible||ground.visible||inspectionFill.visible)return
+    workLight.visible=true
+    try{renderer.compile(programs,cam,scene)}finally{workLight.visible=false}
+   }
+   if('requestIdleCallback' in window)requestIdleCallback(prepareLamp)
+   else setTimeout(prepareLamp,100)
+  }
   if(!scheduled&&!overviewDraw&&(assembled()||pausedWideSeat())){
    scheduled=true
    const prepare=()=>{

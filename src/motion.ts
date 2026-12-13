@@ -197,6 +197,7 @@ export function pose(model:Model,r:State|null,mode:string,part:string){
  const {pieces,tools}=model
  for(const tool of tools.values())tool.visible=false
  const active=new Set<string>()
+ const offset=new T.Vector3()
  const am=(m:string,s='C')=>r?.amount(m,s)??0
  for(const {id,group,mesh,home} of pieces){
   const side=id.endsWith('L')?'L':'R',s=side==='L'?-1:1
@@ -345,7 +346,7 @@ export function pose(model:Model,r:State|null,mode:string,part:string){
    if(r&&['hook','stud'].includes(r.k)&&r.step.side===side&&(r.k==='hook'?id.startsWith('hooks'):id.startsWith('stud')))active.add(id)
 
   }else{
-   let m='',d=new T.Vector3()
+   let m='',d=offset.set(0,0,0)
    if(id==='seat'){
     m='seat';const n=am(m);d=delta(-122*n,-122*ease(n,.34,1),0)
     const edges=(mesh as T.Mesh).morphTargetInfluences

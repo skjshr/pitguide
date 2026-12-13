@@ -96,15 +96,19 @@ export function workshopView(scene:T.Scene,cam:T.OrthographicCamera,interactive=
  }
  // Three calls this after the scene and camera matrices are current.
  let prepare:(()=>void)|undefined
- function before(){
+ // Culling only hides leaves. Prepare a remaining translucent surface on
+ // the same visit, without a second walk through the visible hierarchy.
+ function visitFaded(o:T.Object3D){
+  visit(o)
+  if(o.visible)faded.prepare(o)
+ }
+ function survey(callback:typeof visit){
   prepare?.()
   clip.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)
-  scene.traverseVisible(visit)
+  scene.traverseVisible(callback)
  }
- function beforeFaded(){
-  before()
-  scene.traverseVisible(faded.prepare)
- }
+ function before(){survey(visit)}
+ function beforeFaded(){survey(visitFaded)}
  return (renderer:T.WebGLRenderer,batches?:(active:boolean,work:boolean)=>void,fade=false)=>{
   const prior=scene.onBeforeRender
   if(batches)prepare=()=>batches(true,true)
