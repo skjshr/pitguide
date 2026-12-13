@@ -1,0 +1,18 @@
+{
+  "id": "triumph-daytona675r-2014-564948", "maker": "TRIUMPH", "name": "Daytona 675R",
+  "year": 2014, "vin": 564948, "trim": "純正公道仕様", "wheelbase": 1375,
+  "reference": "3856909 第16・17章 ／ 3854145-JP 91–94ページ",
+  "route": "/triumph/daytona-675r/2014/",
+  "axes": { "unit": "mm", "origin": "rear axle centre", "x": "forward", "y": "up", "z": "rider right" },
+  "registration": { "rear": [260,533], "front": [1105,533], "sourceAxles": [[555,815.5],[1460.5,826]], "side": "R" },
+  "provenance": {
+    "wheelbase": "catalog",
+    "profile": "2014 1000PS right profile, projected pixels",
+    "oblique": "2014 dealer photos, separate fitted cameras, see docs/visual-evidence.md",
+    "unmeasured": ["skin thickness","depth","concealed edges","boss centres","harness routing","insertion travel"]
+  },
+  "assets": {
+    "frame":"cad/chassis.bin","ranges":"cad/chassis-groups.json","shell":"cad/body.bin",
+    "index":"cad/index.json","panels":"cad/fairing.glb","detail":"cad/detail.glb"
+  }
+}

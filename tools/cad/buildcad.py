@@ -1,7 +1,7 @@
 from shell import *
 from pathlib import Path
 import struct
-dest=Path('out/cad');dest.mkdir(parents=True,exist_ok=True)
+dest=Path('public/cad');dest.mkdir(parents=True,exist_ok=True)
 asm=cq.Assembly(name='Daytona675R_REFERENCE_ONLY')
 table=[];chunks=[];file=dest/'body.bin'
 paint={'silver':(198,211,223),'graphite':(68,81,99),'carbon':(42,53,68),'teal':(18,151,154),'gold':(235,156,47),'red':(222,54,39),'glass':(111,159,185),'metal':(153,165,180)}

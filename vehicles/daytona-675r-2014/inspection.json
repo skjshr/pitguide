@@ -1,0 +1,12 @@
+[
+  {
+    "roots": ["upperR", "upperL"],
+    "include": ["flangeR", "flangeL", "hooksR", "hooksL", "backingR", "backingL"],
+    "note": "上縁の位置決め用フックは推定。クリップや取付座は適合未確認で一部省略。"
+  },
+  {
+    "roots": ["regL"],
+    "include": [],
+    "note": "左カウル内のレギュレーター本体。外形と取付姿勢は推定。ブラケットと配線は単体表示に含みません。"
+  }
+]

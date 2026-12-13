@@ -38,21 +38,42 @@ export default {
   }
   headers.set('Content-Length',String(hi-lo+1))
   if(req.method==='HEAD')return new Response(null,{status,headers})
-  const blocks=[]
-  for(let i=Math.floor(lo/chunk);i<=Math.floor(hi/chunk);i++){
+  const firstIndex=Math.floor(lo/chunk),lastIndex=Math.floor(hi/chunk)
+  const readPart=async i=>{
     const key=files[file].prefix+file+(size>chunk?'~'+i:'')
-    blocks.push(env.ASSETS.get(key,'arrayBuffer'))
+    const value=await env.ASSETS.get(key,'arrayBuffer')
+    if(!value)return null
+    const block=new Uint8Array(value)
+    const from=i===firstIndex?lo%chunk:0
+    const to=i===lastIndex?hi-i*chunk+1:chunk
+    if(to<=from||block.byteLength<to)return null
+    return block.subarray(from,to)
   }
-  const values=await Promise.all(blocks)
-  if(values.some(x=>!x))return reject(503)
-  if(values.length===1 && status===200 && values[0].byteLength===size)return new Response(values[0],{headers})
-  const result=new Uint8Array(hi-lo+1)
-  let at=0
-  for(let i=0;i<values.length;i++){
-    const offset=i===0?lo%chunk:0
-    const bytes=new Uint8Array(values[i]).subarray(offset,offset+result.length-at)
-    result.set(bytes,at);at+=bytes.length
-  }
-  return at===result.length?new Response(result,{status,headers}):reject(503)
+
+  // Load only the first requested chunk before committing the HTTP status.
+  // Remaining chunks are fetched one at a time as the consumer reads.
+  let first
+  try{first=await readPart(firstIndex)}catch{return reject(503)}
+  if(!first)return reject(503)
+  let next=firstIndex+1
+  const body=new ReadableStream({
+    start(controller){
+      controller.enqueue(first)
+      if(next>lastIndex)controller.close()
+    },
+    async pull(controller){
+      if(next>lastIndex)return
+      const index=next++
+      try{
+        const part=await readPart(index)
+        // The response status is already committed after the first chunk; a
+        // later miss therefore terminates the body instead of emitting corrupt data.
+        if(!part){controller.error(new Error('Asset chunk is missing or incomplete'));return}
+        controller.enqueue(part)
+        if(next>lastIndex)controller.close()
+      }catch(error){controller.error(error)}
+    }
+  })
+  return new Response(body,{status,headers})
  }
 }

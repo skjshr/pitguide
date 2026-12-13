@@ -1,0 +1,669 @@
+import * as T from 'three'
+import inspections from '../vehicles/daytona-675r-2014/inspection.json'
+import {slotView,hookGuide,jointTags,underAngle} from './joint-view'
+import {drawSupport} from './support'
+import {studioLight,drawingScale,reflectionCards} from './rendering'
+import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js'
+import {RoomEnvironment} from 'three/examples/jsm/environments/RoomEnvironment.js'
+import {assemble,pos,vec,mm} from './model'
+import {upperInfillAxis} from './catalog/vehicle'
+import {mirrorMount} from './exterior'
+import {pose,marker,ease,couplerMoving,whole,focus,infillTravel,type Shot,type State} from './motion'
+import type {Point} from './types'
+import type {Part} from './catalog/parts'
+
+interface Diagram {items:Part[],picked:Part,angle:string,mode:string,fraction:number,only:boolean}
+const directions:Record<string,Point>={'right-front':[1,.35,1],'left-front':[1,.35,-1],'right-rear':[-1,.35,1],'left-rear':[-1,.35,-1],diagonal:whole.dir,right:[0,0,1],left:[0,0,-1],front:[1,0,0],back:[-1,0,0],top:[0,1,.001],bottom:[0,-1,.001]}
+
+// Use the outward normal of the selected component. A vehicle side view
+// leaves the radiator panels almost edge-on when viewed in isolation.
+function surfaceView(part:Part,reverse:boolean):Point{
+ const sign=part.side==='L'?-1:1
+ const normal:Point=part.id.startsWith('radUpper')?upperInfillAxis(sign):
+  part.id==='radLowerC'?[1,-.38,0]:
+  part.key==='trim'||part.key==='tail'||part.key==='front'||part.key==='rear'?[0,1,.001*sign]:
+  part.side==='C'?[1,.1,0]:[0,0,sign]
+ return reverse?[-normal[0],-normal[1],-normal[2]]:normal
+}
+
+export async function studio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,change:(index?:number)=>void,pick:(id:string,pid:string)=>void){
+ const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'high-performance',preserveDrawingBuffer:false})
+ renderer.localClippingEnabled=true
+ const scene=new T.Scene(),cam=new T.OrthographicCamera(-1,1,1,-1,1,12000)
+ const portrait=new T.PerspectiveCamera(30,1,10,12000)
+ let displayCamera:T.Camera=cam
+ const control=new OrbitControls(cam,canvas)
+ control.minZoom=.5;control.maxZoom=9;control.enableDamping=false;control.screenSpacePanning=true
+ const generator=new T.PMREMGenerator(renderer)
+ const room=new RoomEnvironment()
+ reflectionCards(room)
+ scene.environment=generator.fromScene(room,.014).texture
+ scene.environmentIntensity=.74
+ room.dispose();generator.dispose()
+ const model=await assemble(scene)
+ const shadows=studioLight(renderer,scene,model)
+ // In a loose-part inspection the normal may point straight at the floor.
+ // Move a soft fill with the observer so the black moulding and its recesses
+ // are legible from either side without tinting the selected material.
+ const inspectionFill=new T.DirectionalLight(0xf2f6ff,3.4)
+ inspectionFill.visible=false
+ scene.add(inspectionFill)
+ // A feathered light follows the selected fastener, including its axial
+ // travel. Angle it across the work so lips and plugs keep a readable edge.
+ const workLight=new T.SpotLight(0xfff8ee,1,0,.297,.88,0)
+ workLight.visible=false
+ scene.add(workLight,workLight.target)
+ const gl=renderer.getContext(),samples=gl.getParameter(gl.SAMPLES) as number
+ // Shadows live in the same coordinates as the tyre contact patches and
+ // follow perspective changes, orbit, and zoom. No extra shadow-map pass.
+ const ground=new T.Group()
+ const soft=document.createElement('canvas')
+ soft.width=soft.height=128
+ const paint=soft.getContext('2d')!
+ const falloff=paint.createRadialGradient(64,64,0,64,64,64)
+ for(const [t,a] of [[0,1],[.24,.87],[.57,.38],[.83,.07],[1,0]]){
+  falloff.addColorStop(t,'rgba(13,18,26,'+a+')')
+ }
+ paint.fillStyle=falloff;paint.fillRect(0,0,128,128)
+ const shade=new T.CanvasTexture(soft)
+ shade.colorSpace=T.SRGBColorSpace
+ function patch(x:number,y:number,width:number,depth:number,opacity:number){
+  const mat=new T.MeshBasicMaterial({map:shade,transparent:true,opacity,depthWrite:false})
+  const mesh=new T.Mesh(new T.PlaneGeometry(width,depth),mat)
+  mesh.rotation.x=-Math.PI/2;mesh.position.set(x,y,0)
+  ground.add(mesh)
+ }
+ const rear=model.pieces.find(p=>p.id==='rearWheel')!.mesh
+ const front=model.pieces.find(p=>p.id==='frontWheel')!.mesh
+ const tyres=[rear,front].map(w=>new T.Box3().setFromObject(w))
+ for(const tyre of tyres){
+  const {x}=tyre.getCenter(new T.Vector3())
+  patch(x,tyre.min.y-1,350,219,.77)
+  patch(x,tyre.min.y-2,685,466,.32)
+ }
+ patch(tyres[1].getCenter(new T.Vector3()).x/2,tyres[0].min.y-3,2350,935,.32)
+ scene.add(ground)
+ const clip=new T.Plane(new T.Vector3(0,0,-1),0)
+ for(const p of model.pieces)p.mesh.traverse(o=>{
+  if(o instanceof T.Mesh){
+   const m=o.material=o.material.clone()
+   // Lift reflections on dark adjacent surfaces without tinting the fasteners.
+   if(/^(frame|engine|lower[RL]|belly[RL])$/.test(p.id)&&m.isMeshStandardMaterial){
+    m.envMap=scene.environment
+    m.envMapIntensity=1.75
+   }
+   m.userData={opacity:m.opacity,transparent:m.transparent,depthWrite:m.depthWrite,map:m.map}
+  }
+ })
+ const c=ink.getContext('2d')!
+ let w=0,h=0,frame:State|null=null,manual=false,selected=-1,flip=false,ghost=false,cut=false
+ let mode='',part='',fixed:Shot|null=null,click:[number,number]=[0,0]
+ let locator=false
+ let inspection:Diagram|null=null
+ const pointer=new T.Vector2(),ray=new T.Raycaster()
+ const ctx=()=>({w,h,selected,flip,ghost,cut,mode,overview:fixed===whole})
+ const hits:{x:number,y:number,index:number}[]=[]
+ let playing=false,introShot=false
+ function resize(width=canvas.clientWidth,height=canvas.clientHeight,dpr=drawingScale(width,height,samples,playing)){
+  if(!width||!height)return
+  w=width;h=height
+  renderer.setDrawingBufferSize(w,h,dpr)
+  ink.width=Math.round(w*dpr);ink.height=Math.round(h*dpr);c.setTransform(dpr,0,0,dpr,0,0)
+ }
+ function playback(active:boolean){
+  if(playing===active)return
+  playing=active
+  resize()
+  draw(frame,introShot)
+ }
+ function project(p:T.Vector3){
+  const v=p.clone().project(cam)
+  return [(v.x+1)*w/2,(1-v.y)*h/2]
+ }
+ function look(shot:Shot,ratio=1){
+  const current=pos(...shot.center)
+  const center=pos(...whole.center).lerp(current,ratio)
+  const v=vec(shot.dir)
+  if(flip)v.z*=-1
+  const dir=vec(whole.dir).lerp(v,ratio).normalize()
+  cam.zoom=1
+  control.target.copy(center)
+  cam.position.copy(center).addScaledVector(dir,4800)
+  cam.lookAt(center)
+  const full=Math.max(whole.span,860*w/h)
+  const span=T.MathUtils.lerp(full,Math.max(shot.span,shot.span*(shot.span>=1300?.58:.79)*w/h),ratio)*mm
+  cam.left=-span/2;cam.right=span/2;cam.top=span*h/w/2;cam.bottom=-cam.top
+  cam.updateProjectionMatrix();control.update()
+ }
+ function annotate(r:State){
+  hits.length=0
+  const radius=w<500?11:Math.min(24,Math.max(14,w/87))
+  const movingPanel=(r.k==='high'||r.k==='low')&&(r.on?r.t<.36:r.t>.68)
+  if(fixed&&fixed.span===1040&&['hook','indicator','stud','reg'].includes(r.k)){
+   const side=r.step.side==='L'?'L':'R'
+   const {offset,rotation}=r.panelPose(side)
+   const [x,y]=project(pos(785,621,side==='L'?-44:44).applyQuaternion(rotation).add(offset))
+   drawSupport(c,x,y,48,side)
+  }
+  if(locator){
+   // Indicate a region on the fairing, since the loom path is estimated.
+   const positions=r.list.map(a=>project(marker(a,r,model)))
+   const x=positions.reduce((n,p)=>n+p[0],0)/positions.length
+   const y=positions.reduce((n,p)=>n+p[1],0)/positions.length
+   c.save();c.beginPath();c.roundRect(x-49,y-37,98,74,9)
+   c.fillStyle='rgba(255,30,42,.12)';c.fill()
+   c.strokeStyle='#fff';c.lineWidth=9;c.stroke()
+   c.strokeStyle='#d41029';c.lineWidth=5;c.stroke();c.restore()
+   return
+  }
+  // Label the supporting action, not an exact hand location. Keep the
+  // underside visible and carry the indication with the supported shell.
+  if(r.k==='indicator'&&selected<0&&!fixed){
+   const side=r.step.side==='L'?'L':'R'
+   const visible=r.on?1-ease(r.t,.135,.23):ease(r.t,.76,.86)
+   if(visible>0){
+    const {offset,rotation}=r.panelPose(side)
+    const hand=pos(790,625,side==='L'?-44:44).applyQuaternion(rotation).add(offset)
+    const [x,y]=project(hand)
+    const size=T.MathUtils.clamp(w*.085,35,98)
+    if(x>size/2&&x<w-size/2&&y>0&&y<h){
+     c.save();c.globalAlpha=visible
+     drawSupport(c,x,Math.min(y,h-size*.66-2),size,side)
+     c.restore()
+    }
+   }
+  }
+  if(r.k==='both'&&selected<0&&!manual&&!flip&&!cut&&!ghost&&fixed!==whole)jointTags(c,project,r,w,h)
+  // During the hand-off the live plug stays on the loom, projected onto
+  // the fork from this angle. Keep its label in the close-up only.
+  if(r.k==='indicator'&&selected<0&&!fixed&&(r.on?r.t<.17:r.t>.73))return
+  const upperClose=!manual&&!flip&&!fixed&&(r.k==='hook'||r.k==='stud'&&r.on&&r.t<.43&&selected<0)
+   &&(introShot||selected>=0)&&hookGuide(c,project,r,w,h,Math.max(0,selected))
+  // On narrow screens the four infill arrows would cross the opposite
+  // rivets. Leave all numbers visible, showing the active tool axis only.
+  const compact=w<=500&&selected<0&&(r.k==='low'||r.k==='high')
+  r.list.forEach((a,index)=>{
+   if(movingPanel){
+    if(r.k==='high'&&index%2||r.k==='low'&&index)return
+    const sign=a.side==='L'?-1:1,t=r.amount(r.k)
+    const at=(time:number)=>infillTravel(r.k,T.MathUtils.clamp(time,0,1),sign)
+    const d=at(t+.025).sub(at(t-.025))
+    const centre=r.k==='low'?pos(910,610,0):pos(1010,360,a.side==='L'?-88:88)
+    const [x,y]=project(centre.add(at(t)))
+    const [xx,yy]=project(centre.clone().addScaledVector(d,r.on?-1:1))
+    const angle=Math.atan2(yy-y,xx-x)
+    c.save();c.translate(x,y);c.rotate(angle)
+    const len=Math.min(64,Math.max(32,radius*2.6))
+    c.beginPath();c.moveTo(0,0);c.lineTo(len,0);c.moveTo(len-10,-9);c.lineTo(len,0);c.lineTo(len-10,9)
+    c.lineCap='round';c.lineJoin='round';c.strokeStyle='#fff';c.lineWidth=7;c.stroke()
+    c.strokeStyle='#bb132d';c.lineWidth=3.5;c.stroke();c.restore()
+    return
+   }
+   const p=marker(a,r,model)
+   const [x,y]=project(p)
+   if(x<0||x>w||y<0||y>h)return
+   if(r.k==='mirror'){
+    const track=r.bolt(a)
+    if(selected>=0&&index!==selected)return
+    if(!fixed&&a.side!==(r.list[selected]?.side??(r.t<.5?'R':'L'))&&(selected>=0||mirrorZoom(r)>.65))return
+    if(selected<0&&(track.n>=1||r.list.some(other=>other!==a&&r.bolt(other).u>0&&r.bolt(other).u<1)))return
+   }
+   if(r.k==='lift'&&!fixed&&introShot&&selected<0){
+    const current=r.list.find(item=>r.bolt(item).u>0&&r.bolt(item).u<1)
+    if(current&&current.key!==a.key)return
+   }
+   if(r.k==='both'&&selected<0&&(x<radius||x>w-radius)&&!r.bolt(a).u)return
+   // Clear both halves and the locking tab. Short corner marks leave the
+   // cable path visible above and below a zoomed-in connector.
+   const connector=a.kind==='coupler'
+   // In portrait the two badges share the narrow strip between the
+   // instructions and the overview. Keep the centre free for the arrow.
+   const smallPair=r.k==='reg'&&w<=500&&!fixed
+   if(smallPair&&selected>=0&&selected!==index)return
+   const rivet=selected===index&&a.kind==='rivet'
+   const clear=r.k==='hook'&&introShot&&selected<0?radius*1.15:connector&&selected<0?
+    Math.max(10,Math.min(h*.1,10*w*cam.zoom/(cam.right-cam.left))):
+    selected===index?Math.max(rivet?20:16,Math.min(h*(connector?.23:.18),(connector?13:rivet?8:7)*w*cam.zoom/(cam.right-cam.left))):0
+   const active=selected===index||(selected<0&&(r.k==='rad'?Math.floor(r.t*r.list.length)===index:r.bolt(a).u>0&&r.bolt(a).u<1))
+   const dir=vec(a.axis).multiplyScalar(r.on?-1:1)
+   // Keep a witness on the original seat as the tool and fixing travel.
+   if((a.kind==='screw'||a.kind==='rivet'||a.kind==='nut')&&r.bolt(a).n>.04&&r.k!=='rad'){
+    const [ox,oy]=project(pos(...a.position))
+    if(Math.hypot(ox-x,oy-y)>radius*1.65){
+     c.save();c.beginPath();c.setLineDash([4,4]);c.moveTo(x,y);c.lineTo(ox,oy)
+     c.lineWidth=2;c.strokeStyle='#9d2936';c.stroke();c.setLineDash([])
+     c.beginPath();c.arc(ox,oy,radius*.53,0,2*Math.PI);c.lineWidth=4;c.strokeStyle='#fff';c.stroke()
+     c.lineWidth=2;c.strokeStyle='#881722';c.stroke();c.restore()
+    }
+   }
+   if(r.k==='lift'){
+    // The red number stays on the front tongue. During the lift only,
+    // draw the vertical motion at the rear edge that actually changes height.
+    const u=r.bolt(a).u
+    if(u<=.09||u>=.91)dir.set(0,0,0)
+    else if(r.amount('lift',a.side)<(r.on?.45:.36)){
+     const trim=model.pieces.find(o=>o.id==='trim'+a.side)?.mesh
+     if(trim){
+      const base=pos(848,233,127*(a.side==='R'?1:-1)).applyQuaternion(trim.quaternion).add(trim.position)
+      const [rx,ry]=project(base)
+      const [qx,qy]=project(base.clone().add(new T.Vector3(0,r.on?-78:78,0)))
+      const angle=Math.atan2(qy-ry,qx-rx)
+      c.save();c.translate(rx,ry);c.rotate(angle)
+      const len=Math.max(34,Math.min(74,Math.hypot(qx-rx,qy-ry)))
+      c.beginPath();c.moveTo(0,0);c.lineTo(len,0);c.lineTo(len-11,-8);c.moveTo(len,0);c.lineTo(len-11,8)
+      c.lineCap='round';c.strokeStyle='#fff';c.lineWidth=7;c.stroke()
+      c.strokeStyle='#b31322';c.lineWidth=3.5;c.stroke();c.restore()
+     }
+     dir.set(0,0,0)
+     // When showing the rear lift, the tongue may reach the top edge.
+     // Keep the rear arrow, but do not pin a cropped badge to that edge.
+     if(Math.min(x,w-x,y,h-y)<radius*2.5)return
+    }
+   }
+   let [ax,ay]=project(p.clone().addScaledVector(dir,70))
+   const d=Math.hypot(ax-x,ay-y)
+   if(d>4&&!upperClose&&(!compact||active)&&r.k!=='rad'&&r.k!=='stud'&&a.kind!=='coupler'&&(a.kind!=='nut'||active&&r.bolt(a).hand)){
+    const dx=(ax-x)/d,dy=(ay-y)/d,len=clear+radius*(r.k==='hook'&&introShot?4.5:2.35)
+    ax=x+dx*len;ay=y+dy*len
+    c.beginPath();c.moveTo(x+clear*dx,y+clear*dy);c.lineTo(ax,ay);c.moveTo(ax-dx*8-dy*5,ay-dy*8+dx*5);c.lineTo(ax,ay);c.lineTo(ax-dx*8+dy*5,ay-dy*8-dx*5)
+    c.strokeStyle='#fff';c.lineWidth=5;c.stroke();c.lineWidth=2.5;c.strokeStyle='#b31322';c.stroke()
+   }
+   const sign=a.side==='L'?-1:1
+   let bx=x+sign*(radius*1.85+clear*.7),by=y-radius*1.8-clear*.7
+   if(r.k==='both'&&selected<0&&w<=420){
+    bx=x+(x<w/2?-1:1)*radius*2.35
+    by=y
+   }
+   if(r.k==='hook'&&(introShot||upperClose)){
+    bx=x-sign*radius*2.6
+    by=y+radius*2.55
+   }
+   if(connector){
+    bx=x+sign*(clear+radius*1.85)
+    by=y-clear*.95
+   }
+   if(smallPair){
+    const edge=index===0?-1:1
+    const inset=radius+4
+    bx=T.MathUtils.clamp(x+edge*(clear+radius*2),86+inset,w-56-inset)
+    by=T.MathUtils.clamp(y+clear*.7,72+inset,h-inset)
+   }
+   if(compact){
+    bx=x+(x<w/2?-1:1)*radius*2.9
+    by=y+(y<h*.48?-1:1)*radius*1.55
+    by=Math.max(67,by)
+    if(by>h-62)bx=T.MathUtils.clamp(bx,104,w-66)
+   }
+   if(a.kind==='nut'&&!fixed&&(selected>=0||mirrorZoom(r)>.7)){
+    // Leave the full socket travel and both nut centres clear of the label.
+    bx=x-sign*radius*3.75
+    by=y+(index%2?-1:1)*radius*2.7
+    if(w<=500){
+     bx=T.MathUtils.clamp(bx,110+radius,w-radius-6)
+     by=Math.min(h-radius-5,Math.max(69+radius,by))
+     if(Math.abs(x-bx)<radius*2.5)bx=Math.min(w-radius-6,x+radius*4.7)
+    }
+   }
+   for(let j=0;j<10;j++){
+    bx=T.MathUtils.clamp(bx,radius+3,w-radius-3);by=T.MathUtils.clamp(by,radius+3,h-radius-3)
+    const hud=w<1000&&!location.search.includes('capture')&&((by<66&&(bx<110||bx>w-190))||(by>h-62&&(bx<100||compact&&bx>w-64)))
+    if(!hud&&!hits.some(b=>Math.hypot(b.x-bx,b.y-by)<radius*2.25))break
+    const ang=j*2.4
+    // On a short screen the tool strip can force the number back over
+    // the selected head. Keep the badge beyond the rim on every retry.
+    const offset=clear+radius*(2.4+j*.43)
+    bx=x+(clear?sign:1)*Math.cos(ang)*offset
+    by=y+Math.sin(ang)*offset
+   }
+   hits.push({x:bx,y:by,index})
+   const line=Math.max(1,Math.hypot(bx-x,by-y))
+   if(connector&&active){
+    if(couplerMoving(r,a)&&d>4){
+     // Keep the movement cue beside the moving shell, off the release tab.
+     const dx=(ax-x)/d,dy=(ay-y)/d
+     const length=Math.max(18,Math.min(58,clear*1.6))
+     const side=bx>x?-1:1
+     const tangent=(dy<0?1:-1)*side*(clear+radius*.8)
+     c.save();c.translate(x-dy*tangent,y+dx*tangent);c.rotate(Math.atan2(dy,dx))
+     c.beginPath();c.moveTo(-length/2,0);c.lineTo(length/2,0)
+     c.lineTo(length/2-7,-6);c.moveTo(length/2,0);c.lineTo(length/2-7,6)
+     c.lineCap='round';c.strokeStyle='#fff';c.lineWidth=6;c.stroke()
+     c.strokeStyle='#b31322';c.lineWidth=3;c.stroke();c.restore()
+    }
+   }
+   c.beginPath();c.moveTo(connector?x+Math.sign(bx-x)*clear:x+clear*(bx-x)/line,connector?y+Math.sign(by-y)*clear:y+clear*(by-y)/line);c.lineTo(bx,by);c.strokeStyle='#ffffff';c.lineWidth=3;c.stroke()
+   c.strokeStyle='#272b33';c.lineWidth=1.35;c.stroke()
+   c.beginPath()
+   if(connector){
+    for(const sx of [-1,1])for(const sy of [-1,1]){
+     const dx=sx*clear,dy=sy*clear
+     c.moveTo(x+dx*.58,y+dy);c.lineTo(x+dx,y+dy);c.lineTo(x+dx,y+.58*dy)
+    }
+   }else c.arc(x,y,clear||(active?9:6),0,Math.PI*2)
+   c.strokeStyle='#fff';c.lineWidth=rivet?6:4;c.stroke();c.strokeStyle='#c61026';c.lineWidth=2;c.stroke()
+   c.beginPath();c.arc(bx,by,radius,0,Math.PI*2);c.fillStyle=active?'#cf1027':'#171b20';c.fill()
+   c.strokeStyle='#fff';c.lineWidth=1.5;c.stroke()
+   c.textBaseline='middle';c.textAlign='center';c.fillStyle='#fff';c.font='bold '+(radius+1)+'px Arial';c.fillText(String(index+1),bx,by+1)
+  })
+ }
+ function mirrorZoom(r:State){
+  const local=r.t%0.5
+  return r.on?ease(local,.105,.14)*(1-ease(local,.464,.50)):ease(local,.012,.072)*(1-ease(local,.396,.43))
+ }
+ function draw(r:State|null=frame,intro=false,labels=true){
+  if(!w||!h)return
+  introShot=intro
+  frame=r
+  const active=pose(model,r,mode,part)
+  if(inspection){
+   const v=inspection
+   const assembly=v.mode==='solo'?inspections.find(entry=>entry.roots.includes(v.picked.id)):undefined
+   for(const {id,mesh} of model.pieces){
+    const part=v.items.find(p=>p.id===id)
+    const hit=v.picked.id===id
+    if(!part){if(v.mode!=='bike')mesh.visible=false;continue}
+    // Keep the upper flange and moulded lugs on the loose side shell.
+    // The stationary receiver, cables and removable screws stay on their
+    // own part views. The inner return is modelled behind the painted skin.
+    const attached=part.side===v.picked.side&&assembly?.include.includes(id)===true
+    mesh.visible=v.mode!=='solo'||hit||attached
+    if(hit&&v.mode!=='solo')active.add(id)
+    if(v.mode!=='solo'&&(!v.only||part.key===v.picked.key&&part.side===v.picked.side)){
+     const [x,y,z]=part.move
+     mesh.position.addScaledVector(new T.Vector3(x,y,z),v.fraction*(part.fastener?1.34:1))
+    }
+    if(hit&&!manual){
+     const bounds=new T.Box3().setFromObject(mesh),size=bounds.getSize(new T.Vector3())
+     const center=bounds.getCenter(new T.Vector3())
+     const local=v.angle==='face'||v.angle==='reverse'
+     const dir=local?surfaceView(part,v.angle==='reverse'):directions[v.angle]
+     // Keep the two bores level when matching the upper panel to a loose-part photo.
+     if(local&&id.startsWith('radUpper'))cam.up.set(-.569,.689,part.side==='R'?-.449:.449).normalize()
+     else cam.up.set(0,1,0)
+     fixed=v.mode==='solo'?{center:[center.x/mm+260,533-center.y/mm,center.z/mm],span:Math.max(40,size.length()/mm*(local?1.14:1.34)),dir}
+      :{...whole,dir,span:1780}
+    }
+   }
+  }
+  // Hold a stable wide shot for the visible travel of the supported
+  // panel. Return to the plug only after bringing the panel alongside.
+  const detach=r?.k==='indicator'?(r.on?1-ease(r.t,.135,.245):ease(r.t,.655,.84)):0
+  const a=r?.list[selected]
+  const handoff=r?.k==='stud'&&r.on&&intro&&!manual&&(!fixed||!labels)&&!a
+  const upperJoint=r?.k==='hook'||handoff&&r.t<.575
+  if(fixed)look(fixed)
+  else if(!manual){
+   let shot=r?focus(r.step):whole
+   if(a&&r){
+    const p=marker(a,r,model)
+    const dir=vec(a.axis)
+    if(r.k==='both')dir.copy(vec(underAngle))
+    else if(a.kind==='nut')dir.set(.79,-.62,a.side==='L'?.89:-.89)
+    else if(a.kind==='coupler')dir.copy(vec(shot.dir))
+    else if(Math.abs(dir.y)>.9){dir.x=-.42;dir.z=a.side==='L'?-.46:.46}
+    else if(a.kind==='point')dir.copy(vec(shot.dir))
+    else {dir.x+=.42;dir.y+=.31}
+    shot={center:[p.x/mm+260,533-p.y/mm,p.z/mm],span:a.kind==='coupler'?83:a.kind==='point'?140:89,dir:dir.toArray()}
+   }
+   if(r?.k==='mirror'&&!a){
+    // Keep both caps and nuts in one underside shot. Pull back for the lift.
+    const sign=r.t<.5?1:-1
+    const zoom=mirrorZoom(r)
+    const target=new T.Vector3(...mirrorMount(sign).center)
+    target.y+=4
+    target.z-=7*sign
+    const view=new T.Vector3(.79,-.62,-sign*.89).normalize()
+    const through=new T.Vector3(-.5,1,0).multiplyScalar(.95*Math.sin(zoom*Math.PI))
+    shot={center:new T.Vector3(...shot.center).lerp(target,zoom).toArray(),span:T.MathUtils.lerp(shot.span,81,zoom),
+     dir:vec(shot.dir).normalize().lerp(view,zoom).add(through).normalize().toArray()}
+   }
+   if(r&&intro&&!a&&r.k!=='rad'&&r.k!=='mirror'){
+    const item=r.list.find(m=>r.bolt(m).u>0&&r.bolt(m).u<1)
+    if(item&&['screw','rivet','terminal'].includes(item.kind)){
+     const u=r.bolt(item).u
+     const travel=r.k==='both'&&r.on?.26:.155
+     const ratio=r.bolt(item).hand?0:ease(u,0,travel)*(1-ease(u,1-travel,1))
+     const dir=vec(item.axis)
+     if(r.k==='both')dir.set(0,-1,1.08)
+     else if(Math.abs(dir.y)>.9){dir.x=-.69;dir.z=item.side==='L'?-1:1}
+     else if(item.kind==='rivet'){dir.y-=.47;dir.z+=item.side==='L'?.76:-.76}
+     else {dir.x+=.66;dir.y+=.46}
+     const start=new T.Vector3(...shot.center)
+     const target=new T.Vector3(...item.position)
+     target.x+=item.axis[0]*20;target.y-=item.axis[1]*20;target.z+=item.axis[2]*20
+     // Leave a strip of the neighbouring component around the tool so
+     // the owner can identify which of several similar heads is moving.
+     const closeSpan=r.k==='both'?115:r.k==='seat'?165:item.kind==='terminal'?144:item.kind==='rivet'?126:107
+     shot={center:start.lerp(target,ratio).toArray(),span:T.MathUtils.lerp(shot.span,closeSpan,ratio),dir:vec(shot.dir).lerp(dir.normalize(),ratio).toArray()}
+    }
+   }
+   if(r?.k==='lift'&&!a){
+    const item=r.list.find(anchor=>r.bolt(anchor).u>0&&r.bolt(anchor).u<1)
+    shot.dir=[-.74,1,.13]
+    shot.center=[931,206,0]
+    shot.span=463
+    if(item&&intro){
+     const u=r.bolt(item).u
+     const tongue=ease(r.amount('lift',item.side),.22,.46)
+     const zoom=ease(u,0,.16)*(1-ease(u,.82,1))
+     const sign=item.side==='R'?1:-1
+     const target=new T.Vector3(873+139*tongue,215-23*tongue,sign*(120-24*tongue))
+     shot.center=new T.Vector3(...shot.center).lerp(target,zoom).toArray()
+     shot.dir=vec(shot.dir).lerp(new T.Vector3(-.24,1,sign*.64),zoom).toArray()
+     shot.span=T.MathUtils.lerp(463,210-38*tongue,zoom)
+    }
+   }
+   if(r&&intro&&!a&&(r.k==='hook'||handoff))shot=slotView(r,shot)
+   if(r?.k==='hook'&&a)shot=slotView(r,shot,selected)
+   if(upperJoint&&w<=420&&h<200){
+    shot.center[1]-=4
+    shot.span+=16
+   }
+   if(r&&['indicator','reg'].includes(r.k)&&!a){
+    const side=r.step.side
+    const sh=r.shift(side)
+    shot.center=[(r.k==='reg'?929:990)+sh.x/mm,(r.k==='reg'?359:334)-sh.y/mm,(side==='L'?-1:1)*(r.k==='reg'?73:109)+sh.z/mm]
+    shot.span=r.k==='reg'?126:65
+    if(r.k==='indicator'){
+     shot.center=new T.Vector3(...shot.center).lerp(new T.Vector3(819,467,side==='L'?-286:286),detach).toArray()
+     shot.dir=[-.72-.32*detach,.29+.18*detach,side==='L'?-1:1]
+     shot.span=T.MathUtils.lerp(65,931,detach)
+    }
+   }
+   if(r?.k==='looml'&&r.on&&!a){
+    shot={center:[1024,254,0],dir:[-.89,1,.08],span:291}
+   }
+   if(r?.k==='seat'&&!a){
+    // Show the gap above the subframe after withdrawal, keeping both
+    // mounting points in view. Stay overhead during the screw close-ups.
+    const exposed=r.on?1-ease(r.t,.12,.35):ease(r.t,.68,.96)
+    shot.dir=vec(shot.dir).lerp(new T.Vector3(.19,.41,1).normalize(),exposed).toArray()
+    shot.center=new T.Vector3(...shot.center).lerp(new T.Vector3(386,121,0),exposed).toArray()
+    shot.span=T.MathUtils.lerp(shot.span,556,exposed)
+   }
+   if(r?.k==='stud'&&!a&&!handoff){
+    const handoff=1-ease(r.t,.02,r.on?.39:.29)
+    shot.span+=204*handoff
+    shot.dir=vec(shot.dir).lerp(new T.Vector3(-.32,.22,r.step.side==='L'?-1:1).normalize(),handoff).toArray()
+   }
+   if(r?.k==='final'){
+    const pull=ease(r.t,.72,1)
+    shot={...shot,center:[1012,339+30*pull,0],span:T.MathUtils.lerp(shot.span,1030,pull)}
+   }
+   look(shot,intro&&r&&r.k==='seat'&&!r.on?ease(r.t,0,.135):1)
+  }
+  const loomWork=r&&['sensor','looml','loomr'].includes(r.k)
+  const mirrorFocus=r?.k==='mirror'&&!fixed?(a?1:mirrorZoom(r)):0
+  const electrical=r?.k==='indicator'||r?.k==='reg'
+  const regIndex=r?.k!=='reg'?-1:selected>=0?selected:r.list.findIndex(item=>{
+   const u=r.bolt(item).u
+   return u>0&&u<1
+  })
+  const inside=!locator&&(!upperJoint||handoff&&r.t>.43)&&(electrical||r?.k==='stud')&&detach<1&&(!fixed||fixed.span<995)
+  const reveal=handoff?1-ease(r.t,.43,.59):ease(detach,.04,.88)
+  clip.normal.z=r?.step.side==='L'?1:-1
+  clip.constant=0
+  for(const {id,mesh,group} of model.pieces){
+   // A direct tap seeks to the start of insertion, before the nut ordinarily
+   // enters the shot. Show that one loose nut at the marker, over its seat.
+   if(a?.kind==='nut'&&id===a.key&&r?.on&&r.bolt(a).n===1)mesh.visible=true
+   if(!mesh.visible)continue
+   const infill=r&&['low','high','rad'].includes(r.k)
+   if(infill&&['frontWheel','frontSuspension','frontC','frontEarR','frontEarL','rearWheel','swingarm','drivetrain','rearSuspension','tailBody','frame','engine'].includes(mesh.userData.slot||id)){mesh.visible=false;continue}
+   if(infill&&(group==='connector'||mesh.userData.slot==='exhaust'||/^(loom|harness|regL|blinker|stud|receiver|guard|tail|seat|battery|exhaust|cockpit|passenger|subframe|chain|rearC)/.test(id))){mesh.visible=false;continue}
+   // A plug on the far side must fade with its loom. Otherwise the cutaway
+   // leaves a disconnected socket hovering at the edge of wide views.
+   const localPlug=group==='connector'&&(!electrical||mesh.userData.side===r.step.side)
+   const closeContext=inside&&!active.has(id)&&!localPlug&&group!=='hole'
+   const sameSide=id.endsWith(r?.step.side||'')
+   const nearby=group==='frame'&&['frame','engine','tank','frontMask','cockpit'].includes(id)
+   const held=closeContext&&(nearby||sameSide&&(group==='side'||group==='indicator'||id.startsWith('receiver')||id.startsWith('loom')))
+   if(closeContext&&!held&&reveal===0) {mesh.visible=false;continue}
+   if(!r&&!inspection&&/^(hooks|tailTongue)/.test(id)&&mode!=='solo'&&mode!=='explode'){mesh.visible=false;continue}
+   if(upperJoint&&id==='hooks'+r!.step.side)active.add(id)
+   const focusPiece=a?id===a.key||a.kind==='point'&&active.has(id):active.has(id)
+   const lamp=r?.k==='final'&&id===(r.t<.5?'blinkerR':'blinkerL')&&Math.sin(r.t*12*Math.PI)>0
+   const showFins=r?.k==='reg'&&id==='regL'&&!flip&&!ghost
+   const opaque=showFins||(upperJoint&&id==='slotBridge'+r!.step.side)||(electrical&&(id.startsWith('harness')||id.startsWith('loom')))||(infill&&group==='rad')||(r?.k==='stud'&&id==='receiver'+r.step.side)||focusPiece||group==='hole'||(r?.k==='battery'&&(id.startsWith('pad')||id.startsWith('battery')))
+   if(loomWork&&!active.has(id)&&!['frontMask','frame','cockpit','noseWingR','noseWingL','archR','archL'].includes(id)){mesh.visible=false;continue}
+   const nearMirror=a?.side??(r&&r.t<.5?'R':'L')
+   const behindMirror=mirrorFocus>0&&id!=='mirror'+nearMirror&&!id.includes('ex-mirror-'+nearMirror+'-')
+   if(behindMirror&&mirrorFocus>.98&&(group==='fastener'||group==='hole')){
+    mesh.visible=false
+    continue
+   }
+   const obstruction=behindMirror
+    ||loomWork&&!active.has(id)||(r?.k==='three'||r?.k==='trim'||r?.k==='lift'||upperJoint)&&['cockpit','frontSuspension'].includes(mesh.userData.slot||id)
+    ||(r?.k==='three'||upperJoint||r?.k==='lift')&&(group==='nose'||id==='frontMask')
+    ||(upperJoint||r?.k==='three'||r?.k==='lift')&&/^(upper|backing)/.test(id)
+   const transparent=!opaque&&(obstruction||ghost||inside&&!localPlug||(flip&&!!r&&group==='frame')||r?.k==='battery'&&group==='tail'||(r&&['low','high','rad'].includes(r.k)&&group==='frame')||r?.k==='seat'&&id==='passenger')
+   mesh.traverse(o=>{
+    if(!(o instanceof T.Mesh))return
+    if(o.name.startsWith('inner-harness-rib-')){o.visible=!electrical}
+    const m=o.material as T.MeshStandardMaterial
+    if(id.startsWith('upper')||id==='tank'){
+     const texture=transparent?null:m.userData.map
+     if(m.map!==texture){m.map=texture;m.needsUpdate=true}
+    }
+    const bodyAlpha=electrical?.024:.036
+    const panelAlpha=electrical?(id==='regL'?.028:.093):.29
+    const depthOpacity=held?(nearby?bodyAlpha:panelAlpha):0
+    const contextFade=inside&&transparent&&!ghost&&!flip
+    const faded=behindMirror?T.MathUtils.lerp(m.userData.opacity,group==='nose'||id==='screenC'?.055:.012,mirrorFocus):obstruction?(upperJoint&&group==='nose'?.15:.065):infill&&id==='radiator'?.32:.17
+    m.opacity=contextFade?T.MathUtils.lerp(depthOpacity,handoff&&obstruction?faded:m.userData.opacity,reveal):transparent?faded:m.userData.opacity
+    m.transparent=!!transparent||m.userData.transparent;m.depthWrite=transparent?false:m.userData.depthWrite
+    m.clippingPlanes=cut?[clip]:null
+    if(r?.k==='reg'&&m.emissive){
+     // Contrast the active connector and its paired leads with the black
+     // heat sink. These are guide colours, not wiring colour codes.
+     const i=regIndex
+     const target=r.list[i]
+     if(target&&id===target.key&&o.name==='lock'){
+      m.emissive.setRGB(.94,.29,.015)
+      return
+     }
+     if(target&&(id===target.key&&o.name.endsWith('-shell')||
+       o.name===(i===0?'main-910':'main-948')||o.name===(i===0?'regulator-harness-a-bundle':'regulator-harness-b-bundle'))){
+      m.emissive.setHex(id===target.key?0xaa2615:0x81332c)
+      return
+     }
+    }
+    if(r?.k==='indicator'&&o.name==='lock'&&m.emissive){
+     const pulse=Math.sin(Math.PI*r.t)
+     m.emissive.setRGB(.84*pulse,.26*pulse,.014*pulse)
+     return
+    }
+    // In the inspection shot the transparent lens is filled by reflected
+    // amber light. Preserve the colour of the rubber stem and mounting foot.
+    if(o.name==='indicator-lens'){
+     m.color.setHex(lamp?0x401b00:0xf3f3ef)
+     if(lamp&&!transparent)m.opacity=.72
+    }
+    if(lamp&&['indicator-lens','indicator-amber','indicator-reflector'].includes(o.name)){
+     if(o.name==='indicator-amber')m.emissive.setRGB(3.2,.98,.03)
+     else m.emissive.setRGB(1,.27,0)
+     return
+    }
+    if(loomWork&&active.has(id)){
+     m.emissive?.setHex(o.name==='nose-loom-estimated-retainer'?0x913106:0)
+     return
+    }
+    if(m.emissive)m.emissive.setHex(r?.k==='both'&&id==='bellyR'?0x12645f:r?.k==='both'&&id==='bellyL'?0x191e30:upperJoint&&id==='slotBridge'+r!.step.side?0x00609e:infill&&group==='rad'?(id.startsWith('radUpper')?0x15344c:0x174546):focusPiece?(group==='fastener'?0x97250b:group==='connector'?0x2d0c01:id.startsWith('hooks')?0xc71305:0x3e0906):0)
+    if(a&&m.emissive&&(focusPiece||infill&&group==='rad'))m.emissive.multiplyScalar(group==='rad'?.42:.73)
+   })
+  }
+  ground.visible=!r&&!inspection&&mode!=='solo'&&mode!=='explode'&&!cut&&!ghost&&cam.position.y>0
+  shadows(ground.visible)
+  // Use a long lens on the assembled bike, preserving the orthographic
+  // calibration for all annotations, work, comparison shots and inspection.
+  displayCamera=cam
+  if(!r&&!inspection&&!fixed){
+   const distance=3690
+   portrait.position.copy(cam.position).sub(control.target).setLength(distance).add(control.target)
+   portrait.quaternion.copy(cam.quaternion)
+   portrait.aspect=w/h
+   portrait.fov=T.MathUtils.radToDeg(2*Math.atan(cam.top/(cam.zoom*distance)))
+   portrait.updateProjectionMatrix()
+   displayCamera=portrait
+  }
+  inspectionFill.visible=inspection?.mode==='solo'
+  if(inspectionFill.visible){
+   inspectionFill.intensity=inspection?.picked.key==='rad'?4.6:1.15
+   inspectionFill.position.set(-.69,.55,1).applyQuaternion(cam.quaternion)
+  }
+  const workTarget=a??(r?.k==='both'?r.list.find(row=>r.bolt(row).u>0&&r.bolt(row).u<1):undefined)
+  workLight.visible=!!(workTarget&&r&&!fixed)
+  if(workTarget&&r&&workLight.visible){
+   const p=marker(workTarget,r,model)
+   const length=T.MathUtils.clamp((cam.top-cam.bottom)/cam.zoom,110,320)
+   workLight.intensity=workTarget.kind==='coupler'?5.1:workTarget.kind==='rivet'?6:workTarget.kind==='point'?3.2:1.7
+   if(!a){
+    const u=r.bolt(workTarget).u
+    workLight.intensity*=ease(u,0,.16)*(1-ease(u,.84,1))
+   }
+   workLight.target.position.copy(p)
+   workLight.position.set(-.75,.54,1).applyQuaternion(cam.quaternion).multiplyScalar(length).add(p)
+  }
+  renderer.render(scene,displayCamera)
+  c.clearRect(0,0,w,h);hits.length=0
+  if(r&&labels)annotate(r)
+ }
+ function choose(index:number){
+  selected=selected===index?-1:index;manual=false;fixed=null;change(selected);draw()
+ }
+ canvas.addEventListener('pointerdown',e=>{click=[e.clientX,e.clientY]})
+ canvas.addEventListener('pointerup',e=>{
+  if(Math.hypot(e.clientX-click[0],e.clientY-click[1])>5)return
+  const b=canvas.getBoundingClientRect(),x=e.clientX-b.left,y=e.clientY-b.top
+  const hit=hits.find(p=>Math.hypot(p.x-x,p.y-y)<22)
+  if(hit){choose(hit.index);return}
+  pointer.set(x/w*2-1,1-y/h*2)
+  ray.setFromCamera(pointer,displayCamera)
+  const match=ray.intersectObjects(model.pieces.filter(p=>p.mesh.visible).map(p=>p.mesh),true)[0]
+  if(!match)return
+  if(!frame)pick(match.object.userData.group,match.object.userData.pid)
+  else{
+   const j=frame.list.findIndex(a=>a.key===match.object.userData.pid)
+   if(j>=0)choose(j)
+   else {manual=true;control.target.copy(match.point);cam.zoom=Math.min(cam.zoom*1.65,7);cam.updateProjectionMatrix();control.update();draw()}
+  }
+ })
+ control.addEventListener('start',()=>{manual=true;fixed=null;change()})
+ control.addEventListener('change',()=>{if(manual)draw()})
+ function reset(){locator=false;cam.up.set(0,1,0);manual=false;selected=-1;flip=false;cut=false;ghost=false;mode='';part='';fixed=null}
+ function clearSelection(){selected=-1;manual=false;fixed=null}
+ function toggle(k:string){
+  if(k==='map'){fixed=fixed===whole?null:whole;manual=false;flip=false;selected=-1}
+  if(k==='flip'){flip=!flip;manual=false;fixed=null}
+  if(k==='ghost')ghost=!ghost
+  if(k==='cut')cut=!cut
+  if(k==='reset')reset()
+  draw()
+ }
+ function test(shot:Shot,style='',side='R'){reset();fixed=shot;mode=style;part=side;draw(null)}
+ function lock(shot:Shot,area=false){fixed=shot;locator=area}
+ function diagram(v:Diagram,recenter=false){if(recenter)reset();inspection=v;draw(null)}
+ function highlight(g:string){part=g;mode='highlight';draw(null)}
+ resize()
+ return {draw,resize,reset,toggle,choose,ctx,test,highlight,lock,diagram,model,playback,clearSelection}
+}

@@ -1,0 +1,89 @@
+{
+  "sections": {
+    "base": [
+      {
+        "id": "rearWheel",
+        "start": 0,
+        "end": 22552
+      },
+      {
+        "id": "frontWheel",
+        "start": 22552,
+        "end": 45056
+      },
+      {
+        "id": "swingarm",
+        "start": 45056,
+        "end": 45676
+      },
+      {
+        "id": "frame",
+        "start": 45676,
+        "end": 46828
+      },
+      {
+        "id": "engine",
+        "start": 46828,
+        "end": 62260
+      },
+      {
+        "id": "radiator",
+        "start": 62260,
+        "end": 65180
+      },
+      {
+        "id": "subframe",
+        "start": 65180,
+        "end": 67636
+      },
+      {
+        "id": "tank",
+        "start": 67636,
+        "end": 87660
+      },
+      {
+        "id": "seat",
+        "start": 87660,
+        "end": 95436
+      },
+      {
+        "id": "passenger",
+        "start": 95436,
+        "end": 98316
+      },
+      {
+        "id": "tailBody",
+        "start": 98316,
+        "end": 102588
+      },
+      {
+        "id": "tailLamp",
+        "start": 102588,
+        "end": 106504
+      },
+      {
+        "id": "frontMask",
+        "start": 106504,
+        "end": 109480
+      },
+      {
+        "id": "ramAir",
+        "start": 109480,
+        "end": 109512
+      },
+      {
+        "id": "cockpit",
+        "start": 109512,
+        "end": 109792
+      }
+    ]
+  },
+  "coordinateUnits": "handbook projection units; 845 longitudinal units = 1375 mm",
+  "seatHardware": {
+    "riderSeat": "two fasteners beneath padding; exact locations are not dimensioned in available manual/profile",
+    "passengerSeat": "left-side lock near passenger footrest mounting rail; exact coordinates not dimensioned",
+    "battery": "beneath rider seat; exact case envelope is not dimensioned in available manual/profile",
+    "source": "Triumph Daytona 675/675 R Owner Handbook 3854145-EN, seat and battery procedures",
+    "coordinateConfidence": "not established from the supplied single side profile; do not use as drilling coordinates"
+  }
+}

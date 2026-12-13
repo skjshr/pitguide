@@ -1,0 +1,134 @@
+import {duration,state,couplerMoving,whole,focus,ease,type Shot} from './motion'
+import {guides,side} from './catalog/side'
+import {vehicle,phaseText,sideText} from './catalog/vehicle'
+import type {Phase,Point} from './types'
+import {jointCue,slotView} from './joint-view'
+import {studio} from './stage'
+
+export function capture(stage:Awaited<ReturnType<typeof studio>>,gl:HTMLCanvasElement,ink:HTMLCanvasElement){
+ const w=innerWidth,h=innerHeight, scale=w/1920
+ const out=document.createElement('canvas');out.width=w;out.height=h
+ const c=out.getContext('2d')!
+ const introH=Math.round(h*.108),height=Math.round(h*.724)
+ let overview=''
+ const inset=document.createElement('canvas')
+ inset.width=560;inset.height=288
+ const ix=inset.getContext('2d')!
+ // Accept only catalog keys. A typo must never label the side-fairing
+ // procedure as a different repair.
+ const key=new URLSearchParams(location.search).get('guide')??side.key
+ const match=guides.find(g=>g.key===key)
+ if(!match)throw Error('Unknown capture guide: '+key)
+ const guide=match
+ const chapters=Object.fromEntries((['off','on'] as const).map(p=>[p,guide[p].map(s=>({id:s.id,title:s.title,seconds:duration(s,p)}))]))
+ function paper(){
+  const g=c.createLinearGradient(0,0,0,h)
+  g.addColorStop(0,'#d1d5d8');g.addColorStop(.6,'#f3f4f5');g.addColorStop(1,'#c1c6ca')
+  c.fillStyle=g;c.fillRect(0,0,w,h)
+ }
+ function frame(phase:Phase,index:number,t:number,locked=false){
+  if(gl.width!==w||gl.height!==height)stage.resize(w,height,1)
+  const r=state(guide[phase],phase,index,t)
+  stage.reset()
+  // Keep the separated halves visible in the inset when the main camera
+  // pulls back to show the panel leaving the machine.
+  const separated=r.k==='indicator'&&!r.on&&t>.71
+  const insetKey=phase+index+(separated?' separated':'')
+  if(overview!==insetKey){
+   stage.resize(560,288,1)
+   if(!separated&&['reg','indicator','stud','hook'].includes(r.k)){
+    stage.lock({center:[838,434,r.step.side==='L'?-100:100],dir:[.14,.19,r.step.side==='L'?-1:1],span:1040},r.k==='indicator'||r.k==='reg')
+   }
+   stage.draw(state(guide[phase],phase,index,separated?.655:r.k==='indicator'&&r.on?.215:0))
+   stage.reset()
+   ix.fillStyle='#f4f6f8';ix.fillRect(0,0,560,288)
+   ix.drawImage(gl,0,0);ix.drawImage(ink,0,0)
+   stage.resize(w,height,1)
+   overview=insetKey
+  }
+  if(locked){
+   const shot=focus(r.step)
+   if(r.k==='indicator'||r.k==='reg'){
+    const sign=r.step.side==='L'?-1:1
+    shot.center=r.k==='reg'?[889,355,126*sign]:[830,403,250*sign]
+    shot.span=r.k==='reg'?150:996
+   }
+   stage.lock(shot)
+  }
+  stage.draw(r,!locked)
+  paper()
+  c.drawImage(gl,0,introH);c.drawImage(ink,0,introH)
+  c.save();c.scale(scale,h/1080)
+  c.fillStyle='#15181d';c.fillRect(0,0,1920,117);c.fillRect(0,898,1920,182)
+  c.fillStyle='#ea1e37';c.fillRect(0,892,1920*t,6)
+  const text=(str:string,x:number,y:number,size:number,max=1790,color='#fff')=>{
+   c.font='bold '+size+'px "Yu Gothic UI",sans-serif';c.fillStyle=color;c.fillText(str,x,y,max)
+  }
+  // Both lugs belong to the same rigid shell. Sample another camera on
+  // this exact frame rather than reusing the stationary location image.
+  const rear=!locked&&r.k==='hook'?ease(t,.065,.16)*(r.on?1:1-ease(t,.575,.69)):
+   !locked&&r.k==='stud'&&r.on?1-ease(t,.41,.49):0
+  if(rear>0){
+   stage.lock(slotView(r,focus(r.step),1))
+   stage.draw(r,true,false)
+   stage.reset()
+   c.save()
+   c.globalAlpha=rear
+   c.fillStyle='#24272b';c.fillRect(32,402,387,253)
+   c.fillStyle='#edf0f2';c.fillRect(35,405,381,205)
+   const sw=gl.height*381/205
+   c.drawImage(gl,(gl.width-sw)/2,0,sw,gl.height,35,405,381,205)
+   text('2　後ろのフックも連動',48,642,30,355)
+   c.restore()
+  }
+  // Keep the three header columns disjoint even with fallback CJK fonts.
+  text('PIT GUIDE  /  '+vehicle.name+'  /  '+(guide===side?'':guide.name+'  /  ')+phaseText[phase],54,76,37,638)
+  text('乗車基準  '+sideText[r.step.side]+'      '+String(index+1).padStart(2,'0')+'  /  '+guide[phase].length,1470,76,36,400)
+  const behind=['indicator','reg','stud','hook'].includes(r.k)
+  if(behind||r.k==='two'||(r.on&&r.k==='three')){
+   c.fillStyle='#ffbd83';c.fillRect(718,39,5,44)
+   text('カウルを手で支える　／　配線を張らない',747,75,33,683,'#ffdbb8')
+  }
+  if(guide!==side&&!behind&&r.k!=='two'&&!(r.on&&r.k==='three')){
+   text('検証用　／　'+(r.step.alert||'現車で適合と作業位置を確認'),745,75,32,678,'#ffdbb8')
+  }
+  if(!locked&&(behind||(r.list.length>1&&t>.145&&t<.96))){
+   c.fillStyle='#24272b';c.fillRect(32,143,387,241)
+   c.drawImage(inset,35,146,381,196)
+   const zone=r.k==='indicator'||r.k==='reg'
+   const orientation=r.k==='reg'?'左カウルの裏を拡大':r.step.side==='L'?'前方 ←　左カウル裏':'右カウル裏　→ 前方'
+   text(separated?'端子の分離を確認':zone?orientation:behind?sideText[r.step.side]+'カウル　'+(r.k==='hook'||rear?'上縁の前後2か所':'作業位置'):r.k==='lift'?'左右の位置　片側ずつ作業':(r.k==='rad'?'上側 4 ＋ 下側 4':'対象位置　全 '+r.list.length+' か所'),51,372,24,331)
+  }
+  text(r.step.title,55,976,46,1280)
+  text(r.step.torque||r.step.tool,1395,975,36,470,'#ffccc1')
+  const head=r.list.find(a=>r.bolt(a).u>0&&r.bolt(a).u<1)
+  const live=head&&r.k!=='rad'&&head.kind!=='point'?'【'+(r.list.indexOf(head)+1)+'】 '+sideText[head.side]+' ／ '+head.label+'    '+(head.kind==='nut'?(r.bolt(head).hand?(r.on?'キャップを戻す':'キャップを外す'):r.on?(r.bolt(head).u<.45?'手で掛ける':'規定値で締める'):'ミラーを支えて外す'):r.on&&head.kind==='screw'?(r.bolt(head).u<.72?'手でねじを掛ける':'締め付けを確認'):''):null
+  const warning:Record<string,string>={reg:'カウルを支え、配線経路を記録。電線を引かない',indicator:'ロックの向きは現物確認。両方の樹脂ボディを持つ',stud:'ゴム受けを確認。抵抗があれば止める',hook:'上下を一緒に支え、配線が張る前に止める',rad:'ねじ式リベット T3701170 の現物確認。異なる場合は中止',low:'ねじ式のみ。フィンやリベットをこじらない',high:'片側2個ずつ。内板を手で支える',guard:'純正品装着時のみ。エンジンマウントは緩めない',both:'横から底面を確認。車体の下に入らない',two:'フレームねじは上下各1本。パネルを支え続ける'}
+  const hint=live&&head?.kind==='rivet'?live+'　／　'+(warning[r.k]||r.step.alert||r.step.loc):r.k==='final'?(t<.5?'右ウインカーの点灯と取り付けを確認':'左ウインカーを確認。ハンドルを切って配線の張りも点検'):r.on?live||r.step.loc:warning[r.k]||live||r.step.loc
+  const cue=r.k==='indicator'&&(r.on?t<.16:t>.71)?(r.on?'下から支えて車体へ寄せる。配線を引っ張らない':'下から支えて車体から離す。配線を引っ掛けない')
+   :r.k==='indicator'&&!r.on?'ロックを現物で確認。解除後、樹脂の外殻を離す'
+   :r.k==='reg'&&head?'【'+(r.list.indexOf(head)+1)+'】 '+(r.on?'相手の形を確認。合わなければ押し込まず中止':'ロックを現物で確認。電線を引かず、樹脂の外殻を持つ')
+   :r.k==='fend-front-view'?'前部を支持し、前輪を外した状態。キャリパーをホースで吊らない'
+   :r.k==='fend-front'||r.k==='fend-front-hole'?(r.on?'締結後、記録した経路へホースを戻す。保持部は映像外':'ホースの経路を記録。保持部が不明なら中止。継手は緩めない')
+   :r.k==='both'?(r.on?(t<.5?'左右の穴を合わせ、2本とも手で掛ける。ねじで引き寄せない':'2本が掛かったことを確認して、1本ずつ規定値で締める'):'車体の横から下端を支える。色分けした左右の境目に2本。車体の下に入らない')
+   :r.k==='stud'?(r.on?(t<.5?'赤いフックを前へ送り、青い受けに掛ける。配線を挟まない':'下側の突起をゴム受けに合わせる。無理に押さない'):'突起はカウル側、ゴム受けは車体側。抜く向きは現物で確認')
+   :r.k==='lift'?(!head?'左右は片側ずつ。前端の受け位置を現物で確認':sideText[head.side]+'側　'+(r.on?(r.amount('lift',head.side)>.45?'ツメを受けに合わせる。抵抗があれば中止':'前端のはまりを確認して後端を下ろす'):(r.amount('lift',head.side)<.36?'後端だけを持ち上げる。前端はこじらない':'後方へ引き、前端のツメをゴム受けから外す')))
+   :r.k==='hook'?(r.on?'前後のフック（図の赤）を受け（図の青）の入口に合わせる':'前後のフック（図の赤）を受け（図の青）から車体後方へ抜く')
+   :r.step.alert&&hint===r.step.loc?hint+'　／　'+r.step.alert:hint
+  const prompt=r.k==='both'&&head?jointCue(r)+'　／　'+cue:cue
+  text(t>(r.k==='both'?.94:.86)?r.step.check:prompt,55,1042,32,1290,'#dfe2e7')
+  const caption=r.k==='reg'||r.k==='indicator'
+   ? !r.on&&head&&couplerMoving(r,head)?'矢印は外殻の動きの例':'配線経路・ロック形状は推定'
+   : '形状・工具・動作量は推定'
+  text(caption,1460,1041,29,398,'#bec4cb')
+  c.restore()
+  return out.toDataURL('image/jpeg',.95)
+ }
+ function view(dir:Point,mode='',part='R',camera?:Pick<Shot,'center'|'span'>){
+  if(gl.width!==w||gl.height!==h)stage.resize(w,h,1)
+  const shot:Shot=camera?{...camera,dir}:mode==='solo'?{center:[810,430,part==='L'?-105:105],dir,span:830}:{...whole,dir,span:mode==='explode'?1790:1480}
+  stage.test(shot,mode,part);paper();c.drawImage(gl,0,0)
+  return out.toDataURL('image/jpeg',.97)
+ }
+ return {frame,view,chapters,guideKey:guide.key}
+}

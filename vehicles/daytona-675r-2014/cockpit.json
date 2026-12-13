@@ -1,0 +1,8 @@
+{
+  "source": "3856909 16.28–29, 3854145-JP 93. Count and direction only.",
+  "precision": "Estimated positions in the registered profile. Hole axes, cross-sections, lug spacing and clearances are illustrative.",
+  "fixings": [[1084,284.9,115],[957,263.5,132],[847,250.1,133]],
+  "lugs": [[1040,277.4,123],[874,252.2,134]],
+  "tongueProfile": [[-4,0],[-2,-2],[-2,-10.8],[2,-12.6],[15,-11.4],[17,-10.3],[17,-8.2],[6,-8],[5,-6.8],[5,-2],[8,1],[8,1.4],[-4,0.6]],
+  "socketProfile": [[8,-5.6],[19,-5.6],[20,-8.4],[20,-9.2],[24,-9.8],[31,-9],[31,-6],[25,-5],[23,-2.4],[9,-2.4],[8,-3]]
+}

@@ -2,10 +2,9 @@ __pycache__/
 *.so
 solids/
 *.step
-
-node_modules/
-/files.json
-/worker.mjs
-/out/studio.js
 *.tmp
+node_modules/
 .venv/
+/.local/
+/render/
+/out/

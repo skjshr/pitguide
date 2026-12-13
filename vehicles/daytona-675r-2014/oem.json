@@ -1,0 +1,578 @@
+[
+  {
+    "number": "T2309461",
+    "name": "ラジエター左上側内板",
+    "guide": "side",
+    "side": "L",
+    "pieces": [
+      "radUpperL"
+    ],
+    "note": "VIN別部品図のLH。数量1。",
+    "source": "https://oem-bike-parts.hr/en/parts/triumph/2014/daytona-675r-from-vin-564948-2014/side-fairings-4199131"
+  },
+  {
+    "number": "T2309462",
+    "name": "ラジエター右上側内板",
+    "guide": "side",
+    "side": "R",
+    "pieces": [
+      "radUpperR"
+    ],
+    "note": "VIN別部品図のRH。数量1。",
+    "source": "https://oem-bike-parts.hr/en/parts/triumph/2014/daytona-675r-from-vin-564948-2014/side-fairings-4199131"
+  },
+  {
+    "number": "T2309472",
+    "name": "ラジエター下側内板",
+    "guide": "side",
+    "side": "C",
+    "pieces": [
+      "radLowerC"
+    ],
+    "note": "VIN別部品図の中央下側内板。数量1。",
+    "source": "https://oem-bike-parts.hr/en/parts/triumph/2014/daytona-675r-from-vin-564948-2014/side-fairings-4199131"
+  },
+  {
+    "number": "T3701170",
+    "name": "ねじ式プラスチックリベット",
+    "guide": "side",
+    "side": "B",
+    "pieces": [
+      "low-R-0",
+      "low-R-1",
+      "high-R-0",
+      "high-R-1",
+      "low-L-0",
+      "low-L-1",
+      "high-L-0",
+      "high-L-1"
+    ],
+    "note": "VIN別サイド図全体で8個。上側内板に左右各2個、下側内板に左右各2個。",
+    "source": "https://oem-bike-parts.hr/en/parts/triumph/2014/daytona-675r-from-vin-564948-2014/side-fairings-4199131"
+  },
+  {
+    "number": "T3330726",
+    "name": "ボタン頭ねじ M6×12（銀色）",
+    "guide": "side",
+    "side": "B",
+    "pieces": [
+      "two-R-0",
+      "two-R-1",
+      "two-L-0",
+      "two-L-1"
+    ],
+    "note": "VIN別サイド図で4本、左右各2本。図にはT3350111捕獲ナットも4個掲載。独立座金・カラーの有無や個々の対応位置は図から確定できないため現物確認。",
+    "source": "https://oem-bike-parts.hr/en/parts/triumph/2014/daytona-675r-from-vin-564948-2014/side-fairings-4199131"
+  },
+  {
+    "number": "T2701601",
+    "name": "ヘッドライトASSY（対称配光・ポジション灯付き）",
+    "guide": "nose",
+    "side": "C",
+    "pieces": [],
+    "note": "VIN 564948以降675Rの販売店EPC転記。数量1式。内部の左右ライト面とは個別対応させていません。",
+    "source": "https://www.adeptpowersports.com/oem-parts/0000-triumph-daytona-675r-from-vin-564948-headlight-assembly-assembly.html"
+  },
+  {
+    "number": "T2701384",
+    "name": "ヘッドライトバルブ H7 55W",
+    "guide": "nose",
+    "side": "B",
+    "pieces": [],
+    "note": "VIN 564948以降675Rの販売店EPC転記。H7 55W、数量2。3Dの個別ランプ位置には対応させていません。",
+    "source": "https://www.adeptpowersports.com/oem-parts/0000-triumph-daytona-675r-from-vin-564948-headlight-assembly-assembly.html"
+  },
+  {
+    "number": "T2700938",
+    "name": "クリアバルブ W5W 5W 12V",
+    "guide": "nose",
+    "side": "C",
+    "pieces": [],
+    "note": "VIN 564948以降675Rの販売店EPC転記。W5W 5W 12Vクリア、数量1。",
+    "source": "https://www.adeptpowersports.com/oem-parts/0000-triumph-daytona-675r-from-vin-564948-headlight-assembly-assembly.html"
+  },
+  {
+    "number": "T2701610",
+    "name": "ポジションライトASSY",
+    "guide": "nose",
+    "side": "C",
+    "pieces": [],
+    "note": "VIN 564948以降675Rの販売店EPC転記。ポジションライトASSY、数量1。",
+    "source": "https://www.adeptpowersports.com/oem-parts/0000-triumph-daytona-675r-from-vin-564948-headlight-assembly-assembly.html"
+  },
+  {
+    "number": "T2701036",
+    "name": "ウインカーASSY（前右／後左）",
+    "guide": "indicator",
+    "side": "R",
+    "pieces": [
+      "blinkerR"
+    ],
+    "note": "VIN別部品図では前右・後左共用で図全体に2個。3Dと交換手順のリンクは前右のみで、後左の交換はこのガイド対象外。",
+    "source": "https://oem-bike-parts.com/pl/parts/triumph/2014/daytona-675r-from-vin-564948-2014/indicators-4199067"
+  },
+  {
+    "number": "T2701037",
+    "name": "ウインカーASSY（前左／後右）",
+    "guide": "indicator",
+    "side": "L",
+    "pieces": [
+      "blinkerL"
+    ],
+    "note": "VIN別部品図では前左・後右共用で図全体に2個。3Dと交換手順のリンクは前左のみで、後右の交換はこのガイド対象外。",
+    "source": "https://oem-bike-parts.com/pl/parts/triumph/2014/daytona-675r-from-vin-564948-2014/indicators-4199067"
+  },
+  {
+    "number": "T2701039",
+    "name": "ウインカーステムキット（4本）",
+    "guide": "indicator",
+    "side": "U",
+    "pieces": [],
+    "note": "VIN 564948以降の675R EPCで1キット、4本入り。前後のウインカーASSYに使う交換用ステムで、個々の取付位置・向きは未確認。灯体ASSY全体やコネクターを示さない。",
+    "source": "https://oem-bike-parts.com/pl/parts/triumph/2014/daytona-675r-from-vin-564948-2014/indicators-4199067",
+    "vinFrom": 564948
+  },
+  {
+    "number": "T1305123",
+    "name": "レギュレーター／レクチファイア ASSY（40A）",
+    "guide": "side",
+    "side": "L",
+    "pieces": ["regL"],
+    "note": "適用EPCはVIN 564948以降の675R（2013–2016）、数量1。整備書では左カウル内の部品。手順に記載のマルチプラグ2個は別売部品番号として確認できません。",
+    "source": "https://us.fowlersparts.co.uk/parts/5596132/daytona-675r-from-vin-564948/starter-alternator",
+    "vinFrom": 564948
+  },
+  {
+    "number": "T2066717",
+    "name": "フェアリング取付ミラーASSY 左",
+    "guide": "screen",
+    "side": "L",
+    "pieces": [
+      "mirrorL"
+    ],
+    "note": "VIN別部品図のLH。数量1。",
+    "source": "https://oem-bike-parts.hr/en/parts/triumph/2014/daytona-675r-from-vin-564948-2014/cockpit-4199035"
+  },
+  {
+    "number": "T2066718",
+    "name": "フェアリング取付ミラーASSY 右",
+    "guide": "screen",
+    "side": "R",
+    "pieces": [
+      "mirrorR"
+    ],
+    "note": "VIN別部品図のRH。数量1。",
+    "source": "https://oem-bike-parts.hr/en/parts/triumph/2014/daytona-675r-from-vin-564948-2014/cockpit-4199035"
+  },
+  {
+    "number": "T2309573-NW",
+    "name": "上側フェアリング 左（Crystal White、VIN 657136以下）",
+    "guide": "side",
+    "side": "L",
+    "pieces": [
+      "upperL"
+    ],
+    "note": "VIN 564948–657136、Crystal White。",
+    "source": "https://triumphparts.crosscountrycycle.net/oem/triumph/2014/daytona-675-r-abs-b1/hb2-2014-0g94r6/side-fairings-hm4sk7?callout=1600973592437513558",
+    "vinFrom": 564948,
+    "vinTo": 657136
+  },
+  {
+    "number": "T2309643-NW",
+    "name": "上側フェアリング 左（Crystal White、VIN 657137以降）",
+    "guide": "side",
+    "side": "L",
+    "pieces": [
+      "upperL"
+    ],
+    "note": "VIN 657137以降、Crystal White。",
+    "source": "https://triumphparts.crosscountrycycle.net/oem/triumph/2014/daytona-675-r-abs-b1/hb2-2014-0g94r6/side-fairings-hm4sk7?callout=1600973592437513558",
+    "vinFrom": 657137
+  },
+  {
+    "number": "T2309643-PD",
+    "name": "上側フェアリング 左（Matt Phantom Black、VIN 657137以降）",
+    "guide": "side",
+    "side": "L",
+    "pieces": [
+      "upperL"
+    ],
+    "note": "VIN 657137以降、Matt Phantom Black。",
+    "source": "https://triumphparts.crosscountrycycle.net/oem/triumph/2014/daytona-675-r-abs-b1/hb2-2014-0g94r6/side-fairings-hm4sk7?callout=1600973592437513558",
+    "vinFrom": 657137
+  },
+  {
+    "number": "T2309574-NW",
+    "name": "上側フェアリング 右（Crystal White、VIN 657136以下）",
+    "guide": "side",
+    "side": "R",
+    "pieces": [
+      "upperR"
+    ],
+    "note": "VIN 564948–657136、Crystal White。",
+    "source": "https://triumphparts.crosscountrycycle.net/oem/triumph/2014/daytona-675-r-abs-b1/hb2-2014-0g94r6/side-fairings-hm4sk7?callout=1600973592437513558",
+    "vinFrom": 564948,
+    "vinTo": 657136
+  },
+  {
+    "number": "T2309644-NW",
+    "name": "上側フェアリング 右（Crystal White、VIN 657137以降）",
+    "guide": "side",
+    "side": "R",
+    "pieces": [
+      "upperR"
+    ],
+    "note": "VIN 657137以降、Crystal White。",
+    "source": "https://triumphparts.crosscountrycycle.net/oem/triumph/2014/daytona-675-r-abs-b1/hb2-2014-0g94r6/side-fairings-hm4sk7?callout=1600973592437513558",
+    "vinFrom": 657137
+  },
+  {
+    "number": "T2309644-PD",
+    "name": "上側フェアリング 右（Matt Phantom Black、VIN 657137以降）",
+    "guide": "side",
+    "side": "R",
+    "pieces": [
+      "upperR"
+    ],
+    "note": "VIN 657137以降、Matt Phantom Black。",
+    "source": "https://triumphparts.crosscountrycycle.net/oem/triumph/2014/daytona-675-r-abs-b1/hb2-2014-0g94r6/side-fairings-hm4sk7?callout=1600973592437513558",
+    "vinFrom": 657137
+  },
+  {
+    "number": "T2309590-PG",
+    "name": "下側フェアリング 左（Jet Black）",
+    "guide": "side",
+    "side": "L",
+    "pieces": [
+      "lowerL"
+    ],
+    "note": "Jet Black。EPC図で左下側フェアリングとして1個。",
+    "source": "https://triumphparts.crosscountrycycle.net/oem/triumph/2014/daytona-675-r-abs-b1/hb2-2014-0g94r6/side-fairings-hm4sk7?callout=1600973592437513558"
+  },
+  {
+    "number": "T2309590-MS",
+    "name": "下側フェアリング 左（Matt Aluminium Silver、VIN 657137以降）",
+    "guide": "side",
+    "side": "L",
+    "pieces": [
+      "lowerL"
+    ],
+    "note": "VIN 657137以降、Matt Aluminium Silver。",
+    "source": "https://triumphparts.crosscountrycycle.net/oem/triumph/2014/daytona-675-r-abs-b1/hb2-2014-0g94r6/side-fairings-hm4sk7?callout=1600973592437513558",
+    "vinFrom": 657137
+  },
+  {
+    "number": "T2309591-PG",
+    "name": "下側フェアリング 右（Jet Black）",
+    "guide": "side",
+    "side": "R",
+    "pieces": [
+      "lowerR"
+    ],
+    "note": "Jet Black。EPC図で右下側フェアリングとして1個。",
+    "source": "https://triumphparts.crosscountrycycle.net/oem/triumph/2014/daytona-675-r-abs-b1/hb2-2014-0g94r6/side-fairings-hm4sk7?callout=1600973592437513558"
+  },
+  {
+    "number": "T2309591-MS",
+    "name": "下側フェアリング 右（Matt Aluminium Silver、VIN 657137以降）",
+    "guide": "side",
+    "side": "R",
+    "pieces": [
+      "lowerR"
+    ],
+    "note": "VIN 657137以降、Matt Aluminium Silver。",
+    "source": "https://triumphparts.crosscountrycycle.net/oem/triumph/2014/daytona-675-r-abs-b1/hb2-2014-0g94r6/side-fairings-hm4sk7?callout=1600973592437513558",
+    "vinFrom": 657137
+  },
+  {
+    "number": "T2303283",
+    "name": "上側フェアリング用デカール 左（VIN 657136以下）",
+    "guide": "side",
+    "side": "L",
+    "pieces": [],
+    "note": "VIN 564948–657136の左上側フェアリング用、1枚。",
+    "source": "https://triumphparts.crosscountrycycle.net/oem/triumph/2014/daytona-675-r-abs-b1/hb2-2014-0g94r6/decals-657136-1hc0yz",
+    "vinFrom": 564948,
+    "vinTo": 657136
+  },
+  {
+    "number": "T2303284",
+    "name": "上側フェアリング用デカール 右（VIN 657136以下）",
+    "guide": "side",
+    "side": "R",
+    "pieces": [],
+    "note": "VIN 564948–657136の右上側フェアリング用、1枚。",
+    "source": "https://triumphparts.crosscountrycycle.net/oem/triumph/2014/daytona-675-r-abs-b1/hb2-2014-0g94r6/decals-657136-1hc0yz",
+    "vinFrom": 564948,
+    "vinTo": 657136
+  },
+  {
+    "number": "T2304335",
+    "name": "上側フェアリング用デカール（白車）",
+    "guide": "side",
+    "side": "B",
+    "pieces": [],
+    "note": "VIN 657137以降の白車用、左右各1枚。",
+    "source": "https://triumphparts.crosscountrycycle.net/oem/triumph/2014/daytona-675-r-abs-b1/hb2-2014-0g94r6/decals-657137-kexg3s",
+    "vinFrom": 657137
+  },
+  {
+    "number": "T2304337",
+    "name": "上側フェアリング用デカール（黒車）",
+    "guide": "side",
+    "side": "B",
+    "pieces": [],
+    "note": "VIN 657137以降の黒車用、左右各1枚。",
+    "source": "https://triumphparts.crosscountrycycle.net/oem/triumph/2014/daytona-675-r-abs-b1/hb2-2014-0g94r6/decals-657137-kexg3s",
+    "vinFrom": 657137
+  },
+  {
+    "number": "T2309457",
+    "name": "フェアリング内板 左",
+    "guide": "side",
+    "side": "L",
+    "pieces": [],
+    "note": "EPC図でLH・1個。",
+    "source": "https://triumphparts.crosscountrycycle.net/oem/triumph/2014/daytona-675-r-abs-b1/hb2-2014-0g94r6/side-fairings-hm4sk7?callout=1600973592437513558"
+  },
+  {
+    "number": "T2309460",
+    "name": "フェアリング内板 右",
+    "guide": "side",
+    "side": "R",
+    "pieces": [],
+    "note": "EPC図でRH・1個。",
+    "source": "https://triumphparts.crosscountrycycle.net/oem/triumph/2014/daytona-675-r-abs-b1/hb2-2014-0g94r6/side-fairings-hm4sk7?callout=1600973592437513558"
+  },
+  {
+    "number": "T2309475",
+    "name": "フェアリング内板ブラケット 左",
+    "guide": "side",
+    "side": "L",
+    "pieces": [],
+    "note": "EPC図でLH・1個。個別の3D部品対応なし。",
+    "source": "https://triumphparts.crosscountrycycle.net/oem/triumph/2014/daytona-675-r-abs-b1/hb2-2014-0g94r6/side-fairings-hm4sk7?callout=1600973592437513558"
+  },
+  {
+    "number": "T2309476",
+    "name": "フェアリング内板ブラケット 右",
+    "guide": "side",
+    "side": "R",
+    "pieces": [],
+    "note": "EPC図でRH・1個。個別の3D部品対応なし。",
+    "source": "https://triumphparts.crosscountrycycle.net/oem/triumph/2014/daytona-675-r-abs-b1/hb2-2014-0g94r6/side-fairings-hm4sk7?callout=1600973592437513558"
+  },
+  {
+    "number": "T2309477",
+    "name": "フェアリングブラケット 左前",
+    "guide": "side",
+    "side": "L",
+    "pieces": [],
+    "note": "EPC図でLHF・1個。個別の3D部品対応なし。",
+    "source": "https://triumphparts.crosscountrycycle.net/oem/triumph/2014/daytona-675-r-abs-b1/hb2-2014-0g94r6/side-fairings-hm4sk7?callout=1600973592437513558"
+  },
+  {
+    "number": "T2309478",
+    "name": "フェアリングブラケット 右前",
+    "guide": "side",
+    "side": "R",
+    "pieces": [],
+    "note": "EPC図でRHF・1個。個別の3D部品対応なし。",
+    "source": "https://triumphparts.crosscountrycycle.net/oem/triumph/2014/daytona-675-r-abs-b1/hb2-2014-0g94r6/side-fairings-hm4sk7?callout=1600973592437513558"
+  },
+  {
+    "number": "T2309479",
+    "name": "フェアリングブラケット 左後",
+    "guide": "side",
+    "side": "L",
+    "pieces": [],
+    "note": "EPC図でLHR・1個。個別の3D部品対応なし。",
+    "source": "https://triumphparts.crosscountrycycle.net/oem/triumph/2014/daytona-675-r-abs-b1/hb2-2014-0g94r6/side-fairings-hm4sk7?callout=1600973592437513558"
+  },
+  {
+    "number": "T2309481",
+    "name": "フェアリングブラケット 右後",
+    "guide": "side",
+    "side": "R",
+    "pieces": [],
+    "note": "EPC図でRHR・1個。個別の3D部品対応なし。",
+    "source": "https://triumphparts.crosscountrycycle.net/oem/triumph/2014/daytona-675-r-abs-b1/hb2-2014-0g94r6/side-fairings-hm4sk7?callout=1600973592437513558"
+  },
+  {
+    "number": "T3020029",
+    "name": "サイドパネル用グロメット",
+    "guide": "side",
+    "side": "U",
+    "pieces": [],
+    "note": "EPC図全体で2個。個別の左右位置は割り当てていません。",
+    "source": "https://triumphparts.crosscountrycycle.net/oem/triumph/2014/daytona-675-r-abs-b1/hb2-2014-0g94r6/side-fairings-hm4sk7?callout=1600973592437513558"
+  },
+  {
+    "number": "T3100020",
+    "name": "スタッド M6（VIN 591276以降）",
+    "guide": "side",
+    "side": "U",
+    "pieces": [],
+    "note": "EPC図の代替品。VIN 591276以降、1個。取付位置は3D対応していません。",
+    "source": "https://triumphparts.crosscountrycycle.net/oem/triumph/2014/daytona-675-r-abs-b1/hb2-2014-0g94r6/side-fairings-hm4sk7?callout=1600973592437513558",
+    "vinFrom": 591276
+  },
+  {
+    "number": "T3331042",
+    "name": "トルクス頭ねじ M6×12（VIN 591275以下）",
+    "guide": "side",
+    "side": "U",
+    "pieces": [],
+    "note": "T3100020に対するEPC図の代替品。VIN 591275以下、1本。",
+    "source": "https://triumphparts.crosscountrycycle.net/oem/triumph/2014/daytona-675-r-abs-b1/hb2-2014-0g94r6/side-fairings-hm4sk7?callout=1600973592437513558",
+    "vinFrom": 564948,
+    "vinTo": 591275
+  },
+  {
+    "number": "T3701098",
+    "name": "ツリー型ファスナー φ5×18",
+    "guide": "side",
+    "side": "U",
+    "pieces": [],
+    "note": "EPC図全体で1個。",
+    "source": "https://triumphparts.crosscountrycycle.net/oem/triumph/2014/daytona-675-r-abs-b1/hb2-2014-0g94r6/side-fairings-hm4sk7?callout=1600973592437513558"
+  },
+  {
+    "number": "T3350003",
+    "name": "フランジ付きロックナット M6×1",
+    "guide": "side",
+    "side": "U",
+    "pieces": [],
+    "note": "EPC図全体で1個。VIN 591276以降。",
+    "source": "https://triumphparts.crosscountrycycle.net/oem/triumph/2014/daytona-675-r-abs-b1/hb2-2014-0g94r6/side-fairings-hm4sk7?callout=1600973592437513558",
+    "vinFrom": 591276
+  },
+  {
+    "number": "T3350129",
+    "name": "キャプティブナット M5",
+    "guide": "side",
+    "side": "U",
+    "pieces": [],
+    "note": "EPC図全体で6個。",
+    "source": "https://triumphparts.crosscountrycycle.net/oem/triumph/2014/daytona-675-r-abs-b1/hb2-2014-0g94r6/side-fairings-hm4sk7?callout=1600973592437513558"
+  },
+  {
+    "number": "T3330943",
+    "name": "ボタン頭ねじ M5×14（銀色）",
+    "guide": "side",
+    "side": "U",
+    "pieces": [],
+    "note": "EPC図全体で2本。",
+    "source": "https://triumphparts.crosscountrycycle.net/oem/triumph/2014/daytona-675-r-abs-b1/hb2-2014-0g94r6/side-fairings-hm4sk7?callout=1600973592437513558"
+  },
+  {
+    "number": "T3331436",
+    "name": "セルフタッピングねじ（パン頭・トルクス）4×11 PT",
+    "guide": "side",
+    "side": "U",
+    "pieces": [],
+    "note": "EPC図全体で12本。",
+    "source": "https://triumphparts.crosscountrycycle.net/oem/triumph/2014/daytona-675-r-abs-b1/hb2-2014-0g94r6/side-fairings-hm4sk7?callout=1600973592437513558"
+  },
+  {
+    "number": "T3350123",
+    "name": "キャプティブナット M5（非固定型）",
+    "guide": "side",
+    "side": "U",
+    "pieces": [],
+    "note": "EPC item 14。図全体で2個。個別の取付位置は割り当てていません。",
+    "source": "https://triumphparts.crosscountrycycle.net/oem/triumph/2014/daytona-675-r-abs-b1/hb2-2014-0g94r6/side-fairings-hm4sk7?callout=1600973592437513558"
+  },
+  {
+    "number": "T3331061",
+    "name": "肩付きボルト M5×11（ボタン頭・銀色）",
+    "guide": "side",
+    "side": "U",
+    "pieces": [],
+    "note": "EPC item 15。図全体で2本。個別の取付位置は割り当てていません。",
+    "source": "https://triumphparts.crosscountrycycle.net/oem/triumph/2014/daytona-675-r-abs-b1/hb2-2014-0g94r6/side-fairings-hm4sk7?callout=1600973592437513558"
+  },
+  {
+    "number": "T3350111",
+    "name": "キャプティブナット M6",
+    "guide": "side",
+    "side": "U",
+    "pieces": [],
+    "note": "EPC item 24で4個。T3330726ねじと同数だが、個々の対応位置は未確認。図に独立座金・カラーの掲載はなく、現車での有無も断定しない。",
+    "source": "https://triumphparts.crosscountrycycle.net/oem/triumph/2014/daytona-675-r-abs-b1/hb2-2014-0g94r6/side-fairings-hm4sk7?callout=1600973592437513558"
+  },
+  {
+    "number": "T3330955",
+    "name": "ボタン頭ねじ M5×14（銀色・封止）",
+    "guide": "side",
+    "side": "U",
+    "pieces": [],
+    "note": "EPC図全体で2本。",
+    "source": "https://triumphparts.crosscountrycycle.net/oem/triumph/2014/daytona-675-r-abs-b1/hb2-2014-0g94r6/side-fairings-hm4sk7?callout=1600973592437513558"
+  },
+  {
+    "number": "T2308424",
+    "name": "フェアリングフィニッシャー 左",
+    "guide": "side",
+    "side": "L",
+    "pieces": [],
+    "note": "EPC図でLHS・1個。個別の3D部品対応なし。",
+    "source": "https://triumphparts.crosscountrycycle.net/oem/triumph/2014/daytona-675-r-abs-b1/hb2-2014-0g94r6/side-fairings-hm4sk7?callout=1600973592437513558"
+  },
+  {
+    "number": "T3700108",
+    "name": "ケーブルクリップ 14.3×10（HK/US CAL以外）",
+    "guide": "side",
+    "side": "U",
+    "pieces": [],
+    "note": "EPC図で1個。HK/US CAL仕向け以外。",
+    "source": "https://triumphparts.crosscountrycycle.net/oem/triumph/2014/daytona-675-r-abs-b1/hb2-2014-0g94r6/side-fairings-hm4sk7?callout=1600973592437513558"
+  },
+  {
+    "number": "T3700182",
+    "name": "オメガクリップ 18×14（HK/US CAL）",
+    "guide": "side",
+    "side": "U",
+    "pieces": [],
+    "note": "EPC図で1個。HK/US CAL仕向けのみ。",
+    "source": "https://triumphparts.crosscountrycycle.net/oem/triumph/2014/daytona-675-r-abs-b1/hb2-2014-0g94r6/side-fairings-hm4sk7?callout=1600973592437513558"
+  },
+  {
+    "number": "A9788014",
+    "name": "フレームプロテクターキット（オプション）",
+    "guide": "side",
+    "side": "B",
+    "pieces": [],
+    "note": "純正取付説明書の適用はDaytona 675／675R、VIN 564948以降。販売時のオプションで装着車のみ。取り付け用のエンジンマウントはこのカウル脱着手順の対象外。",
+    "source": "https://triumphparts.crosscountrycycle.net/oem/triumph/2014/daytona-675-r-abs-b1/hb2-2014-0g94r6/frame-protector-kit-vpchcy",
+    "vinFrom": 564948
+  },
+  {
+    "number": "T2202081",
+    "name": "サイレンサー一式（純正マフラー）",
+    "guide": null,
+    "side": "R",
+    "pieces": [],
+    "note": "一般仕様の排気系図33番、1式。日本向けVIN 636142以降は別の部品図を参照。仕向地を現車で確認してください。",
+    "source": "https://us.fowlersparts.co.uk/parts/5596069/daytona-675r-from-vin-564948/exhaust-system"
+  },
+  {
+    "number": "T2202082",
+    "name": "サイレンサー遮熱板（ヒートシールド）",
+    "guide": null,
+    "side": "R",
+    "pieces": [],
+    "note": "一般仕様と日本向けVIN 636142以降の各部品図で18番、1点。ほかの遮熱板と位置を照合してください。",
+    "source": "https://us.fowlersparts.co.uk/parts/5596069/daytona-675r-from-vin-564948/exhaust-system"
+  },
+  {
+    "number": "T2203068",
+    "name": "日本仕様専用 サイレンサー一式（純正マフラー）",
+    "guide": null,
+    "side": "R",
+    "pieces": [],
+    "vinFrom": 636142,
+    "note": "日本仕様専用図20番、1式。VIN 636142以降。VINだけでは仕向地を判定できません。日本仕様固有の形状は3D未確認です。",
+    "source": "https://oem-bike-parts.at/en/parts/triumph/2014/daytona-675r-from-vin-564948-2014/exhaust-system-jp-only-636142-4199072"
+  }
+]

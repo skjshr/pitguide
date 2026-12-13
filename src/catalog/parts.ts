@@ -1,0 +1,31 @@
+import index from '../../public/cad/index.json'
+import {anchors,sideText} from './vehicle'
+import type {Side,Point} from '../types'
+import type {Model} from '../model'
+
+const labels:Record<string,string>={
+ backing:'サイドカウル裏の内張り',slotBridge:'コックピットの受け',duct:'開口部の内壁',rib:'開口部の縁',sill:'下部の折り返し',ventBack:'下部開口の内壁',
+ harness:'ウインカー配線',mirror:'ミラー',receiver:'ゴム受け',guard:'純正フレームプロテクター'
+}
+const offsets:Record<string,Point>={
+ side:[-26,0,294],indicator:[0,0,383],nose:[225,35,50],screen:[0,159,116],
+ tail:[-180,50,144],rad:[62,-64,137],trim:[-55,127,164],front:[68,110,0],
+ rear:[-92,98,0],chain:[-60,57,110]
+}
+export function parts(model:Model){
+ return model.pieces.flatMap(({id,group})=>{
+  const a=anchors.find(a=>a.key===id)
+  // The same four bores serve both procedures. List each exactly once.
+  if(a?.motion==='fend-front-hole')return []
+  if(group==='hole'||a?.motion==='battery'||(group==='frame'&&!id.startsWith('receiver')))return []
+  const side=(a?.side||id.slice(-1)) as Side
+  const pos=index.find(obj=>obj.id+obj.side===id)
+  const name=a?.label||pos?.name||labels[id.slice(0,-1)]
+  if(!name||!(side in sideText))return []
+  const key=a?(a.key.startsWith('ex-')?(a.motion.startsWith('tail-')?'tail':a.motion==='fend-front'?'front':a.motion==='nose'?'nose':'screen'):['low','high'].includes(a.motion)?'rad':a.motion==='trim'?'trim':'side'):id.startsWith('receiver')||id.startsWith('guard')?'side':group
+  const dir=offsets[key]||offsets.side
+  const move:Point=[dir[0],dir[1],dir[2]*(side==='C'?0:side==='L'?-1:1)]
+  return [{key,id,side,label:sideText[side]+'　'+name,move,fastener:!!a,kind:a?.kind}]
+ }).sort((a,b)=>Number(!a.id.startsWith('upper'))-Number(!b.id.startsWith('upper')))
+}
+export type Part=ReturnType<typeof parts>[number]

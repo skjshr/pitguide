@@ -1,32 +1,140 @@
-import worker from '../worker.mjs'
-import { readFileSync as read } from 'node:fs'
-
 import assert from 'node:assert/strict'
-const files=JSON.parse(read('files.json'))
-const env={ASSETS:{async get(key){
- const [file,index]=key.slice(key.indexOf('/')+1).split('~')
- assert.ok(key.startsWith(files[file].prefix))
- if(file.startsWith('fig/'))assert.ok(key.startsWith('studio-v2/'))
- const raw=read('out/'+file)
- const start=Number(index||0)*690000
- return raw.buffer.slice(raw.byteOffset+start,raw.byteOffset+Math.min(raw.length,start+690000))
-}}}
-const get=(path,headers={},method='GET')=>worker.fetch(new Request('https://pitguide.skjshr.com'+path,{method,headers}),env)
-const prefix='/triumph/daytona-675r/2014/'
-assert.equal((await get('/unknown')).status,404)
-assert.equal((await get('/',{}, 'POST')).status,405)
-assert.equal((await get(prefix.slice(0,-1))).status,308)
-for(const file in files){
- const path=file==='garage.html'?'/':prefix+(file==='index.html'?'':file)
- const r=await get(path)
- assert.equal(r.status,200)
- assert.equal(r.headers.get('etag'), '"'+files[file].sha+'"')
- assert.ok(read('out/'+file).equals(Buffer.from(await r.arrayBuffer())),file)
-}
-const r=await get(prefix+'side-guide.mp4',{range:'bytes=689970-690100'})
-assert.equal(r.status,206)
-assert.ok(read('out/side-guide.mp4').subarray(689970,690101).equals(Buffer.from(await r.arrayBuffer())))
-assert.equal((await get(prefix+'side-guide.mp4',{range:'bytes=9000000-'})).status,416)
-console.log('PASS',Object.keys(files).length,'full files, redirects, range requests')
+import { createHash } from 'node:crypto'
+import { readFileSync as read } from 'node:fs'
+import worker from '../out/worker.mjs'
 
-for(const path of ['/v1/fig/three.png', prefix+'v1/app.js',prefix+'../fig/three.png',prefix+'__proto__'])assert.equal((await get(path)).status,404)
+const chunk = 690000
+const prefix = '/triumph/daytona-675r/2014/'
+const source = read('cloudflare/worker.mjs', 'utf8')
+
+async function testSmallStreamingUnit() {
+  const bytes = Buffer.alloc(chunk + 19)
+  for (let i = 0; i < bytes.length; i++) bytes[i] = i % 251
+  const manifest = {
+    'media/test.mp4': { s: bytes.length, sha: 'unit', type: 'video/mp4', prefix: 'unit/' },
+  }
+  const moduleText = `const files = ${JSON.stringify(manifest)};\n${source}`
+  const runtime = await import(`data:text/javascript;base64,${Buffer.from(moduleText).toString('base64')}`)
+  const unitWorker = runtime.default
+  const makeEnv = (missing = new Set()) => {
+    let active = 0
+    let maxActive = 0
+    let calls = 0
+    return {
+      stats: () => ({ active, maxActive, calls }),
+      ASSETS: {
+        async get(key) {
+          calls++
+          active++
+          maxActive = Math.max(active, maxActive)
+          try {
+            await Promise.resolve()
+            const index = Number(key.split('~')[1] ?? 0)
+            if (missing.has(index)) return null
+            const start = index * chunk
+            const end = Math.min(bytes.length, start + chunk)
+            return bytes.buffer.slice(bytes.byteOffset + start, bytes.byteOffset + end)
+          } finally {
+            active--
+          }
+        },
+      },
+    }
+  }
+  const get = (env, range, method = 'GET') => unitWorker.fetch(
+    new Request('https://pitguide.skjshr.com' + prefix + 'media/test.mp4', {
+      method,
+      headers: range ? { Range: range } : {},
+    }), env,
+  )
+
+  const env = makeEnv()
+  const response = await get(env)
+  assert.equal(response.status, 200)
+  assert.equal(response.headers.get('content-length'), String(bytes.length))
+  assert.ok(Buffer.from(await response.arrayBuffer()).equals(bytes))
+  assert.equal(env.stats().maxActive, 1, 'asset chunks must be read sequentially')
+  assert.equal(env.stats().calls, 2)
+
+  const rangedEnv = makeEnv()
+  const ranged = await get(rangedEnv, `bytes=${chunk - 3}-${chunk + 4}`)
+  assert.equal(ranged.status, 206)
+  assert.equal(ranged.headers.get('content-range'), `bytes ${chunk - 3}-${chunk + 4}/${bytes.length}`)
+  assert.ok(Buffer.from(await ranged.arrayBuffer()).equals(bytes.subarray(chunk - 3, chunk + 5)))
+  assert.equal(rangedEnv.stats().maxActive, 1)
+
+  const headEnv = makeEnv()
+  const head = await get(headEnv, undefined, 'HEAD')
+  assert.equal(head.status, 200)
+  assert.equal(head.headers.get('content-length'), String(bytes.length))
+  assert.equal(headEnv.stats().calls, 0, 'HEAD must not fetch asset chunks')
+
+  const missingFirst = await get(makeEnv(new Set([0])))
+  assert.equal(missingFirst.status, 503, 'a missing initial asset chunk must retain the 503 response')
+  const missingLater = await get(makeEnv(new Set([1])))
+  assert.equal(missingLater.status, 200)
+  const reader = missingLater.body.getReader()
+  const first = await reader.read()
+  assert.equal(first.value.byteLength, chunk)
+  await assert.rejects(() => reader.read(), /missing or incomplete/,
+    'a missing later chunk must fail the stream instead of buffering the full file')
+
+  console.log('PASS: small streaming unit, range, HEAD, sequential chunks, and missing chunks')
+}
+
+await testSmallStreamingUnit()
+if (process.argv.includes('--unit-only')) process.exit(0)
+
+const files = JSON.parse(read('out/files.json', 'utf8'))
+const assetData = new Map()
+function dataFor(file) {
+  if (!assetData.has(file)) assetData.set(file, read('out/' + file))
+  return assetData.get(file)
+}
+const env = { ASSETS: { async get(key) {
+  const [file, index] = key.slice(key.indexOf('/') + 1).split('~')
+  assert.ok(key.startsWith(files[file].prefix))
+  assert.ok(files[file].prefix === 'v1/' || files[file].prefix === 'bench-' + files[file].sha.slice(0, 12) + '/')
+  const raw = dataFor(file)
+  const start = Number(index || 0) * chunk
+  return raw.buffer.slice(raw.byteOffset + start, raw.byteOffset + Math.min(raw.length, start + chunk))
+} } }
+const get = (path, headers = {}, method = 'GET') => worker.fetch(
+  new Request('https://pitguide.skjshr.com' + path, { method, headers }), env,
+)
+async function digestResponse(response) {
+  const hash = createHash('sha256')
+  const reader = response.body.getReader()
+  while (true) {
+    const { done, value } = await reader.read()
+    if (done) break
+    hash.update(value)
+  }
+  return hash.digest('hex')
+}
+
+assert.equal((await get('/unknown')).status, 404)
+assert.equal((await get('/', {}, 'POST')).status, 405)
+assert.equal((await get(prefix.slice(0, -1))).status, 308)
+for (const file in files) {
+  const path = file === 'garage.html' ? '/' : prefix + (file === 'index.html' ? '' : file)
+  const raw = dataFor(file)
+  const response = await get(path)
+  assert.equal(response.status, 200)
+  assert.equal(response.headers.get('etag'), '"' + files[file].sha + '"')
+  assert.equal(await digestResponse(response), createHash('sha256').update(raw).digest('hex'), file)
+  assetData.delete(file)
+}
+assert.equal((await get(prefix + 'side-guide.mp4')).status, 404, 'legacy slideshow is not deployed')
+const rangedFile = files['media/off.mp4'] ? 'media/off.mp4' : 'cad/Daytona675R-reference.zip'
+const rangedBytes = dataFor(rangedFile)
+const ranged = await get(prefix + rangedFile, { range: 'bytes=689970-690100' })
+assert.equal(ranged.status, 206)
+assert.ok(rangedBytes.subarray(689970, 690101).equals(Buffer.from(await ranged.arrayBuffer())))
+assert.equal((await get(prefix + rangedFile, { range: 'bytes=' + files[rangedFile].s + '-' })).status, 416)
+assetData.delete(rangedFile)
+console.log('PASS', Object.keys(files).length, 'full files, redirects, and integration ranges')
+
+for (const path of ['/v1/fig/three.png', prefix + 'v1/app.js', prefix + '../fig/three.png', prefix + '__proto__']) {
+  assert.equal((await get(path)).status, 404)
+}

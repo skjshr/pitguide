@@ -1,0 +1,36 @@
+*{box-sizing:border-box}
+body{background:#16181b;color:#f6f7f8;font:14px/1.55 system-ui,sans-serif;margin:0}
+header,nav,#modes{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header{padding:13px 20px;border-bottom:1px solid #3e4146;gap:20px}
+header b{border-left:6px solid #ef233b;padding-left:9px;font:italic 900 21px Arial}
+header span,#xy{margin-left:auto;color:#c0c9d3}
+main{display:grid;grid-template-columns:minmax(0,1fr) 320px}
+section{position:sticky;top:0;height:calc(100dvh - 52px);display:flex;flex-direction:column}
+nav{padding:12px 16px}
+#view{position:relative;flex:1;background:#090b0d}
+canvas{width:100%;height:100%;position:absolute;cursor:crosshair;touch-action:none}
+#start{position:absolute;top:45%;width:100%;text-align:center;pointer-events:none}
+aside{padding:16px 20px;border-left:1px solid #3e4146}
+h2{font-size:15px;margin:0 0 12px}
+label,input,textarea,small,aside output{display:block;width:100%;margin:8px 0}
+button,.choose,input,textarea{color:inherit;background:#292d32;border:1px solid #464e57;border-radius:5px;font:inherit;padding:9px 10px}
+input,textarea{background:#101214}
+textarea{resize:vertical}
+#lines[aria-pressed="true"]{color:#fff;background:#963144}
+button,.choose{cursor:pointer;font-weight:600}
+button:disabled,.choose:has(:disabled){opacity:.55;cursor:default}
+button:not(:disabled):hover,.choose:hover{background:#373e47}
+.choose{position:relative;text-align:center}
+.choose input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
+.choose:focus-within,button:focus-visible,input:focus-visible{outline:2px solid #fff}
+#modes button{flex:1;padding:10px 4px;border-bottom:3px solid var(--accent)}
+[data-key="bores"]{--accent:#ff5965}
+[data-key="outline"]{--accent:#54e7ff}
+[data-key="crease"]{--accent:#ffcc51}
+button[aria-pressed="true"]{color:var(--accent);background:#0b0d10}
+h2:nth-of-type(2){margin-top:24px}
+#save{width:100%;background:#be1831}
+p,small{color:#c5cbd2}
+#status{color:#fcdfaa;font-size:13px}
+#xy{font:13px monospace}
+@media(max-width:820px){main{grid-template-columns:1fr}section{height:56vh;position:relative}nav{padding:5px;gap:4px}nav button{padding:7px 5px}header span{display:none}aside{border-left:0}}

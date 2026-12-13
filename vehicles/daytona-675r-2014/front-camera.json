@@ -1,0 +1,28 @@
+{
+  "source": "National Powersports 61349, full 1800 x 1353 photograph identified in front.json. Separate from the orthographic trace. Bodywork and colours on the sale bike are not proof of factory specification.",
+  "size": [1800,1353],
+  "optics": {
+    "camera": "Canon EOS RP",
+    "exifFocalMm": 44,
+    "sensorHeightMm": 24,
+    "spec": "https://personal.canon.jp/product/camera/eos/rp/spec",
+    "assumption": "Full sensor height, centred horizontal crop, square pixels. The original crop, distortion and principal point are unconfirmed."
+  },
+  "columns": ["landmark in image", "profile X", "profile height", "lateral (+ rider left)", "image x", "image y", "fit"],
+  "points": [
+    ["intake tip",1176,271,0,896,700,1],
+    ["position lamp base",1145,198,0,896,491,1],
+    ["outer brow left",1140,207,-117.7,557,519,1],
+    ["outer brow right",1140,207,117.7,1235,519,1],
+    ["chin tip",1161,298.6,0,896,783,1],
+    ["screen crest",978,45,0,901,53,1],
+    ["left mirror foot",1070,135,-84,674,294,1],
+    ["right mirror foot",1070,135,84,1123,294,1],
+    ["left mirror tip",1026,54,-247,257,76,0],
+    ["right mirror tip",1026,54,247,1535,64,0],
+    ["left amber bulb",1029.6,336,-181.6,455,797,0],
+    ["right amber bulb",1029.6,336,181.6,1345,786,0],
+    ["left cheek",1136,292,-107,540,713,0],
+    ["right cheek",1136,292,107,1260,713,0]
+  ]
+}
