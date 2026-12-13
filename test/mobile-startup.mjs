@@ -40,6 +40,8 @@ try {
     const result = await page.evaluate(()=>({
       ...window.componentTimes,
       paint:Math.round(performance.getEntriesByName('first-contentful-paint')[0].startTime),
+      previews:performance.getEntriesByType('resource').filter(e=>e.name.includes('/media/')&&e.name.endsWith('.webp'))
+        .map(e=>[e.name.split('/').pop(),Math.round(e.startTime),Math.round(e.responseEnd),e.encodedBodySize]),
       cad:performance.getEntriesByType('resource').filter(e=>e.name.endsWith('.gz'))
         .map(e=>[e.name.split('/').pop(),Math.round(e.startTime),Math.round(e.responseEnd),e.encodedBodySize]),
     }))

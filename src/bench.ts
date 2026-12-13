@@ -12,7 +12,7 @@ const $=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(
 const gl=$<HTMLCanvasElement>('gl'),ink=$<HTMLCanvasElement>('overlay')
 const detail=$('detail'),player=$('player'),modal=$<HTMLDialogElement>('sheet')
 const guides=catalog(),memory=progress(vehicle.id),pad=(n:number)=>String(n).padStart(2,'0')
-type MovieIndex={fps:number,phases:Record<Phase,{chapters:{id:string,startFrame:number}[]}>}
+type MovieIndex={fps:number,previews?:{file:string,tiles:number[]}[],phases:Record<Phase,{chapters:{id:string,startFrame:number}[]}>}
 const media=window as Window&{pitMovies?:MovieIndex,pitGuideFilms?:Record<string,MovieIndex>,pitCollection?:Record<string,MovieIndex>}
 const preview=!!media.pitCollection
 const params=new URL(location.href).searchParams
@@ -50,17 +50,20 @@ function clip(){
  const dir=primary?'media/':'media/guides/'+guide.key+'/'
  const off=film.phases.off.chapters.length
  const rows=Math.ceil((off+film.phases.on.chapters.length)/5)
- const atlas=primary||preview?{url:dir+'preview.webp',offset:phase==='on'?off:0,rows}:null
+ const atlas=primary||preview?{url:dir+'preview.webp',previews:film.previews,offset:phase==='on'?off:0,rows}:null
  return {src:dir+phase+'.mp4',starts:chapters.map(c=>c.startFrame/film.fps),atlas}
 }
 function positionPreview(photo:HTMLElement,i:number){
  const atlas=clip()?.atlas
  if(!atlas)return
- const tile=i+atlas.offset
- photo.style.backgroundImage='url('+atlas.url+')'
- photo.style.backgroundSize='500% '+(atlas.rows*100)+'%'
+ const chapter=i+atlas.offset
+ const sheet=atlas.previews?.find(p=>p.tiles.includes(chapter))
+ const tile=sheet?sheet.tiles.indexOf(chapter):chapter
+ const rows=sheet?Math.ceil(sheet.tiles.length/5):atlas.rows
+ photo.style.backgroundImage='url('+(sheet?'media/'+sheet.file:atlas.url)+')'
+ photo.style.backgroundSize='500% '+(rows*100)+'%'
  photo.setAttribute('aria-label',steps()[i].title+'　工程動画の参考画像')
- photo.style.backgroundPosition=(tile%5)*25+'% '+Math.floor(tile/5)*100/Math.max(1,atlas.rows-1)+'%'
+ photo.style.backgroundPosition=(tile%5)*25+'% '+Math.floor(tile/5)*100/Math.max(1,rows-1)+'%'
 }
 function updatePreview(){
  const surface=$('stage')

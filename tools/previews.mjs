@@ -56,7 +56,7 @@ export async function extractPreviewTile({ ffmpeg = 'ffmpeg', phaseFile, frame, 
   ])
 }
 
-export async function generatePreviews({ ffmpeg = 'ffmpeg', dir='out/media', output=path.join(dir,'preview.webp') } = {}) {
+export async function generatePreviews({ ffmpeg = 'ffmpeg', dir='out/media', output=path.join(dir,'preview.webp'), selection } = {}) {
   const files=['chapters.json','off.mp4','on.mp4'].map(file => path.join(dir,file))
   const present = await Promise.all(files.map(async file => {
     try { return (await stat(file)).isFile() }
@@ -71,7 +71,7 @@ export async function generatePreviews({ ffmpeg = 'ffmpeg', dir='out/media', out
     throw new Error('Invalid dimensions or frame rate in out/media/chapters.json')
   }
   const phases = ['off', 'on']
-  const chapters = phases.flatMap(phase => {
+  const all = phases.flatMap(phase => {
     const list = metadata.phases?.[phase]?.chapters
     if (!Array.isArray(list)) throw new Error(`Missing ${phase} chapter list in out/media/chapters.json`)
     return list.map((chapter, index) => ({ phase, chapter, frame: expectedFrame(chapter, phase === 'off' && index === 0 ? 0.15 : 0.5) }))
@@ -80,10 +80,14 @@ export async function generatePreviews({ ffmpeg = 'ffmpeg', dir='out/media', out
     throw new Error(`Expected 19 off and 20 on chapters; found ${metadata.phases.off.chapters.length} and ${metadata.phases.on.chapters.length}`)
   }
 
+  // A selection is an ordered subset of the combined removal/refit list.
+  if (selection?.some(i => !Number.isInteger(i) || !all[i])) throw new Error('Unknown preview chapter')
+  const chapters = selection ? selection.map(i => all[i]) : all
   const rows=Math.ceil(chapters.length/5)
   if (!rows || rows*TILE_H>16383) throw new Error('Chapter count exceeds preview atlas limits: '+dir)
   await mkdir(path.dirname(output), { recursive: true })
-  const digest = await hashInputs(chapterBytes, files.slice(1))
+  const cacheKey = selection ? Buffer.concat([chapterBytes, Buffer.from(JSON.stringify(selection))]) : chapterBytes
+  const digest = await hashInputs(cacheKey, files.slice(1))
   const cacheDir = path.join('.local', 'cache', 'previews')
   const cachedAtlas = path.join(cacheDir, `${digest}.webp`)
   await mkdir(cacheDir, { recursive: true })

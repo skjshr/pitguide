@@ -137,7 +137,24 @@ const page=await readFile(path.join(out,'index.html'),'utf8')
 assert.ok(page.includes('<script src="bench.js">'))
 await writeFile(path.join(out,'index.html'),page.replace('</head>',preload.join('')+'</head>')
   .replace('<script src="bench.js">','<script type="module" src="bench.js">'))
-await writeOfflineWorker(true,{out,scope,assets:offline,collection,cachePrefix:'pitguide-side-2014-'})
+// Serve one row on the first visit: the opening chapter and its four
+// shortcuts. Keep the original atlas online for tabs running the old UI.
+const previews=[]
+const remaining=new Set([...courses[0].off,...courses[0].on].map((_,i)=>i))
+for(const phase of ['off','on']){
+  const offset=phase==='off'?0:courses[0].off.length
+  const tiles=[offset,...shortcuts[keys[0]][phase].map(([id])=>offset+courses[0][phase].indexOf(id))]
+  for(const tile of tiles)assert.ok(remaining.delete(tile),'Duplicate preview chapter')
+  previews.push({file:'open-'+phase+'.webp',tiles})
+}
+if(remaining.size)previews.push({file:'steps.webp',tiles:[...remaining]})
+for(const {file,tiles} of previews){
+  const name='media/'+file
+  assert.ok(await generatePreviews({selection:tiles,output:path.join(out,name)}))
+  offline.push(name)
+  extras[name]='image/webp'
+}
+await writeOfflineWorker(false,{out,scope,assets:offline,collection,previews,cachePrefix:'pitguide-side-2014-'})
 // Keep the public garage and the full build on a single, versioned template.
 // The first course owns the garage shortcuts, even when courses share steps.
 const garage=(await readFile('out/garage.html','utf8')).replaceAll('\r\n','\n')

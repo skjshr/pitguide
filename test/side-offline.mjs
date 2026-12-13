@@ -59,7 +59,10 @@ try {
   await page.locator('[data-action="film-start"]').click()
   const still = page.locator('dialog .film-still')
   await still.waitFor({ state: 'visible' })
-  const position = () => still.evaluate(el => getComputedStyle(el).backgroundPosition)
+  const position = () => still.evaluate(el => {
+    const css = getComputedStyle(el)
+    return [css.backgroundImage,css.backgroundPosition].join(' ')
+  })
   const startPosition = await position()
   const chapter = page.locator('dialog .film select')
   await chapter.selectOption('1')

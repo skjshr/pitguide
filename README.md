@@ -58,7 +58,8 @@ python tools/preview.py --side
 - `node test/infill-geometry.mjs` で内板3点の形状・法線と固定点を従来の形状と照合します。実車の採寸精度を示す検査ではありません。
 - `node test/mask-pair.mjs` で左右別々に生成したフロントマスクと、曲面を再利用したマスクの座標・法線・描画順・材質を比較します。
 - `node test/workshop-view.mjs` で視野外の判定と、動く部品や変更した材質をまとめ描画から除外できるか確認します。描画後に元の選択対象を復元するところまで検査します。
-- `node test/mobile-startup.mjs` で、回線とCPUを制限したスマホ幅の初回アクセスを3回計測します。通常はメニューの開始ボタン生成を、URLに `?guide=side` を付けた場合は最初の工程見出しの生成を記録します。3Dの読み込み表示が消えるまでの時間も別に計測します。
+- `node test/mobile-startup.mjs` で、回線とCPUを制限したスマホ幅の初回アクセスを3回計測します。通常はメニューの開始ボタン生成を、URLに `?guide=side` を付けた場合は最初の工程見出しの生成を記録します。工程プレビューの転送開始・終了時刻、転送バイト数と3Dの読み込み表示が消えるまでの時間も別に計測します。
+- `node test/side-previews.mjs` は先行版の第1工程で最初に取得する画像を確認します。保存後にオフラインでWebGLを無効にし、再読込後の39工程で画像ファイル・表示位置と本文を照合します。
 - `node test/playback-perf.mjs`  は、`PITGUIDE_URL` が未設定なら本番サイトを開きます。シート、左右フック、左レギュレーターの接写をスマホ幅とPC幅で再生します。CPUを4倍低速にする場合はPowerShellで先に `$env:PITGUIDE_CPU_RATE='4'` を指定します。結果の `draw` はWebGLの描画があったフレーム間の時間です。ディスプレイの実測表示間隔は取得できません。
 - `node test/connector-zoom.mjs` は左右ウインカーの脱着で、1タップ時の再描画回数、拡大解除時の再生位置、手動シークの優先を検証します。ローカルで測定する場合は、両コマンドともPowerShellで先に `$env:PITGUIDE_URL='http://127.0.0.1:8033/triumph/daytona-675r/2014/side/'` を指定します。
 - `node test/seat-camera.mjs` はローカル8033の第1工程でWebGLの投影行列を読み、シートが再生直後に縮小しないことと一時停止・シーク・再開時の拡大率を確認します。`PITGUIDE_URL` で検証先を変更できます。

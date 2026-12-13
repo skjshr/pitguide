@@ -20,6 +20,23 @@ const expected=['bench.css','bench.js','cad/chassis-groups.json','cad/index.json
 const guides=JSON.parse(await readFile('vehicles/daytona-675r-2014/guides.json','utf8'))
 const extras=guides.slice(1).map(k=>'media/guides/'+k+'/')
 const offline=await readFile(out+'sw.js','utf8')
+const mediaCode=await readFile(out+'media.js','utf8')
+const movie=JSON.parse(mediaCode.split('\n')[0].slice('window.pitMovies='.length,-1))
+const allTiles=movie.previews.flatMap(p=>p.tiles).sort((a,b)=>a-b)
+assert.deepEqual(allTiles,Array.from({length:movie.phases.off.chapters.length+movie.phases.on.chapters.length},(_,i)=>i))
+assert.ok(!offline.includes('"./media/preview.webp"'),'do not download the legacy sheet a second time')
+const shortcuts=JSON.parse(await readFile('vehicles/daytona-675r-2014/film-focus.json','utf8'))[guides[0]]
+for(const {file,tiles} of movie.previews){
+  const name='media/'+file
+  expected.push(name)
+  assert.ok(offline.includes('"./'+name+'"'))
+  if(file==='steps.webp')continue
+  const phase=file==='open-off.webp'?'off':'on'
+  const offset=phase==='off'?0:movie.phases.off.chapters.length
+  const chapters=movie.phases[phase].chapters
+  assert.deepEqual(tiles.map(i=>chapters[i-offset].id),[chapters[0].id,...shortcuts[phase].map(([id])=>id)])
+  assert.ok(files[name].s<files['media/preview.webp'].s/4,'opening image budget')
+}
 const page=await readFile(out+'index.html','utf8')
 const entry=await readFile(out+'bench.js','utf8')
 assert.ok(page.includes('<script type="module" src="bench.js">'))
