@@ -55,6 +55,28 @@ try{
      description+' number '+text+' overlaps action bar at '+time)
    }
   }
+  async function checkRegulatorCue(description){
+   assert.equal(await page.locator('#time').inputValue(),'0',description+' cue checked at initial pose')
+   const cue=await page.locator('#joint-action').evaluate(el=>{
+    const box=el.getBoundingClientRect(),stage=document.querySelector('#stage').getBoundingClientRect()
+    const style=getComputedStyle(el),range=document.createRange()
+    range.selectNodeContents(el)
+    const lines=Array.from(range.getClientRects()).map(r=>({left:r.left,right:r.right,top:r.top,bottom:r.bottom}))
+    return {text:el.textContent.trim(),display:style.display,visibility:style.visibility,
+     box:{left:box.left,right:box.right,top:box.top,bottom:box.bottom,width:box.width,height:box.height},
+     stage:{left:stage.left,right:stage.right,top:stage.top,bottom:stage.bottom},lines}
+   })
+   assert.match(cue.text,/中止/,description+' initial action cue contains a stop condition')
+   assert.notEqual(cue.display,'none',description+' action cue is rendered')
+   assert.equal(cue.visibility,'visible',description+' action cue is visible')
+   assert.ok(cue.box.width>0&&cue.box.height>0,description+' action cue has a visible box')
+   assert.ok(cue.box.left>=cue.stage.left&&cue.box.right<=cue.stage.right&&
+    cue.box.top>=cue.stage.top&&cue.box.bottom<=cue.stage.bottom,
+    description+' action cue stays inside the 3D stage')
+   assert.ok(cue.lines.length>0&&cue.lines.every(line=>line.left>=cue.box.left&&line.right<=cue.box.right&&
+    line.top>=cue.box.top&&line.bottom<=cue.box.bottom),
+    description+' stop-condition text lines fit inside the action cue')
+  }
   await page.goto(url.href,{waitUntil:'networkidle'})
   await page.locator('#loading').waitFor({state:'hidden'})
   for(const phase of ['off','on']){
@@ -65,6 +87,7 @@ try{
     const read=button('read')
     const description=width+' '+id
     assert.equal(await page.locator('.text h2').textContent(),s.title,description)
+    if(['regulator-off-l','regulator-on-l'].includes(id))await checkRegulatorCue(description)
     const label=await read.evaluate(b=>{
      const box=b.getBoundingClientRect()
      const l=b.querySelector('span').getBoundingClientRect()
@@ -118,7 +141,12 @@ try{
      const screws=page.locator('.targets [data-action="focus"]')
      await screws.nth(1).click()
      assert.equal(await label.textContent(),'2 後　手で掛ける',description+' tap the second screw before either is tight')
-     await page.locator('#time').evaluate(el=>{el.value='500';el.dispatchEvent(new Event('input',{bubbles:true}))})
+     await page.locator('#time').evaluate(async el=>{
+      el.value='500'
+      el.dispatchEvent(new Event('input',{bubbles:true}))
+      // Seeking is coalesced to one render per animation frame.
+      await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
+     })
      assert.match(await label.textContent(),/2本の掛かりを確認/)
      await screws.nth(0).click()
      assert.equal(await label.textContent(),'1 前　本締め',description+' return to first screw for final tightening')
