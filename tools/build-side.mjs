@@ -1,6 +1,6 @@
 // Build a restricted guide without changing the main build or the running capture server.
 import assert from 'node:assert/strict'
-import {execFileSync} from 'node:child_process'
+
 import {createHash} from 'node:crypto'
 import {gzipSync,gunzipSync} from 'node:zlib'
 import {mkdir, readFile, copyFile, writeFile} from 'node:fs/promises'
@@ -138,30 +138,25 @@ assert.ok(page.includes('<script src="bench.js">'))
 await writeFile(path.join(out,'index.html'),page.replace('</head>',preload.join('')+'</head>')
   .replace('<script src="bench.js">','<script type="module" src="bench.js">'))
 await writeOfflineWorker(true,{out,scope,assets:offline,collection,cachePrefix:'pitguide-side-2014-'})
-// Retain the current garage and both legacy URLs. Change only the primary CTA.
-const garage=execFileSync('git',['show','b547cdd:out/garage.html'],{encoding:'utf8'})
+// Keep the public garage and the full build on a single, versioned template.
+// The first course owns the garage shortcuts, even when courses share steps.
+const garage=(await readFile('out/garage.html','utf8')).replaceAll('\r\n','\n')
 const cta='<a class="action" href="'+vehicle.route+'">'
+const side=courses[0]
+const films=['off','on'].map(phase=>{
+  const first=side[phase][0]
+  assert.equal(mainMovie.phases[phase].chapters[0].id,first)
+  const label=phase==='off'?'取り外し動画':'取り付け動画'
+  return `<a href="${scope}?film=${encodeURIComponent(first)}"><svg aria-hidden="true" viewBox="0 0 18 18"><path fill="currentColor" d="M4 2.8v12.4L15 9Z"/></svg>${label}</a>`
+})
 assert.equal(garage.split(cta).length,2)
 const home=garage.replace(cta,'<a class="action" href="'+scope+'">').replace('整備手順\n','カウル脱着\n')
-  .replace('</style>',`@media (orientation: landscape) and (min-width: 831px) and (max-width: 1000px) and (max-height: 450px) {
-  :root { --gutter: 20px; }
-  .bar { height: 54px; }
-  .headline { padding-block: 10px 8px; }
-  .vehicle { padding-block: 12px; }
-  .title, .details { padding-left: clamp(18px, 3vw, 28px); }
-  .make { margin-bottom: 8px; }
-  .spec { margin-top: 10px; font-size: .8rem; }
-  .actions { gap: 8px; margin-top: 10px; }
-  .action { min-height: 48px; gap: 5px; font-size: .86rem; }
-  .photo { width: 103%; margin-left: -3%; }
-  .photo img { height: 208px; object-fit: contain; }
-  footer { padding-block: 10px 14px; }
-}</style>`)
   .replace('class="photo" href="'+vehicle.route+'"','class="photo" href="'+scope+'"')
   .replaceAll(vehicle.route+'hero.webp',scope+'hero.webp')
-  .replace('右側面','右前方')
-  .replace('純正外装 10部位<span></span>整備動画 4本','カウル脱着 39工程<span></span><a href="'+vehicle.route+'" style="display:inline-flex;align-items:center;min-height:44px;color:inherit;text-decoration:underline;text-underline-offset:4px">全外装メニュー</a>')
-assert.ok(home.includes('カウル脱着'))
+  .replaceAll(vehicle.route+'mark.svg',scope+'mark.svg')
+  .replace(/<p class="spec">.*?<\/p>/,`<p class="spec">カウル脱着 ${side.off.length+side.on.length}工程<span></span><a href="${vehicle.route}">全外装メニュー</a></p>`)
+  .replace('    </div>\n    <span class="vin">',`      <nav class="films" aria-label="サイド・アンダーカウルの動画">${films.join('')}</nav>\n    </div>\n    <span class="vin">`)
+assert.ok(home.includes('カウル脱着') && home.includes('全外装メニュー') && films.every(film=>home.includes(film)))
 await writeFile(path.join(out,'garage.html'),home)
 const files={}
 for(const file of [...new Set([...offline,...media,...Object.keys(extras),'sw.js','garage.html'])].sort()){

@@ -550,8 +550,15 @@ async function init(){
  $('bike').innerHTML=vehicle.name+' '+icon('down')
  $('utilities').innerHTML=btn('tray','トレー','tray')+btn('wake','スリープ防止','wake')+btn('source','資料','book')
  const requested=preview&&!captureMode?params.get('film'):null
- const selected=requested&&guides.find(g=>(['off','on'] as const).some(p=>filmFocus[g.key][p].some(([id])=>id===requested)))
- const watch=selected&&(['off','on'] as const).find(p=>filmFocus[selected.key][p].some(([id])=>id===requested))
+ const phases=['off','on'] as const
+ // Keep curated deep links globally unique in the same way as before. The
+ // first step is also a useful entry point, but `seat` is shared by several
+ // guides, so only the first (side) guide owns that fallback.
+ const selectedByFocus=requested&&guides.find(g=>phases.some(p=>filmFocus[g.key][p].some(([id])=>id===requested)))
+ const firstGuide=guides[0]
+ const selected=selectedByFocus||requested&&firstGuide&&phases.some(p=>firstGuide[p][0]?.id===requested)&&firstGuide
+ const watch=selected&&phases.find(p=>filmFocus[selected.key][p].some(([id])=>id===requested)||
+  selected.key===firstGuide?.key&&selected[p][0]?.id===requested)
  if(selected&&watch){guide=selected;phase=watch}
  else if(preview&&!requestedGuide&&!captureMode){
   const last=memory.last
@@ -561,7 +568,11 @@ async function init(){
  if(!watch&&params.has('guide')&&requestedGuide)go(0)
  else{
   hero()
-  if(watch)detail.querySelectorAll<HTMLButtonElement>('[data-action=film-at]').forEach(b=>{if(b.dataset.value===requested)b.click()})
+  if(watch){
+   const chapter=Array.from(detail.querySelectorAll<HTMLButtonElement>('[data-action=film-at]')).find(b=>b.dataset.value===requested)
+   if(chapter)chapter.click()
+   else if(guide.key===firstGuide?.key&&guide[phase][0]?.id===requested)action('film-start')?.click()
+  }
  }
  // Only the single-bundle build has the renderer in memory on first paint.
  if(!preview)await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)))
