@@ -14,6 +14,21 @@ import {poseSeatLock} from './seat-lock'
 
 export const ease=(t:number,a=0,b=1)=>T.MathUtils.smoothstep(t,a,b)
 export const duration=(s:Step,p:Phase)=>s.motion==='mirror'?24:s.motion==='tail-08'?12:s.motion==='rad'?8:Math.max(s.motion==='indicator'?8:6,3+2.25*targets(s,p).length)
+// Most fixings are stationary during a step. Share their endpoint
+// records, keeping fractional sibling motions on the regular path.
+type BoltPose=Readonly<{active:boolean,u:number,n:number,hand:boolean,turn?:number,cover?:number}>
+const seated=Object.freeze({active:false,u:0,n:0,hand:false})
+const removed=Object.freeze({active:false,u:0,n:1,hand:false})
+type AnchorFrame={axis:T.Vector3,orientation:T.Quaternion}
+const anchorFrames=new WeakMap<Anchor,AnchorFrame>()
+function anchorFrame(a:Anchor):AnchorFrame{
+ let frame=anchorFrames.get(a)
+ if(frame)return frame
+ const axis=vec(a.axis)
+ frame={axis,orientation:new T.Quaternion().setFromUnitVectors(upZ,axis)}
+ anchorFrames.set(a,frame)
+ return frame
+}
 // Per-frame state() is called from the animation loop. Keep step-derived
 // lookups with the stable guide rows instead of rebuilding/scanning them on
 // every frame.
@@ -122,7 +137,7 @@ export function state(steps:Step[],phase:Phase,i:number,t:number){
   const offset=shift(s).add(anchor).sub(anchor.clone().applyQuaternion(rotation))
   return {rotation,offset}
  }
- function bolt(a:Anchor){
+ function bolt(a:Anchor):BoltPose{
   const active=serial(a)>=0&&k!=='rad'
   // The lower joint must already be aligned before either screw is
   // torqued. Keep a small standoff visible during the hand-start pass.
@@ -148,6 +163,10 @@ export function state(steps:Step[],phase:Phase,i:number,t:number){
   }
   const u=active?sequence(a):0
   const n=active?(on?1-ease(u,.03,.71):ease(u,.15,.84)):amount(a.motion,a.side)
+  if(!active){
+   if(n===0)return seated
+   if(n===1)return removed
+  }
   return {active,u,n,hand:false}
  }
  return {k,step,list,on,amount,shift,panelPose,bolt,segment,t,moves}
@@ -264,7 +283,7 @@ export function pose(model:Model,r:State|null,mode:string,part:string){
     continue
    }
    if(current)active.add(id)
-   const axis=vec(a.axis)
+   const {axis,orientation}=anchorFrame(a)
    if(a.kind==='nut'){
     const track=r.bolt(a)
     const cap=mesh.getObjectByName('mirror-nut-cap-estimate')!
@@ -272,7 +291,7 @@ export function pose(model:Model,r:State|null,mode:string,part:string){
     cap.visible=travel<1
     cap.position.z=travel*37
     mesh.visible=n<1
-    mesh.quaternion.setFromUnitVectors(upZ,axis)
+    mesh.quaternion.copy(orientation)
     mesh.rotateZ((track.turn??n)*Math.PI*5)
     mesh.position.addScaledVector(axis,37*n)
     const tool=tools.get(id)!
@@ -299,7 +318,7 @@ export function pose(model:Model,r:State|null,mode:string,part:string){
     mesh.visible=free<.99||current
    }else{
     const progress=r.on&&current&&r.k==='both'?n:r.on?1-.86*ease(u,.06,.67)-.14*ease(u,.75,.94):ease(u,.1,.75)
-    mesh.quaternion.setFromUnitVectors(upZ,axis)
+    mesh.quaternion.copy(orientation)
     if(a.kind==='rivet'||a.kind==='terminal'){
      const pin=mesh.getObjectByName('pin')
      const released=ease(n,0,.37)
@@ -330,7 +349,7 @@ export function pose(model:Model,r:State|null,mode:string,part:string){
     mesh.getObjectByName('plug')!.position.set(0,0,0)
     if(lock.userData.rest!==undefined)lock.position.y=lock.userData.rest
    }else{
-    mesh.quaternion.setFromUnitVectors(upZ,vec(a.axis))
+    mesh.quaternion.copy(anchorFrame(a).orientation)
     const pin=mesh.getObjectByName('pin')
     if(pin){pin.position.z=2.6;pin.rotation.z=0}
    }

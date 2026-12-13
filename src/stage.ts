@@ -161,8 +161,8 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
  // Its highlighted screws must not invalidate every other matching screw.
  const seatFixings=new Set(anchors.filter(a=>a.motion==='seat').map(a=>a.key))
  const assembled=()=>interactive&&!frame&&!inspection&&!mode&&!fixed&&!cut&&!ghost
- const pausedWideSeat=()=>interactive&&frame?.k==='seat'&&!frame.on&&
-  !playing&&fixed===whole&&!flip&&!ghost&&!cut&&selected<0
+ const pausedWideWork=()=>interactive&&!playing&&!flip&&!ghost&&!cut&&selected<0&&
+  (frame?.k==='seat'&&!frame.on&&fixed===whole||frame?.k==='both'&&!fixed)
  let pixelRatio=0,lastBlink:string|null=null
  function resize(width=canvas.clientWidth,height=canvas.clientHeight,dpr=drawingScale(width,height,samples,playing||orbiting)){
   if(!width||!height||width===w&&height===h&&dpr===pixelRatio)return false
@@ -777,7 +777,11 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
     (r.step.side==='R'||r.step.side==='L')){
    drawHook(r.step.side,()=>interactive?renderWork(renderer,undefined,!a):renderer.render(scene,cam))
   }else if(interactive&&r&&displayCamera===cam&&!ground.visible){
-   const wide=playing&&r.k==='seat'&&!flip&&!cut&&!ghost&&!a&&(cam.right-cam.left)/cam.zoom>650*mm
+   // The lower seam starts wide. Use the checked batches on its paused
+   // pose too, so their first upload doesn't interrupt the tool approach.
+   const span=(cam.right-cam.left)/cam.zoom
+   const wide=!flip&&!cut&&!ghost&&!a&&(
+    r.k==='both'||r.k==='seat'&&playing&&span>650*mm)
    const faded=(r.k==='hook'||r.k==='reg'||r.k==='indicator')&&!ghost&&!cut&&!flip&&!a
    renderWork(renderer,wide?overviewDraw:undefined,faded)
   }
@@ -801,11 +805,11 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
    if('requestIdleCallback' in window)requestIdleCallback(prepareLamp)
    else setTimeout(prepareLamp,100)
   }
-  if(!scheduled&&!overviewDraw&&(assembled()||pausedWideSeat())){
+  if(!scheduled&&!overviewDraw&&(assembled()||pausedWideWork())){
    scheduled=true
    const prepare=()=>{
     scheduled=false
-    if(!dragging&&(assembled()||pausedWideSeat())){
+    if(!dragging&&(assembled()||pausedWideWork())){
      fromWork=!assembled()
      overviewDraw=overviewBatches(scene,seatFixings)
     }
