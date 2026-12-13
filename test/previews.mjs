@@ -154,6 +154,9 @@ try {
       const pathname = new URL(request.url()).pathname
       if (pathname.includes('/cad/')) cadRequests.set(pathname, (cadRequests.get(pathname) ?? 0) + 1)
     })
+    const previewResponsePromise = fallbackPage.waitForResponse(response =>
+      /\/media\/(?:open-off|preview)\.webp$/.test(new URL(response.url()).pathname),
+    { timeout: 90_000 })
     await fallbackPage.addInitScript(() => {
       const getContext = HTMLCanvasElement.prototype.getContext
       HTMLCanvasElement.prototype.getContext = function (type, ...args) {
@@ -166,18 +169,22 @@ try {
     await fallbackPage.goto(directStep.href, { waitUntil: 'domcontentloaded' })
     await fallbackPage.locator('#step-preview').waitFor({ state: 'visible', timeout: 90_000 })
     await fallbackPage.waitForFunction(() => document.body.classList.contains('text-only'))
-    assert.equal(await fallbackPage.evaluate(async () => Boolean(await navigator.serviceWorker?.getRegistration())),
-      false, 'a new no-WebGL-first visit must not register the worker')
+    const previewResponse = await previewResponsePromise
+    assert.equal(previewResponse.status(), 200, 'the no-WebGL fallback preview loads directly online')
+    const previewBytes = await previewResponse.body()
+    assert.equal(previewBytes.toString('ascii', 0, 4), 'RIFF', 'fallback preview has a WebP RIFF header')
+    assert.equal(previewBytes.toString('ascii', 8, 12), 'WEBP', 'fallback preview has a WebP signature')
     const fallbackImage = await fallbackPage.locator('#step-preview').evaluate(el => getComputedStyle(el).backgroundImage)
     assert.match(fallbackImage, /(?:open-off|preview)\.webp/, 'the opening chapter preview appears online without WebGL')
-    assert.ok(cadRequests.size > 0, 'the failed 3D attempt may start CAD requests before aborting')
     assert.ok([...cadRequests.values()].every(count => count === 1),
-      `no second CAD request wave after the WebGL failure: ${JSON.stringify([...cadRequests])}`)
-    await fallbackPage.waitForTimeout(250)
-    assert.ok([...cadRequests.values()].every(count => count === 1),
-      `CAD requests remain single after fallback settles: ${JSON.stringify([...cadRequests])}`)
-    assert.deepEqual(await fallbackPage.evaluate(() => navigator.serviceWorker?.controller ?? null), null,
-      'no-WebGL-first fallback remains uncontrolled')
+      `each CAD request started before fallback is unique (zero is valid): ${JSON.stringify([...cadRequests])}`)
+    const fallbackCacheState = await fallbackPage.evaluate(async () => ({
+      registrations: (await navigator.serviceWorker?.getRegistrations() ?? []).length,
+      controlled: Boolean(navigator.serviceWorker?.controller),
+      caches: await caches.keys(),
+    }))
+    assert.deepEqual(fallbackCacheState, { registrations: 0, controlled: false, caches: [] },
+      'a new no-WebGL-first visit shows its preview without installing an offline cache')
     await fallbackContext.close()
   }
 } finally {

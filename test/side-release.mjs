@@ -140,7 +140,7 @@ for(const path of [side+'?guide=side',side+'index.html?guide=side',side+'?x=1&gu
   assert.equal(response.headers.get('link'),openingPreload+', '+studioPreload,
     path+': exact guide=side navigation preloads the first preview before the studio module')
 }
-for(const path of ['/',route,side+'?film=',side+'?film=fairing-hook-off-r',
+for(const path of ['/','/?guide=side',route,side+'?film=',side+'?film=fairing-hook-off-r',
   side+'?guide=side&film=fairing-hookin-l',side+'sw.js']){
   assert.equal((await request(path,navigate)).headers.get('link'),null)
 }
