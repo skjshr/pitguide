@@ -57,20 +57,19 @@ export function mask(s:number){
  const glass=new T.MeshPhysicalMaterial({color:0xe4eeff,side:T.DoubleSide,roughness:.06,metalness:.03,transmission:.86,ior:1.48,transparent:true,opacity:.14,depthWrite:false})
  glass.name='clear cover'
  function patch(name:string,mat:T.Material,a:number,b:number,n:number,m:number,point:Surface,occlusion?:(u:number,t:number)=>number){
-  const vertices:number[]=[],faces:number[]=[],shade:number[]=[]
+  const count=(n+1)*(m+1),vertices=new Float32Array(count*3),faces:number[]=[],shade=occlusion?new Float32Array(count*3):null
   for(let i=0;i<=n;i++)for(let j=0;j<=m;j++){
-   const u=lerp(a,b,i/n),t=j/m
-   vertices.push(...point(u,t).toArray())
-   if(occlusion){const ao=occlusion(u,t);shade.push(ao,ao,ao)}
+   const u=lerp(a,b,i/n),t=j/m,k=i*(m+1)+j,o=k*3,p=point(u,t)
+   vertices[o]=p.x;vertices[o+1]=p.y;vertices[o+2]=p.z
+   if(shade){const ao=occlusion!(u,t);shade[o]=ao;shade[o+1]=ao;shade[o+2]=ao}
    if(i&&j){
-    const k=i*(m+1)+j
     if(s>0)faces.push(k-m-2,k-1,k,k-m-2,k,k-m-1)
     else faces.push(k-m-2,k,k-1,k-m-2,k-m-1,k)
    }
   }
   const geo=new T.BufferGeometry()
-  if(shade.length)geo.setAttribute('color',new T.Float32BufferAttribute(shade,3))
-  geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));geo.setIndex(faces);geo.computeVertexNormals()
+  if(shade)geo.setAttribute('color',new T.BufferAttribute(shade,3))
+  geo.setAttribute('position',new T.BufferAttribute(vertices,3));geo.setIndex(faces);geo.computeVertexNormals()
   const mesh=new T.Mesh(geo,mat);mesh.name=name;group.add(mesh)
  }
  function bead(name:string,material:T.Material,radius:number,a:number,b:number,n:number,point:(u:number)=>T.Vector3){
