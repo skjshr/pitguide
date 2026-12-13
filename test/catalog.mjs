@@ -82,6 +82,9 @@ for (const key of ['side', 'nose', 'indicator', 'all']) {
   const positions = ordered.map(id => at(steps, id))
   assert.ok(positions.every(i => i >= 0), `${key}: left fairing installation steps retained`)
   assert.deepEqual(positions, [...positions].sort((a, b) => a - b), `${key}: left fairing install order`)
+  const align = steps[at(steps, 'fairing-hookin-l')]
+  assert.match(align.body, /左カウルとレギュレーター本体を支え/, `${key}: support both parts even when resuming at alignment`)
+  assert.match(align.note, /重さを配線にかけない.*ウインカーの配線に余裕.*挟まない/, `${key}: avoid strain and pinching`)
   if (['nose', 'indicator', 'all'].includes(key)) {
     const shared = new Set(side.on.map(step => step.id))
     assert.deepEqual(steps.filter(step => shared.has(step.id)).map(step => step.id), side.on.map(step => step.id),
