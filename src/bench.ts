@@ -91,7 +91,8 @@ function clearRecentCompletion(){
 }
 function sheet(title:string,html:string){
  stop()
- modal.firstElementChild!.innerHTML='<div class="sheetbar"><h2>'+title+'</h2>'+btn('close','閉じる','close','','',true)+'</div>'+html
+ modal.firstElementChild!.innerHTML='<div class="sheetbar"><h2 id="sheet-title">'+title+'</h2>'+btn('close','閉じる','close','','',true)+'</div>'+html
+ modal.setAttribute('aria-labelledby','sheet-title')
  if(!modal.open)modal.showModal()
  modal.scrollTop=0
 }
@@ -168,6 +169,8 @@ function readButton(reading:boolean){
 function go(i:number,keepPlaying=false,keepUndo=false){
  if(i<0||i>=steps().length)return
  const initial=!detail.firstElementChild
+ const focusTitle=!initial&&!keepPlaying&&detail.contains(document.activeElement)&&
+  document.activeElement?.matches(':focus-visible:not([data-action=work-side])')
  if(!keepPlaying)stop()
  if(!keepUndo)clearRecentCompletion()
  work=true;index=i;time=0;document.body.classList.remove('reading')
@@ -230,6 +233,7 @@ function go(i:number,keepPlaying=false,keepUndo=false){
  if(!initial){
   detail.scrollTop=0
   if(!keepPlaying)window.scrollTo(0,0)
+  if(focusTitle)content.querySelector('h2')?.focus({preventScroll:true})
  }
  if(!memory.available)toast('この端末で保存できないため、進捗は画面を閉じるまで保持します')
  render();sync()
@@ -500,7 +504,10 @@ document.addEventListener('click',async e=>{
   }
  }
  if(a==='finish'){modal.close();if(phase==='off'){phase='on';go(0)}else hero()}
- if(a==='steps')sheet('工程一覧','<p>'+guide.name+'　/　'+phaseText[phase]+'</p>'+steps().map((s,j)=>'<div class="steprow">'+btn('jump',pad(j+1)+'　'+s.title,'',j===index?'current':'',String(j))+(done(s)?btn('undo','完了を取り消す','check','checked',String(j),true):'')+'</div>').join(''))
+ if(a==='steps'){
+  sheet('工程一覧','<p>'+guide.name+'　/　'+phaseText[phase]+'</p>'+steps().map((s,j)=>'<div class="steprow">'+btn('jump',pad(j+1)+'　'+s.title,'',j===index?'current':'',String(j))+(done(s)?btn('undo','完了を取り消す','check','checked',String(j),true):'')+'</div>').join(''))
+  modal.querySelector('.steprow .current')?.setAttribute('aria-current','step')
+ }
  if(a==='undo'){memory.mark(key(steps()[Number(v)]),false);modal.close();go(index)}
  if(a==='jump'){modal.close();go(Number(v))}
  if(a==='tray')tray()
@@ -570,7 +577,9 @@ async function init(){
   if(search&&modal.open)lookup(modal,search.value,parts(v.model))
   document.body.classList.remove('preparing')
   $('step-preview')?.remove()
-  action('preview-movie')?.remove()
+  const previewMovie=action('preview-movie')
+  if(previewMovie&&previewMovie===document.activeElement)action('movie')?.focus({preventScroll:true})
+  previewMovie?.remove()
   for(const b of document.querySelectorAll<HTMLButtonElement>('.options button,.targets button'))b.disabled=false
   sync()
   $('loading').hidden=true
