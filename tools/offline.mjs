@@ -29,6 +29,22 @@ export async function writeOfflineWorker(preview = false, options = {}) {
   }
   const cacheName = `${cachePrefix}${hash.digest('hex').slice(0, 20)}`
 
+  // An existing tab can keep the previous UI after clients.claim(). Carry
+  // its one cached sheet across the transition, never fetch it on a fresh visit.
+  const carry = options.previews ? `
+    const legacy = new URL('media/preview.webp', self.registration.scope).href;
+    const first = new URL('media/open-off.webp', self.registration.scope).href;
+    for (const cacheName of keys) {
+      if (cacheName === CACHE || !cacheName.startsWith(CACHE_PREFIX)) continue;
+      if (await caches.match(first, {cacheName})) continue;
+      const sheet = await caches.match(legacy, {cacheName});
+      if (sheet) {
+        await (await caches.open(CACHE)).put(legacy, sheet).catch(() => {});
+        break;
+      }
+    }` : ''
+  const legacyPath = options.previews ? " && relative !== 'media/preview.webp'" : ''
+
   const source = `// Generated at build time from the contents of the allowlisted files.
 const CACHE = ${JSON.stringify(cacheName)};
 const CACHE_PREFIX = ${JSON.stringify(cachePrefix)};
@@ -43,8 +59,8 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
     // Switch open tabs before retiring the cache their old worker still uses.
+    const keys = await caches.keys();${carry}
     await self.clients.claim();
-    const keys = await caches.keys();
     await Promise.all(keys.filter(key => key.startsWith(CACHE_PREFIX) && key !== CACHE)
       .map(key => caches.delete(key)));
   })());
@@ -57,7 +73,7 @@ self.addEventListener('fetch', event => {
   if (url.origin !== self.location.origin || !url.pathname.startsWith(SCOPE)) return;
   const relative = url.pathname.slice(SCOPE.length);
   const file = relative ? './' + relative : './';
-  if (!FILES.includes(file)) return;
+  if (!FILES.includes(file)${legacyPath}) return;
   const key = new URL(file, self.registration.scope).href;
   // An in-flight read from a retired worker must never re-create its cache.
   event.respondWith(caches.match(key, {cacheName: CACHE}).then(cached => cached || fetch(request)));
