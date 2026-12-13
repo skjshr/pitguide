@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { crease } from './crease'
-import { restoreCad } from './cad-stream'
+import {loadCad} from './load-cad'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { harness, batteryHarness, frameHarness } from './harness'
 import { frontGuard, guardEar, guardCaps } from './mudguard'
@@ -155,42 +155,24 @@ function carbon(){
  t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;t.anisotropy=8
  return t
 }
-async function read(path:string,signal?:AbortSignal){
- const r=await fetch(path,{signal})
- if(!r.ok)throw new Error(path+' '+r.status)
- return r
-}
-type Section={id:string,start:number,end:number}
-type Body={id:string,side:string,g:string,n:number,t:number}
-async function binary(path:string,signal?:AbortSignal,gzip=path.endsWith('.gz')){
- const response=await read(path,signal)
- if(!gzip)return response.arrayBuffer()
- const bytes=await new Response(response.body!.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
- return path.endsWith('.gz')?restoreCad(bytes):bytes
-}
-async function glb(path:string,signal?:AbortSignal){
- return new GLTFLoader().parseAsync(await binary(path,signal),'')
-}
-export async function assemble(scene:T.Scene,includeDetail=true,signal?:AbortSignal){
+export async function assemble(scene:T.Scene,includeDetail=true,signal?:AbortSignal,input=loadCad(signal,includeDetail)){
+ const {whenVisible,shell,chassis,panels:skin,detail:extra}=input
  let deadline=0
  const pause=async()=>{
   await yieldToBrowser()
+  await whenVisible?.()
   if(signal?.aborted)throw new DOMException('Assembly cancelled','AbortError')
   deadline=performance.now()+10
  }
- const a=vehicle.assets
- // Start with the small shell pattern and its catalog. The infills can be
- // built while the browser is still downloading the frame and both GLBs.
- const shellData=Promise.all([
-  binary(a.shell,signal),read(a.index,signal).then(r=>r.json() as Promise<Body[]>)])
- const chassis=Promise.all([
-  binary(a.frame,signal,true),
-  read(a.ranges,signal).then(r=>r.json() as Promise<{sections:Record<string,Section[]>}>)])
- const skins=Promise.all([glb(a.panels,signal),includeDetail?glb(a.detail,signal):null])
- // Observe early failures immediately, then propagate them at the joins.
- void chassis.catch(()=>{})
- void skins.catch(()=>{})
- const [body,parts]=await shellData
+ async function glb(data:Promise<ArrayBuffer>){
+  const bytes=await data
+  await whenVisible?.()
+  return new GLTFLoader().parseAsync(bytes,'')
+ }
+ const panelModel=glb(skin),detailModel=extra?glb(extra):null
+ void panelModel.catch(()=>{})
+ void detailModel?.catch(()=>{})
+ const [body,parts]=await shell
  const pieces:Piece[]=[],tools=new Map<string,T.Object3D>()
  const wellGeometry=new T.TorusGeometry(5.7,1.25,8,24),wellMaterial=paint(0x595e65)
  function add(id:string,group:string,mesh:T.Object3D,home=new T.Vector3()){
@@ -293,17 +275,21 @@ export async function assemble(scene:T.Scene,includeDetail=true,signal?:AbortSig
   }
  }
  add('screenC','screen',shield())
- const [panels,detail]=await skins
  for(const s of [1,-1]){
-  await yieldToBrowser()
+  await pause()
   const side=s===1?'R':'L'
   add('tail'+side,'tail',tail(s))
   add('mirror'+side,'screen',mirror(s))
+  if(performance.now()>deadline)await pause()
   add('arch'+side,'nose',returnPanel(s))
   add('noseWing'+side,'nose',mask(s))
+  if(performance.now()>deadline)await pause()
   add('loom'+side,'frame',frameHarness(s))
   add('noseWire'+side,'frame',noseLoom(s,pos)).visible=false
   add('harness'+side,'side',harness(s))
+  if(performance.now()>deadline)await pause()
+  const panels=await panelModel
+  await whenVisible?.()
   for(const m of panels.scene.children){
    if(m.name.startsWith('belly')&&m.name!=='belly'+side)continue
    const geo=(m as T.Mesh).geometry.clone()
@@ -320,6 +306,7 @@ export async function assemble(scene:T.Scene,includeDetail=true,signal?:AbortSig
   }
   const box=(x:number,h:number,d:number,c:number,r=3)=>new T.Mesh(new RoundedBoxGeometry(x,h,d,3,r),paint(c))
   add('blinker'+side,'indicator',indicator(s),pos(1013,336,s*149))
+  if(performance.now()>deadline)await pause()
   const [x,h,d]=studPosition(s)
   const {pin,socket}=fairingMount(s)
   add('stud'+side,'side',pin,pos(x,h,d))
@@ -354,7 +341,9 @@ export async function assemble(scene:T.Scene,includeDetail=true,signal?:AbortSig
   const well=new T.Mesh(wellGeometry,wellMaterial)
   well.quaternion.copy(q);add('well-'+a.key,'hole',well,home)
  }
+ const detail=await detailModel
  if(detail){
+  await whenVisible?.()
   detail.scene.scale.setScalar(1000)
   detail.scene.updateMatrixWorld(true)
   // attach() removes the child from its old parent. Iterate a stable snapshot.

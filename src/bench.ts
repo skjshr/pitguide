@@ -1,11 +1,9 @@
-import {jointCue} from './joint-view'
-import {studio} from './stage'
+import {focus} from './shots'
+import {loadCad} from './load-cad'
 import {lookup} from './oem'
 import {parts} from './catalog/parts'
-import {capture} from './capture'
 import {progress} from './progress'
 import {preparation} from './preparation'
-import {duration,state,focus} from './motion'
 import {vehicle,catalog,targets,sideText,phaseText,anchors,fieldMarks,filmFocus} from './catalog/vehicle'
 import {icon,button as btn} from './icons'
 import type {Phase, Step} from './types'
@@ -21,7 +19,9 @@ const params=new URL(location.href).searchParams
 const captureMode=['localhost','127.0.0.1','[::1]'].includes(location.hostname)&&params.has('capture')
 const requestedGuide=guides.find(g=>g.key===(params.get('guide')||params.get('course')))
 let guide=requestedGuide||guides[0],phase:Phase='off',index=0,work=false
-let stage:Awaited<ReturnType<typeof studio>>|undefined
+type Studio=typeof import('./studio')
+let stage:Awaited<ReturnType<Studio['studio']>>|undefined
+let state:Studio['state'],duration:Studio['duration'],jointCue:Studio['jointCue']
 let time=0,speed=1,playing=false,loop=0,stamp=0,request=0,toastId=0
 let awake:WakeLockSentinel|null=null,wantWake=false
 let recentCompletion:{guide:string,phase:Phase,step:string,index:number}|null=null
@@ -75,6 +75,13 @@ modal.addEventListener('close',()=>{
  const media=modal.querySelector('video')
  if(media){media.pause();media.removeAttribute('src');media.load()}
 })
+// While a film is visible, give its decoder and controls priority over
+// parsing geometry, generating meshes, compiling programs and caching.
+async function waitForWorkshop(){
+ while(modal.open&&modal.querySelector('video')){
+  await new Promise<void>(resolve=>modal.addEventListener('close',()=>resolve(),{once:true}))
+ }
+}
 function toast(text:string){
  $('toast').textContent=text;clearTimeout(toastId);toastId=window.setTimeout(()=>{$('toast').textContent=''},3600)
 }
@@ -124,6 +131,7 @@ function guideRows(){
 function hero(){
  textSize.disconnect()
  stop();clearRecentCompletion();work=false;document.body.classList.remove('working','reading')
+ if(document.body.classList.contains('preparing'))$('loading').textContent='3Dモデルを準備中'
  updatePreview()
  stage?.reset()
  $('map').hidden=true
@@ -197,6 +205,10 @@ function go(i:number,keepPlaying=false,keepUndo=false){
  '<small class="estimate">形状・位置・動作量は推定。実車と合わなければ中止。'+(s.confidence==='unverified'?' この工程は実車未検証。':'')+'</small></div>'+
  '<div class="bottom"><div class="nav">'+btn('back','前の工程','prev','','',true)+btn('done',done(s)?'確認済み・次へ':i===steps().length-1?'完了を記録':'確認して次へ','check','primary')+btn('next','次の工程','next','','',true)+'</div></div>'
  const content=detail.querySelector<HTMLElement>('.text')!
+ if(!stage){
+  if(clip())player.insertAdjacentHTML('beforeend',btn('preview-movie','この工程から動画を再生','play','primary'))
+  for(const b of document.querySelectorAll<HTMLButtonElement>('.options button,.targets button'))b.disabled=true
+ }
  textSize.disconnect()
  textSize.observe(content)
  content.addEventListener('scroll',syncReadingCue,{passive:true})
@@ -221,7 +233,9 @@ let seekFrame=0
 function sync(){
  if(!work)return
  const play=action('play')!
- play.innerHTML=icon(playing?'pause':'play');play.setAttribute('aria-label',playing?'一時停止':'再生');play.title=playing?'一時停止':'再生'
+ play.disabled=!stage
+ const title=stage?(playing?'一時停止':'再生'):'3Dを準備中'
+ play.innerHTML=icon(playing?'pause':'play');play.setAttribute('aria-label',title);play.title=title
  const v=stage?.ctx()
  $('map').setAttribute('aria-pressed',String(!!v?.overview))
  for(const k of ['ghost','flip','cut'] as const)action(k)!.setAttribute('aria-pressed',String(v?.[k]||false))
@@ -231,6 +245,12 @@ function render(){
  if(work){
   const bar=$<HTMLInputElement>('time')
   bar.value=String(Math.round(time*1000));bar.style.setProperty('--fill',time*100+'%')
+  if(!stage){
+   if(document.body.classList.contains('preparing')){
+    $('loading').textContent=time?'3D準備中　開始位置 '+Math.round(time*100)+'%':'3Dモデルを準備中'
+   }
+   return
+  }
   const r=state(steps(),phase,index,time)
   const target=stage?.ctx().selected??-1
   const segment=r.segment(target)
@@ -338,7 +358,7 @@ document.addEventListener('click',async e=>{
   const selected=guides.find(g=>g.key===v)
   if(selected){modal.close();chooseGuide(selected)}
  }
- if(a==='movie'||a==='film-start'||a==='film-at'){
+ if(a==='movie'||a==='preview-movie'||a==='film-start'||a==='film-at'){
   if(a==='film-at'){
    const chapter=guide[phase].findIndex(s=>s.id===v)
    if(work||chapter<0)return
@@ -409,6 +429,8 @@ document.addEventListener('click',async e=>{
    }
    chapters.after(notice)
   }
+  // A direct chapter link has no user gesture. The published films are silent.
+  el.muted=true
   el.src=video.src
   el.playbackRate=speed
   void el.play().catch(()=>{})
@@ -509,37 +531,50 @@ async function init(){
   const previous=last&&guides.find(g=>g.key===last.guide&&g[last.phase].some(s=>s.id===last.step))
   if(previous&&last){guide=previous;phase=last.phase}
  }
- hero()
- if(watch)detail.querySelectorAll<HTMLButtonElement>('[data-action=film-at]').forEach(b=>{if(b.dataset.value===requested)b.click()})
- else if(params.has('guide')&&requestedGuide)go(0)
- // Give the browser a paint before creating a WebGL context. A chapter
- // opened directly from a video link never needs a 3D scene behind it.
- await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)))
- if(watch&&modal.open)await new Promise(resolve=>modal.addEventListener('close',resolve,{once:true}))
- const ready=studio(gl,ink,selected=>{
-  stop()
-  if(work&&selected!==undefined&&selected>=0){
-   const segment=state(steps(),phase,index,time).segment(selected)
-   if(segment){
-    time=segment.from
-    render()
+ if(!watch&&params.has('guide')&&requestedGuide)go(0)
+ else{
+  hero()
+  if(watch)detail.querySelectorAll<HTMLButtonElement>('[data-action=film-at]').forEach(b=>{if(b.dataset.value===requested)b.click()})
+ }
+ // Only the single-bundle build has the renderer in memory on first paint.
+ if(!preview)await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)))
+ await waitForWorkshop()
+ const controller=new AbortController()
+ try{
+  const code=import('./studio')
+  const input=loadCad(controller.signal,true,waitForWorkshop)
+  const runtime=await code
+  await waitForWorkshop()
+  ;({state,duration,jointCue}=runtime)
+  const v=await runtime.studio(gl,ink,selected=>{
+   stop()
+   if(work&&selected!==undefined&&selected>=0){
+    const segment=state(steps(),phase,index,time).segment(selected)
+    if(segment){
+     time=segment.from
+     render()
+    }
    }
-  }
-  sync()
- },g=>{
-  const item=guides.find(a=>a.key===g);if(item)chooseGuide(item)
- },!captureMode).then(v=>{
+   sync()
+  },g=>{
+   const item=guides.find(a=>a.key===g);if(item)chooseGuide(item)
+  },!captureMode,{controller,input})
+  await waitForWorkshop()
   stage=v
   const search=modal.querySelector<HTMLInputElement>('#number-search')
   if(search&&modal.open)lookup(modal,search.value,parts(v.model))
   document.body.classList.remove('preparing')
   $('step-preview')?.remove()
+  action('preview-movie')?.remove()
+  for(const b of document.querySelectorAll<HTMLButtonElement>('.options button,.targets button'))b.disabled=false
+  sync()
   $('loading').hidden=true
-  if(captureMode){Object.assign(window,{capture:capture(v,gl,ink)});return}
+  if(captureMode){Object.assign(window,{capture:runtime.capture(v,gl,ink)});return}
   $('map').hidden=!work
   new ResizeObserver(()=>{if(v.resize())render()}).observe(gl)
   render()
- }).catch(e=>{
+ }catch(e){
+  controller.abort()
   document.body.classList.remove('preparing')
   document.body.classList.add('text-only')
   updatePreview()
@@ -547,9 +582,7 @@ async function init(){
   gl.tabIndex=-1
   if(work)readButton(document.body.classList.contains('reading'))
   console.error(e)
- })
- // Don't have the installer race the same CAD downloads on a cold visit.
- await ready
+ }
  // A failed WebGL initialization must not re-fetch all six CAD files
  // through the offline installer after the scene transfers were cancelled.
  if(stage&&!captureMode&&!reviewFilms&&'serviceWorker' in navigator){

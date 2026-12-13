@@ -8,6 +8,7 @@ import {workshopView} from './workshop-view'
 import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js'
 import {RoomEnvironment} from 'three/examples/jsm/environments/RoomEnvironment.js'
 import {assemble,pos,vec,mm} from './model'
+import type {CadInput} from './load-cad'
 import {upperInfillAxis,vehicle} from './catalog/vehicle'
 import {mirrorMount} from './exterior'
 import {lockTiming} from './seat-lock'
@@ -29,19 +30,19 @@ function surfaceView(part:Part,reverse:boolean):Point{
  return reverse?[-normal[0],-normal[1],-normal[2]]:normal
 }
 
-export async function studio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,change:(index?:number)=>void,pick:(id:string,pid:string)=>void,interactive=false){
- const controller=new AbortController()
+export async function studio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,change:(index?:number)=>void,pick:(id:string,pid:string)=>void,interactive=false,loading?:{controller:AbortController,input:CadInput}){
+ const controller=loading?.controller??new AbortController()
  try{
-  return await createStudio(canvas,ink,change,pick,interactive,controller.signal)
+  return await createStudio(canvas,ink,change,pick,interactive,controller.signal,loading?.input)
  }catch(e){
   controller.abort()
   throw e
  }
 }
-async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,change:(index?:number)=>void,pick:(id:string,pid:string)=>void,interactive:boolean,signal:AbortSignal){
+async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,change:(index?:number)=>void,pick:(id:string,pid:string)=>void,interactive:boolean,signal:AbortSignal,input?:CadInput){
  const scene=new T.Scene()
  // Overlap transfers and decoding with the first context and environment.
- const pending=assemble(scene,true,signal)
+ const pending=assemble(scene,true,signal,input)
  // Start transfers before the cold context. If WebGL fails synchronously
  // a later fetch failure must not become an unhandled rejection.
  void pending.catch(()=>{})
@@ -61,6 +62,7 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
  scene.environmentIntensity=.74
  room.dispose();generator.dispose()
  const model=await pending
+ await input?.whenVisible?.()
  const shadows=studioLight(renderer,scene,model)
  // In a loose-part inspection the normal may point straight at the floor.
  // Move a soft fill with the observer so the black moulding and its recesses
@@ -829,10 +831,12 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
   // Link the unshadowed workshop variant together with the showroom.
   // Otherwise the very first tap on a procedure triggers a full shader build.
   shadows(false)
-  renderer.compile(scene,cam)
+  renderer.compile(programs,cam,scene)
  }
  shadows(overview)
- await renderer.compileAsync(programs,overview?portrait:cam,scene)
+ // Let the browser handle input while the full showroom links. Only the
+ // menu needs every material ready for the initial wide shot.
+ await renderer.compileAsync(overview?scene:programs,overview?portrait:cam,scene)
  return {draw,resize,reset,toggle,choose,ctx,test,highlight,lock,diagram,model,playback,clearSelection}
 }
 
