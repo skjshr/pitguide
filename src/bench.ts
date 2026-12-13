@@ -549,7 +549,9 @@ async function init(){
  })
  // Don't have the installer race the same CAD downloads on a cold visit.
  await ready
- if(!captureMode&&!reviewFilms&&'serviceWorker' in navigator){
+ // A failed WebGL initialization must not re-fetch all six CAD files
+ // through the offline installer after the scene transfers were cancelled.
+ if(stage&&!captureMode&&!reviewFilms&&'serviceWorker' in navigator){
   navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{document.body.dataset.offline='ready'}).catch(()=>toast('オフライン保存を利用できません'))
  }
 }

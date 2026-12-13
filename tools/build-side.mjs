@@ -16,6 +16,11 @@ const vehicle=await json('vehicles/daytona-675r-2014/vehicle.json')
 const scope=vehicle.route+'side/'
 const master=await json('vehicles/daytona-675r-2014/procedures.json')
 const keys=await json('vehicles/daytona-675r-2014/guides.json')
+const notes=await json('vehicles/daytona-675r-2014/preparation.json')
+const preparation=Object.fromEntries(keys.map(key=>{
+  assert.ok(notes[key], 'Missing preparation for '+key)
+  return [key,notes[key]]
+}))
 assert.equal(keys[0],'side')
 assert.equal(new Set(keys).size,keys.length)
 const courses=keys.map(k=>master.courses.find(g=>g.key===k))
@@ -102,6 +107,7 @@ await Promise.all([
   build({entryPoints:['src/bench.ts'],outdir:out,bundle:true,format:'iife',target:'es2020',minify:true,legalComments:'inline',
     plugins:[{name:'only-approved-steps',setup(b){
       b.onLoad({filter:/[\\/]vehicle\.json$/},()=>({contents:JSON.stringify(vehicle),loader:'json'}))
+      b.onLoad({filter:/[\\/]preparation\.json$/},()=>({contents:JSON.stringify(preparation),loader:'json'}))
       b.onLoad({filter:/[\\/]procedures\.json$/},()=>({contents:JSON.stringify({courses,steps}),loader:'json'}))
     }}]})
 ])

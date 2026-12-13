@@ -29,10 +29,22 @@ function surfaceView(part:Part,reverse:boolean):Point{
 }
 
 export async function studio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,change:(index?:number)=>void,pick:(id:string,pid:string)=>void,interactive=false){
+ const controller=new AbortController()
+ try{
+  return await createStudio(canvas,ink,change,pick,interactive,controller.signal)
+ }catch(e){
+  controller.abort()
+  throw e
+ }
+}
+async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,change:(index?:number)=>void,pick:(id:string,pid:string)=>void,interactive:boolean,signal:AbortSignal){
  const scene=new T.Scene()
  // Overlap transfers and decoding with the first context and environment.
+ const pending=assemble(scene,true,signal)
+ // Start transfers before the cold context. If WebGL fails synchronously
+ // a later fetch failure must not become an unhandled rejection.
+ void pending.catch(()=>{})
  const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'high-performance',preserveDrawingBuffer:false})
- const pending=assemble(scene)
  renderer.localClippingEnabled=true
  const cam=new T.OrthographicCamera(-1,1,1,-1,1,12000)
  const portrait=new T.PerspectiveCamera(30,1,10,12000)
@@ -373,6 +385,11 @@ export async function studio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chan
   const local=r.t%0.5
   return r.on?ease(local,.105,.14)*(1-ease(local,.464,.50)):ease(local,.012,.072)*(1-ease(local,.396,.43))
  }
+ // In mechanical steps colour and transparency depend only on selection,
+ // root focus and view. Leave animated fades, plugs and lamps uncached.
+ const steadySteps=new Set(['seat','trim','lift','battery','two','three','guard','low','high','rad','both'])
+ const painted=new Map<T.Object3D,boolean>()
+ let styleKey=''
  function draw(r:State|null=frame,intro=false,labels=true){
   if(!w||!h)return
   introShot=intro
@@ -538,6 +555,9 @@ export async function studio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chan
   })
   const inside=!locator&&(!upperJoint||handoff&&r.t>.43)&&(electrical||r?.k==='stud')&&detach<1&&(!fixed||fixed.span<995)
   const reveal=handoff?1-ease(r.t,.43,.59):ease(detach,.04,.88)
+  const steady=interactive&&r&&steadySteps.has(r.k)
+  const nextStyle=steady?[r.step.id,r.step.side,selected,flip,ghost,cut].join('/'):''
+  if(nextStyle!==styleKey){painted.clear();styleKey=nextStyle}
   clip.normal.z=r?.step.side==='L'?1:-1
   clip.constant=0
   for(const {id,mesh,group} of model.pieces){
@@ -579,6 +599,10 @@ export async function studio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chan
     ||(r?.k==='three'||upperJoint||r?.k==='lift')&&(group==='nose'||id==='frontMask')
     ||(upperJoint||r?.k==='three'||r?.k==='lift')&&/^(upper|backing)/.test(id)
    const transparent=tailFade>0||!opaque&&(obstruction||ghost||inside&&!localPlug||(flip&&!!r&&group==='frame')||r?.k==='battery'&&group==='tail'||(r&&['low','high','rad'].includes(r.k)&&group==='frame')||r?.k==='seat'&&id==='passenger')
+   if(steady){
+    if(painted.get(mesh)===focusPiece)continue
+    painted.set(mesh,focusPiece)
+   }
    mesh.traverse(o=>{
     if(!(o instanceof T.Mesh))return
     if(o.name.startsWith('inner-harness-rib-')){o.visible=!electrical}

@@ -154,31 +154,40 @@ function carbon(){
  t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;t.anisotropy=8
  return t
 }
-async function read(path:string){
- const r=await fetch(path)
+async function read(path:string,signal?:AbortSignal){
+ const r=await fetch(path,{signal})
  if(!r.ok)throw new Error(path+' '+r.status)
  return r
 }
 type Section={id:string,start:number,end:number}
 type Body={id:string,side:string,g:string,n:number,t:number}
-async function binary(path:string,gzip=path.endsWith('.gz')){
- const response=await read(path)
+async function binary(path:string,signal?:AbortSignal,gzip=path.endsWith('.gz')){
+ const response=await read(path,signal)
  if(!gzip)return response.arrayBuffer()
  const bytes=await new Response(response.body!.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
  return path.endsWith('.gz')?restoreCad(bytes):bytes
 }
-async function glb(path:string){
- return new GLTFLoader().parseAsync(await binary(path),'')
+async function glb(path:string,signal?:AbortSignal){
+ return new GLTFLoader().parseAsync(await binary(path,signal),'')
 }
-export async function assemble(scene:T.Scene,includeDetail=true){
+export async function assemble(scene:T.Scene,includeDetail=true,signal?:AbortSignal){
  let deadline=0
- const pause=async()=>{await yieldToBrowser();deadline=performance.now()+10}
+ const pause=async()=>{
+  await yieldToBrowser()
+  if(signal?.aborted)throw new DOMException('Assembly cancelled','AbortError')
+  deadline=performance.now()+10
+ }
  const a=vehicle.assets
- const [body,parts,frame,ranges,panels,detail]=await Promise.all([
-  binary(a.shell),read(a.index).then(r=>r.json() as Promise<Body[]>),
-  binary(a.frame,true),
-  read(a.ranges).then(r=>r.json() as Promise<{sections:Record<string,Section[]>}>),
-  glb(a.panels),includeDetail?glb(a.detail):null])
+ // These two groups have no dependencies until the side skins are attached.
+ // Prepare the chassis while the large Blender exports are in flight.
+ const skins=Promise.all([glb(a.panels,signal),includeDetail?glb(a.detail,signal):null])
+ // A failed GLB may arrive during the chassis work. Observe the rejection
+ // immediately, then propagate it to the normal fallback at the join below.
+ void skins.catch(()=>{})
+ const [body,parts,frame,ranges]=await Promise.all([
+  binary(a.shell,signal),read(a.index,signal).then(r=>r.json() as Promise<Body[]>),
+  binary(a.frame,signal,true),
+  read(a.ranges,signal).then(r=>r.json() as Promise<{sections:Record<string,Section[]>}>)])
  const pieces:Piece[]=[],tools=new Map<string,T.Object3D>()
  const wellGeometry=new T.TorusGeometry(5.7,1.25,8,24),wellMaterial=paint(0x595e65)
  function add(id:string,group:string,mesh:T.Object3D,home=new T.Vector3()){
@@ -279,6 +288,7 @@ export async function assemble(scene:T.Scene,includeDetail=true){
   }
  }
  add('screenC','screen',shield())
+ const [panels,detail]=await skins
  for(const s of [1,-1]){
   await yieldToBrowser()
   const side=s===1?'R':'L'
