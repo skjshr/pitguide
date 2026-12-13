@@ -23,6 +23,7 @@ type Studio=typeof import('./studio')
 let stage:Awaited<ReturnType<Studio['studio']>>|undefined
 let state:Studio['state'],duration:Studio['duration'],jointCue:Studio['jointCue']
 let time=0,speed=1,playing=false,loop=0,stamp=0,request=0,toastId=0
+let playWhenReady=false
 let beforeZoom:number|null=null
 let awake:WakeLockSentinel|null=null,wantWake=false
 let recentCompletion:{guide:string,phase:Phase,step:string,index:number}|null=null
@@ -253,22 +254,24 @@ let seekFrame=0
 function sync(){
  if(!work)return
  const play=action('play')!
- play.disabled=!stage
- const title=stage?(playing?'一時停止':'再生'):'3Dを準備中'
- play.innerHTML=icon(playing?'pause':'play');play.setAttribute('aria-label',title);play.title=title
+ play.disabled=!stage&&!document.body.classList.contains('preparing')
+ const title=stage?(playing?'一時停止':'再生'):play.disabled?'3Dを利用できません':playWhenReady?'再生予約を取り消す':'3Dの準備ができたら再生'
+ play.innerHTML=icon(playing||playWhenReady?'pause':'play');play.setAttribute('aria-label',title);play.title=title
+ if(!stage&&!play.disabled)loadingMessage()
  const v=stage?.ctx()
  $('map').setAttribute('aria-pressed',String(!!v?.overview))
  for(const k of ['ghost','flip','cut'] as const)action(k)!.setAttribute('aria-pressed',String(v?.[k]||false))
  document.querySelectorAll<HTMLElement>('[data-action=focus]').forEach((b,j)=>b.setAttribute('aria-pressed',String(v?.selected===j)))
+}
+function loadingMessage(){
+ $('loading').textContent=playWhenReady?'準備後に再生　もう一度押すと取消':time?'3D準備中　開始位置 '+Math.round(time*100)+'%':'3Dモデルを準備中'
 }
 function render(){
  if(work){
   const bar=$<HTMLInputElement>('time')
   bar.value=String(Math.round(time*1000));bar.style.setProperty('--fill',time*100+'%')
   if(!stage){
-   if(document.body.classList.contains('preparing')){
-    $('loading').textContent=time?'3D準備中　開始位置 '+Math.round(time*100)+'%':'3Dモデルを準備中'
-   }
+   if(document.body.classList.contains('preparing'))loadingMessage()
    return
   }
   const r=state(steps(),phase,index,time)
@@ -285,7 +288,7 @@ function render(){
   stage?.draw(r,follow&&!matchMedia('(prefers-reduced-motion: reduce)').matches)
  }else stage?.draw(null)
 }
-function stop(willDraw=false){playing=false;cancelAnimationFrame(request);stage?.playback(false,willDraw);sync()}
+function stop(willDraw=false){playWhenReady=false;playing=false;cancelAnimationFrame(request);stage?.playback(false,willDraw);sync()}
 function tick(now:number){
  if(!playing)return
  // A click can arrive after this display frame's timestamp. Keep the
@@ -312,7 +315,13 @@ function tick(now:number){
  request=requestAnimationFrame(tick)
 }
 function togglePlay(){
- if(!stage){toast('3Dの読み込みが完了してから再生してください');return}
+ if(!stage){
+  if(document.body.classList.contains('preparing')){
+   playWhenReady=!playWhenReady
+   sync()
+  }
+  return
+ }
  if(playing){stop();return}
  beforeZoom=null
  if(time>=1)time=0
@@ -623,11 +632,19 @@ async function init(){
   if(captureMode){Object.assign(window,{capture:runtime.capture(v,gl,ink)});return}
   $('map').hidden=!work
   new ResizeObserver(()=>{if(v.resize())render()}).observe(gl)
+  // The user's first tap also counts while the CAD streams are in flight.
+  // Start at the chosen pose. Do not charge loading time to the first step.
+  const start=playWhenReady&&work&&!document.hidden&&!modal.open
+  playWhenReady=false
+  if(start)v.playback(true)
   render()
+  if(start)togglePlay()
  }catch(e){
   controller.abort()
+  playWhenReady=false
   document.body.classList.remove('preparing')
   document.body.classList.add('text-only')
+  sync()
   updatePreview()
   $('loading').textContent='3Dを読み込めません。手順と注意点は文章で確認できます。'
   gl.tabIndex=-1
