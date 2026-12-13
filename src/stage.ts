@@ -49,7 +49,7 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
  const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'high-performance',preserveDrawingBuffer:false})
  renderer.localClippingEnabled=true
  const cam=new T.OrthographicCamera(-1,1,1,-1,1,12000)
- const renderWork=workshopView(scene,cam)
+ const renderWork=workshopView(scene,cam,interactive)
  const portrait=new T.PerspectiveCamera(30,1,10,12000)
  const upInView=new T.Vector3()
  let displayCamera:T.Camera=cam
@@ -510,7 +510,7 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
      shot.span=T.MathUtils.lerp(463,210-38*tongue,zoom)
     }
    }
-   if(r&&intro&&!a&&(r.k==='hook'||handoff))shot=slotView(r,shot)
+   if(r&&intro&&!a&&(r.k==='hook'||handoff))shot=slotView(r,shot,undefined,interactive)
    if(r?.k==='hook'&&a)shot=slotView(r,shot,selected)
    if(upperJoint&&w<=420&&h<200){
     shot.center[1]-=4

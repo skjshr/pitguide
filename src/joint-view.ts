@@ -9,14 +9,16 @@ import tray from '../vehicles/daytona-675r-2014/undertray.json'
 // Use one view of the same body-side bridge on both sides of the chapter
 // boundary. The work camera moves down only while the supported panel stops.
 const lugs=anchors.filter(a=>a.motion==='hook')
-export function slotView(r:State,lower:Shot,detail?:number):Shot{
+export function slotView(r:State,lower:Shot,detail?:number,interactive=false):Shot{
  const a=lugs.filter(p=>p.side===r.step.side)[detail??0]
  const s=a.side==='L'?-1:1
  const [x,h,z]=a.position
  const at=new T.Vector3(x+9,h-7,z)
  const dir=new T.Vector3(-.12,.19,s)
  if(r.k==='hook'||detail!==undefined){
-  const approach=ease(r.t,.025,r.on?.21:.112)
+  // The paused view already shows both lugs. Move on the first play tick,
+  // then settle before the shell moves. Film and refit timing stay fixed.
+  const approach=interactive&&!r.on?1-(1-ease(r.t,0,.112))**2:ease(r.t,.025,r.on?.21:.112)
   const amount=detail!==undefined?1:approach*(r.on?1:1-ease(r.t,.59,.89))
   const centre=new T.Vector3(...lower.center)
   // Include both sides of the slot and a strip of its parent flange.

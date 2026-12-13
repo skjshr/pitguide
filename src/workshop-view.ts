@@ -1,12 +1,15 @@
 import * as T from 'three'
+import {backdropFaces} from './backdrop-faces'
 
 // Three r180 invalidates a double-sided translucent material twice per
 // object per frame. Keep the same back/front order and depth tests while
 // the camera passes through the faded cockpit on its way to the hooks.
-function fadedSurfaces(){
+function fadedSurfaces(interactive:boolean){
  type Surface=T.MeshStandardMaterial
  const pairs=new WeakMap<Surface,{front:Surface,back:Surface,version:number}>()
  const original=new Map<T.Mesh,Surface>()
+ const pack=interactive?backdropFaces():undefined
+ const source=new Map<T.Mesh,T.BufferGeometry>()
  function prepare(o:T.Object3D){
   if(!(o instanceof T.Mesh)||!o.visible)return
   const m=o.material
@@ -15,6 +18,8 @@ function fadedSurfaces(){
    m.clippingPlanes||m.map||m.userData.map||m.emissiveMap||
    m.onBeforeRender!==T.Material.prototype.onBeforeRender||
    m.onBeforeCompile!==T.Material.prototype.onBeforeCompile)return
+  const both=pack?.(o,m)
+  if(both){source.set(o,o.geometry);o.geometry=both}
   let pair=pairs.get(m)
   if(!pair){
    const front=m.clone(),back=m.clone()
@@ -23,6 +28,7 @@ function fadedSurfaces(){
    // At this point Three has set the model-view and normal matrices.
    // The front pass immediately follows in the same sorted render item.
    front.onBeforeRender=(renderer,scene,camera,geometry,object,group)=>{
+    if(source.has(object as T.Mesh))return
     renderer.renderBufferDirect(camera,scene,geometry,back,object,group)
    }
    pair={front,back,version:m.version}
@@ -44,6 +50,8 @@ function fadedSurfaces(){
   o.material=pair.front
  }
  function restore(){
+  for(const [o,g] of source)o.geometry=g
+  source.clear()
   for(const [o,m] of original)o.material=m
   original.clear()
  }
@@ -53,11 +61,11 @@ function fadedSurfaces(){
 // A long panel can be well outside a close-up even though its bounding
 // sphere overlaps the camera. Project the half axes of its local box onto
 // the two screen axes. This test only applies to orthographic cameras.
-export function workshopView(scene:T.Scene,cam:T.OrthographicCamera){
+export function workshopView(scene:T.Scene,cam:T.OrthographicCamera,interactive=false){
  const clip=new T.Matrix4(),local=new T.Matrix4()
  const cache=new WeakMap<T.BufferGeometry,{center:T.Vector3,half:T.Vector3,version:number}>()
  const hidden:T.Mesh[]=[]
- const faded=fadedSurfaces()
+ const faded=fadedSurfaces(interactive)
  function visit(o:T.Object3D){
   // Do not hide a parent, a deforming surface, or a batch of instances.
   if(!(o instanceof T.Mesh)||!o.frustumCulled||o.children.length||

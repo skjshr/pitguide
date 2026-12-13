@@ -37,6 +37,26 @@ function addMesh(scene,geometry,position=new T.Vector3(),quaternion=new T.Quater
 }
 function render(scene,camera){const renderer=testRenderer();workshopView(scene,camera)(renderer);return renderer}
 function cameraRight(camera){return new T.Vector3().setFromMatrixColumn(camera.matrixWorld,0).normalize()}
+class CaptureRenderer{
+ draws=[]
+ renderBufferDirect(_camera,_scene,geometry,material,_object,_group){
+  this.draws.push({geometry,material,side:material.side})
+ }
+ render(scene,camera){
+  scene.updateMatrixWorld(true);camera.updateMatrixWorld(true);camera.matrixWorldInverse.copy(camera.matrixWorld).invert()
+  scene.onBeforeRender?.(this,scene,camera,null,null)
+  scene.traverseVisible(object=>{
+   if(!(object instanceof T.Mesh))return
+   const geometry=object.geometry,material=object.material
+   material.onBeforeRender?.(this,scene,camera,geometry,object,null)
+   if(material.transparent&&material.side===T.DoubleSide&&!material.forceSinglePass){
+    material.side=T.BackSide;this.renderBufferDirect(camera,scene,geometry,material,object,null)
+    material.side=T.FrontSide;this.renderBufferDirect(camera,scene,geometry,material,object,null)
+    material.side=T.DoubleSide
+   }else this.renderBufferDirect(camera,scene,geometry,material,object,null)
+  })
+ }
+}
 
 // Orthographic view aligned to a rotated camera: long depth inflates the
 // sphere, but the projected half-axis test still rejects a panel off-screen.
@@ -213,6 +233,85 @@ console.log('PASS workshop-view: orthographic culling, selective batches, pose c
  material.dispose()
  assert.ok(frontDisposed&&backDisposed,'source disposal must dispose both cached hook variants')
 }
+// The optional both-side path pre-expands a small static indexed surface into
+// reversed back-side indices followed by original front-side indices. It must
+// submit once, restore the source after render, and retire cached copies when
+// their source geometry changes or is disposed.
+{
+ function triangle(){
+  const geometry=new T.BufferGeometry()
+  geometry.setAttribute('position',new T.Float32BufferAttribute([0,0,0,1,0,0,0,1,0],3))
+  geometry.setAttribute('normal',new T.Float32BufferAttribute([0,0,1,0,0,1,0,0,1],3))
+  geometry.setAttribute('color',new T.Float32BufferAttribute([1,0,0,0,1,0,0,0,1],3))
+  geometry.setIndex([0,1,2])
+  return geometry
+ }
+ const scene=new T.Scene(),camera=cameraAt(),source=triangle()
+ const material=new T.MeshStandardMaterial({transparent:true,opacity:.55,side:T.DoubleSide,depthWrite:false})
+ const mesh=new T.Mesh(source,material);mesh.userData.pid='cockpit';scene.add(mesh)
+ const wrapped=workshopView(scene,camera,true),renderer=new CaptureRenderer()
+ function renderBoth(){wrapped(renderer,undefined,true)}
+ renderBoth()
+ const expanded=renderer.draws[0]?.geometry
+ assert.equal(renderer.draws.length,1,'expanded DoubleSide geometry must submit in one draw')
+ assert.equal(renderer.draws[0].side,T.FrontSide,'expanded geometry uses front-side culling')
+ assert.notEqual(expanded,source,'eligible mesh must temporarily use the expanded geometry')
+ assert.deepEqual(Array.from(expanded.index.array),[3,5,4,0,1,2],
+  'back-side reversed triangle indices must precede the original front-side indices')
+ assert.equal(expanded.getAttribute('position').count,6,'both oriented surfaces must be present')
+ const expectedNormals=[0,0,1,0,0,1,0,0,1,0,0,-1,0,0,-1,0,0,-1]
+ assert.ok(Array.from(expanded.getAttribute('normal').array).every((value,i)=>Math.abs(value-expectedNormals[i])<1e-6),
+  'the duplicated back-side vertices must have reversed normals')
+ assert.deepEqual(Array.from(expanded.getAttribute('color').array),[1,0,0,0,1,0,0,0,1,1,0,0,0,1,0,0,0,1],
+  'optional vertex colours must be duplicated without alteration')
+ assert.equal(mesh.geometry,source,'expanded geometry must be restored after render')
+ assert.equal(mesh.material,material,'source material must be restored after render')
+
+ let retired=false
+ expanded.addEventListener('dispose',()=>{retired=true})
+ source.getAttribute('position').setX(0,.125)
+ source.getAttribute('position').needsUpdate=true
+ renderer.draws=[];renderBoth()
+ assert.notEqual(renderer.draws[0]?.geometry,expanded,'position.needsUpdate must retire the stale expanded geometry')
+ assert.ok(retired,'stale expanded geometry must be disposed after a source position update')
+ assert.equal(mesh.geometry,source,'updated source geometry must also be restored')
+
+ // The invalidation frame can use the original pair of draws. Check
+ // disposal on a real cached copy after the source is stable again.
+ renderer.draws=[];renderBoth()
+ const refreshed=renderer.draws[0].geometry
+ assert.notEqual(refreshed,source)
+ assert.equal(refreshed.getAttribute('position').getX(3),.125)
+ let sourceRetired=false
+ refreshed.addEventListener('dispose',()=>{sourceRetired=true})
+ source.dispose()
+ assert.ok(sourceRetired,'disposing the original geometry must dispose its expanded cached geometry')
+}
+
+// Unsupported geometry/material state must retain the established paired
+// DoubleSide path rather than dropping attributes or drawing past drawRange.
+{
+ const cases=[
+  ['finite drawRange',g=>g.setDrawRange(0,3),()=>{}],
+  ['morph target',g=>{g.morphAttributes.position=[g.getAttribute('position').clone()]},mesh=>mesh.updateMorphTargets()],
+  ['mapped material',()=>{},(mesh)=>{mesh.material.map=new T.Texture()}],
+ ]
+ for(const [label,geometryChange,meshChange] of cases){
+  const scene=new T.Scene(),camera=cameraAt(),geometry=new T.BufferGeometry()
+  geometry.setAttribute('position',new T.Float32BufferAttribute([0,0,0,1,0,0,0,1,0],3))
+  geometry.setAttribute('normal',new T.Float32BufferAttribute([0,0,1,0,0,1,0,0,1],3))
+  geometry.setIndex([0,1,2]);geometryChange(geometry)
+  const material=new T.MeshStandardMaterial({transparent:true,side:T.DoubleSide,depthWrite:false})
+  const mesh=new T.Mesh(geometry,material);mesh.userData.pid='cockpit';meshChange(mesh);scene.add(mesh)
+  const renderer=new CaptureRenderer()
+  workshopView(scene,camera,true)(renderer,undefined,true)
+  assert.equal(mesh.geometry,geometry,`${label}: unsupported geometry must use the source geometry`)
+  assert.equal(mesh.material,material,`${label}: unsupported material must use the source material`)
+  assert.deepEqual(renderer.draws.map(d=>d.side),[T.BackSide,T.FrontSide],
+   `${label}: unsupported input must retain the paired back/front draw path`)
+ }
+}
+
 // The ordinary, non-hook path must never replace material identity.
 {
  const scene=new T.Scene(),camera=cameraAt(),material=new T.MeshStandardMaterial({transparent:true,side:T.DoubleSide,depthWrite:false})
