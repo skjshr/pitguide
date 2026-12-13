@@ -20,6 +20,21 @@ const expected=['bench.css','bench.js','cad/chassis-groups.json','cad/index.json
 const guides=JSON.parse(await readFile('vehicles/daytona-675r-2014/guides.json','utf8'))
 const extras=guides.slice(1).map(k=>'media/guides/'+k+'/')
 const offline=await readFile(out+'sw.js','utf8')
+const page=await readFile(out+'index.html','utf8')
+const entry=await readFile(out+'bench.js','utf8')
+assert.ok(page.includes('<script type="module" src="bench.js">'))
+const modules=['chunk','studio'].map(label=>{
+  const filenames=Object.keys(files).filter(name=>new RegExp('^'+label+'-[A-Z0-9]{8}\\.js$').test(name))
+  assert.equal(filenames.length,1,label+' should have a single revision')
+  const [file]=filenames
+  assert.ok(offline.includes('"./'+file+'"'),file+' must be available offline')
+  assert.equal(files[file].type,'text/javascript')
+  assert.equal(page.includes('href="'+file+'"'),label==='chunk','only the shared menu data is preloaded')
+  assert.ok(entry.includes('./'+file),'entry must reference '+file)
+  return file
+})
+assert.ok(entry.includes('import("./'+modules[1]+'")'),'3D is loaded on demand')
+expected.push(...modules)
 for (const dir of extras){
   expected.push(dir+'off.mp4',dir+'on.mp4',dir+'preview.webp')
   assert.ok(offline.includes(dir+'preview.webp'))
@@ -90,7 +105,7 @@ for(const file of packedCad){
   assert.equal(Number(response.headers.get('content-length')),files[file].s,file+' content length')
   assert.deepEqual(Buffer.from(await response.arrayBuffer()),await readFile(out+file),file+' GET bytes')
 }
-for(const file of ['index.html','garage.html','bench.js','media.js']){
+for(const file of ['index.html','garage.html','bench.js','media.js',...modules]){
   const response=await request(side+file)
   assert.equal(response.status,200,file+' GET')
   assert.equal(response.headers.get('cache-control'),'public, max-age=0, must-revalidate',file+' revalidation cache')

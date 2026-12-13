@@ -94,7 +94,14 @@ for(const k of Object.keys(collection)){
   offline.push(dir+'preview.webp')
   for(const file of ['off.mp4','on.mp4','preview.webp'])extras[dir+file]=file.endsWith('.mp4')?'video/mp4':'image/webp'
 }
-await Promise.all([
+const [bundle]=await Promise.all([
+  build({entryPoints:['src/bench.ts'],outdir:out,bundle:true,format:'esm',target:'es2020',minify:true,legalComments:'inline',
+    splitting:true,chunkNames:'[name]-[hash]',metafile:true,
+    plugins:[{name:'only-approved-steps',setup(b){
+      b.onLoad({filter:/[\\/]vehicle\.json$/},()=>({contents:JSON.stringify(vehicle),loader:'json'}))
+      b.onLoad({filter:/[\\/]preparation\.json$/},()=>({contents:JSON.stringify(preparation),loader:'json'}))
+      b.onLoad({filter:/[\\/]procedures\.json$/},()=>({contents:JSON.stringify({courses,steps}),loader:'json'}))
+    }}]}),
   ...base.map(f=>copyFile('public/'+f,path.join(out,f))),
   ...media.map(f=>copyFile('out/'+f,path.join(out,f))),
   ...Object.keys(collection).map(async k=>{
@@ -104,13 +111,23 @@ await Promise.all([
     await Promise.all(['off.mp4','on.mp4'].map(f=>copyFile(path.join(dir,f),path.join(dest,f))))
     assert.ok(await generatePreviews({dir,output:path.join(dest,'preview.webp')}))
   }),
-  build({entryPoints:['src/bench.ts'],outdir:out,bundle:true,format:'iife',target:'es2020',minify:true,legalComments:'inline',
-    plugins:[{name:'only-approved-steps',setup(b){
-      b.onLoad({filter:/[\\/]vehicle\.json$/},()=>({contents:JSON.stringify(vehicle),loader:'json'}))
-      b.onLoad({filter:/[\\/]preparation\.json$/},()=>({contents:JSON.stringify(preparation),loader:'json'}))
-      b.onLoad({filter:/[\\/]procedures\.json$/},()=>({contents:JSON.stringify({courses,steps}),loader:'json'}))
-    }}]})
 ])
+// Preload only the data shared by the menu and the studio. A direct video
+// link should not have to download the WebGL runtime at all.
+const modules=Object.entries(bundle.metafile.outputs)
+const preload=[]
+for(const [file,meta] of modules){
+  const name=path.relative(out,file)
+  if(name==='bench.js')continue
+  assert.match(name,/^(studio|chunk)-[A-Z0-9]{8}\.js$/)
+  extras[name]='text/javascript'
+  offline.push(name)
+  if(!meta.entryPoint)preload.push('<link rel="modulepreload" href="'+name+'">')
+}
+const page=await readFile(path.join(out,'index.html'),'utf8')
+assert.ok(page.includes('<script src="bench.js">'))
+await writeFile(path.join(out,'index.html'),page.replace('</head>',preload.join('')+'</head>')
+  .replace('<script src="bench.js">','<script type="module" src="bench.js">'))
 await writeOfflineWorker(true,{out,scope,assets:offline,collection,cachePrefix:'pitguide-side-2014-'})
 // Retain the current garage and both legacy URLs. Change only the primary CTA.
 const garage=execFileSync('git',['show','b547cdd:out/garage.html'],{encoding:'utf8'})
