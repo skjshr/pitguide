@@ -3,7 +3,7 @@ import {backdropFaces} from './backdrop-faces'
 
 // Three r180 invalidates a double-sided translucent material twice per
 // object per frame. Keep the same back/front order and depth tests while
-// the camera passes through the faded cockpit on its way to the hooks.
+// the camera passes through the faded cockpit or looks behind a panel.
 function fadedSurfaces(interactive:boolean){
  type Surface=T.MeshStandardMaterial
  const pairs=new WeakMap<Surface,{front:Surface,back:Surface,version:number}>()
@@ -101,17 +101,17 @@ export function workshopView(scene:T.Scene,cam:T.OrthographicCamera,interactive=
   clip.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)
   scene.traverseVisible(visit)
  }
- function beforeHook(){
+ function beforeFaded(){
   before()
   scene.traverseVisible(faded.prepare)
  }
- return (renderer:T.WebGLRenderer,batches?:(active:boolean,work:boolean)=>void,hook=false)=>{
+ return (renderer:T.WebGLRenderer,batches?:(active:boolean,work:boolean)=>void,fade=false)=>{
   const prior=scene.onBeforeRender
   if(batches)prepare=()=>batches(true,true)
-  scene.onBeforeRender=hook?beforeHook:before
+  scene.onBeforeRender=fade?beforeFaded:before
   try{renderer.render(scene,cam)}finally{
    scene.onBeforeRender=prior
-   if(hook)faded.restore()
+   if(fade)faded.restore()
    prepare=undefined
    for(const mesh of hidden)mesh.visible=true
    hidden.length=0

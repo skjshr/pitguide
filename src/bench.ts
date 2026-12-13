@@ -275,7 +275,7 @@ function render(){
   // Keep a paused cut or a direct seek on the same joint as playback.
   const prompt=$('joint-action')
   if(prompt&&prompt.textContent!==jointCue(r))prompt.textContent=jointCue(r)
-  const follow=playing||r.k==='both'||r.k==='hook'||r.k==='stud'&&r.on
+  const follow=playing||r.k==='both'||r.k==='hook'||r.k==='stud'&&r.on||r.k==='seat'&&!r.on
   stage?.draw(r,follow&&!matchMedia('(prefers-reduced-motion: reduce)').matches)
  }else stage?.draw(null)
 }

@@ -139,12 +139,12 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
  let playing=false,introShot=false,orbiting=false,orbitFrame=0,settle=0,dragging=false
  let resizeOnDraw=false
  let overviewDraw:ReturnType<typeof overviewBatches>|undefined,scheduled=false,fromWork=false
- // Only the wide seat approach uses the assembled batches during work.
+ // A wide manual view of the seat can reuse the assembled batches.
  // Its highlighted screws must not invalidate every other matching screw.
  const seatFixings=new Set(anchors.filter(a=>a.motion==='seat').map(a=>a.key))
  const assembled=()=>interactive&&!frame&&!inspection&&!mode&&!fixed&&!cut&&!ghost
- const pausedSeat=()=>interactive&&frame?.k==='seat'&&!frame.on&&frame.t===0&&
-  !playing&&!manual&&!fixed&&!flip&&!ghost&&!cut&&selected<0
+ const pausedWideSeat=()=>interactive&&frame?.k==='seat'&&!frame.on&&
+  !playing&&fixed===whole&&!flip&&!ghost&&!cut&&selected<0
  let pixelRatio=0
  function resize(width=canvas.clientWidth,height=canvas.clientHeight,dpr=drawingScale(width,height,samples,playing||orbiting)){
   if(!width||!height||width===w&&height===h&&dpr===pixelRatio)return false
@@ -475,11 +475,15 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
      dir:vec(shot.dir).normalize().lerp(view,zoom).add(through).normalize().toArray()}
    }
    if(r&&intro&&!a&&r.k!=='rad'&&r.k!=='mirror'){
-    const item=r.list.find(m=>r.bolt(m).u>0&&r.bolt(m).u<1)
+    // The interactive guide already opens on the seat. Move continuously
+    // from that view into the first fixing, including during a paused seek.
+    const first=interactive&&r.k==='seat'&&!r.on?r.segment(0):undefined
+    const item=first&&r.t<=first.from?r.list[0]:r.list.find(m=>r.bolt(m).u>0&&r.bolt(m).u<1)
     if(item&&['screw','rivet','terminal'].includes(item.kind)){
      const u=r.bolt(item).u
      const travel=r.k==='both'&&r.on?.26:.155
-     const ratio=r.bolt(item).hand?0:ease(u,0,travel)*(1-ease(u,1-travel,1))
+     const zoom=first&&item===r.list[0]?ease(r.t,0,first.from+(first.to-first.from)*travel):ease(u,0,travel)
+     const ratio=r.bolt(item).hand?0:zoom*(1-ease(u,1-travel,1))
      const dir=vec(item.axis)
      if(r.k==='both')dir.set(0,-1,1.08)
      else if(Math.abs(dir.y)>.9){dir.x=-.69;dir.z=item.side==='L'?-1:1}
@@ -558,7 +562,8 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
     if(lockFocus)view.y+=Math.sin(Math.PI*zoom)*.66
     shot={center:new T.Vector3(...shot.center).lerp(close,zoom).toArray(),span:T.MathUtils.lerp(shot.span,lockFocus?78:98,zoom),dir:view.normalize().toArray()}
    }
-   look(shot,intro&&r&&r.k==='seat'&&!r.on?ease(r.t,0,.135):1)
+   // The standalone film still introduces the whole bike.
+   look(shot,!interactive&&intro&&r&&r.k==='seat'&&!r.on?ease(r.t,0,.135):1)
   }
   const loomWork=r&&['sensor','looml','loomr'].includes(r.k)
   const mirrorFocus=r?.k==='mirror'&&!fixed?(a?1:mirrorZoom(r)):0
@@ -739,14 +744,15 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
    try{renderer.render(scene,displayCamera)}finally{overviewDraw(false)}
   }else if(interactive&&r&&displayCamera===cam&&!ground.visible){
    const wide=playing&&r.k==='seat'&&!flip&&!cut&&!ghost&&!a&&(cam.right-cam.left)/cam.zoom>650*mm
-   renderWork(renderer,wide?overviewDraw:undefined,r.k==='hook'&&!ghost&&!cut&&!flip&&!a)
+   const faded=(r.k==='hook'||r.k==='reg'||r.k==='indicator')&&!ghost&&!cut&&!flip&&!a
+   renderWork(renderer,wide?overviewDraw:undefined,faded)
   }
   else renderer.render(scene,displayCamera)
-  if(!scheduled&&!overviewDraw&&(assembled()||pausedSeat())){
+  if(!scheduled&&!overviewDraw&&(assembled()||pausedWideSeat())){
    scheduled=true
    const prepare=()=>{
     scheduled=false
-    if(!dragging&&(assembled()||pausedSeat())){
+    if(!dragging&&(assembled()||pausedWideSeat())){
      fromWork=!assembled()
      overviewDraw=overviewBatches(scene,seatFixings)
     }
