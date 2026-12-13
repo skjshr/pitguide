@@ -36,17 +36,22 @@ export function workshopView(scene:T.Scene,cam:T.OrthographicCamera){
   }
  }
  // Three calls this after the scene and camera matrices are current.
+ let prepare:(()=>void)|undefined
  function before(){
+  prepare?.()
   clip.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)
   scene.traverseVisible(visit)
  }
- return (renderer:T.WebGLRenderer)=>{
+ return (renderer:T.WebGLRenderer,batches?:(active:boolean,work:boolean)=>void)=>{
   const prior=scene.onBeforeRender
+  if(batches)prepare=()=>batches(true,true)
   scene.onBeforeRender=before
   try{renderer.render(scene,cam)}finally{
    scene.onBeforeRender=prior
+   prepare=undefined
    for(const mesh of hidden)mesh.visible=true
    hidden.length=0
+   batches?.(false,true)
   }
  }
 }

@@ -1,22 +1,43 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
-// Cache only the ordinary, assembled showroom view. Work, cutaways, picks
-// and annotations retain the original hierarchy, transforms and part IDs.
+type Leaf=T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
+
+function snapshot(o:Leaf){
+ const {geometry,material:m}=o
+ const position=geometry.attributes.position as T.BufferAttribute
+ const normal=geometry.attributes.normal as T.BufferAttribute
+ return {o,geometry,m,matrix:o.matrixWorld.clone(),color:m.color.clone(),version:m.version,
+  position,normal,pVersion:position.version,nVersion:normal.version}
+}
+function unchanged({o,geometry,m,matrix,color,version,position,normal,pVersion,nVersion}:ReturnType<typeof snapshot>){
+ if(o.geometry!==geometry||o.material!==m||m.version!==version||m.transparent||m.opacity!==1||
+    m.emissive.r||m.emissive.g||m.emissive.b||m.clippingPlanes||!m.color.equals(color)||
+    !o.matrixWorld.equals(matrix)||geometry.attributes.position!==position||geometry.attributes.normal!==normal||
+    position.version!==pVersion||normal.version!==nVersion)return false
+ for(let p:T.Object3D|null=o;p;p=p.parent)if(!p.visible)return false
+ return true
+}
+
+// Cache the assembled view. A wide workshop shot may use a batch only
+// while *all* its sources are still visible and in their original state.
 // Only small, opaque, flat-colour leaf meshes are eligible. Re-use their
 // actual indexed vertices, without decimating silhouettes or normals.
 export function overviewBatches(scene:T.Scene){
- const batches=new T.Group(),leaves:T.Mesh[]=[]
- const groups=new Map<string,T.Mesh[]>()
+ const batches=new T.Group()
+ const sets:{mesh:T.Mesh,sources:ReturnType<typeof snapshot>[]}[]=[]
+ const groups=new Map<string,Leaf[]>()
  let budget=0
  scene.traverseVisible(o=>{
-  if(!(o instanceof T.Mesh)||o.children.length||!o.userData.pid||o.matrixWorld.determinant()<=0)return
+  if(!(o instanceof T.Mesh)||o.children.length||!o.userData.pid||o.matrixWorld.determinant()<=0||
+     o instanceof T.InstancedMesh||o instanceof T.SkinnedMesh||o instanceof T.BatchedMesh)return
   const g=o.geometry,m=o.material
   if(!(m instanceof T.MeshStandardMaterial)||m instanceof T.MeshPhysicalMaterial||
      m.transparent||m.vertexColors||m.flatShading||m.map||m.normalMap||m.aoMap||m.alphaMap||
      m.roughnessMap||m.metalnessMap||m.emissiveMap||m.lightMap||m.bumpMap||m.displacementMap||
      m.emissive.getHex()||m.wireframe||m.opacity!==1||m.alphaTest||m.polygonOffset||m.depthWrite===false||
-     Object.keys(g.morphAttributes).length||!g.attributes.normal||g.attributes.position.count>2048)return
+     Object.keys(g.morphAttributes).length||!(g.attributes.normal instanceof T.BufferAttribute)||
+     !(g.attributes.position instanceof T.BufferAttribute)||g.attributes.position.count>2048)return
   const size=24*g.attributes.position.count+4*(g.index?.count??0)
   if(budget+size>8_000_000)return
   budget+=size
@@ -41,13 +62,22 @@ export function overviewBatches(scene:T.Scene){
   mesh.renderOrder=first.renderOrder
   mesh.matrixAutoUpdate=false
   batches.add(mesh)
-  leaves.push(...group)
+  sets.push({mesh,sources:group.map(snapshot)})
  }
  batches.visible=false
  scene.add(batches)
- return (active:boolean)=>{
+ function toggle(active:boolean,work=false){
   if(batches.visible===active)return
-  for(const source of leaves)source.visible=!active
+  for(const {mesh,sources} of sets){
+   if(active)mesh.visible=!work||sources.every(unchanged)
+   if(mesh.visible)for(const {o} of sources)o.visible=!active
+  }
   batches.visible=active
  }
+ toggle.dispose=()=>{
+  toggle(false)
+  scene.remove(batches)
+  for(const {mesh} of sets)mesh.geometry.dispose()
+ }
+ return toggle
 }

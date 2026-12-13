@@ -136,8 +136,10 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
  const hits:{x:number,y:number,index:number}[]=[]
  let playing=false,introShot=false,orbiting=false,orbitFrame=0,settle=0,dragging=false
  let resizeOnPlay=false
- let overviewDraw:ReturnType<typeof overviewBatches>|undefined,scheduled=false
+ let overviewDraw:ReturnType<typeof overviewBatches>|undefined,scheduled=false,fromWork=false
  const assembled=()=>interactive&&!frame&&!inspection&&!mode&&!fixed&&!cut&&!ghost
+ const pausedSeat=()=>interactive&&frame?.k==='seat'&&!frame.on&&frame.t===0&&
+  !playing&&!manual&&!fixed&&!flip&&!ghost&&!cut&&selected<0
  let pixelRatio=0
  function resize(width=canvas.clientWidth,height=canvas.clientHeight,dpr=drawingScale(width,height,samples,playing||orbiting)){
   if(!width||!height||width===w&&height===h&&dpr===pixelRatio)return false
@@ -720,16 +722,29 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
    workLight.position.set(-.75,.54,1).applyQuaternion(cam.quaternion).multiplyScalar(length).add(p)
   }
   if(interactive)canvas.classList.toggle('free-look',!r&&manual)
+  // A direct guide link can skip the assembled view entirely. Its cache
+  // is valid only for work, never for the showroom's unguarded fast path.
+  if(fromWork&&assembled()){
+   overviewDraw?.dispose()
+   overviewDraw=undefined
+   fromWork=false
+  }
   if(overviewDraw&&assembled()){
    overviewDraw(true)
    try{renderer.render(scene,displayCamera)}finally{overviewDraw(false)}
-  }else if(interactive&&r&&displayCamera===cam&&!ground.visible)renderWork(renderer)
+  }else if(interactive&&r&&displayCamera===cam&&!ground.visible){
+   const wide=playing&&r.k==='seat'&&!flip&&!cut&&!ghost&&!a&&(cam.right-cam.left)/cam.zoom>650*mm
+   renderWork(renderer,wide?overviewDraw:undefined)
+  }
   else renderer.render(scene,displayCamera)
-  if(!scheduled&&!overviewDraw&&assembled()){
+  if(!scheduled&&!overviewDraw&&(assembled()||pausedSeat())){
    scheduled=true
    const prepare=()=>{
     scheduled=false
-    if(assembled()&&!dragging)overviewDraw=overviewBatches(scene)
+    if(!dragging&&(assembled()||pausedSeat())){
+     fromWork=!assembled()
+     overviewDraw=overviewBatches(scene)
+    }
    }
    if('requestIdleCallback' in window)requestIdleCallback(prepare)
    else setTimeout(prepare,90)

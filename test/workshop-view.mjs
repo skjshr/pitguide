@@ -11,6 +11,9 @@ await mkdir(out,{recursive:true})
 const bundle=path.join(out,'workshop-view.mjs')
 await build({entryPoints:[path.join(root,'src/workshop-view.ts')],outfile:bundle,bundle:true,format:'esm',platform:'node',external:['three']})
 const {workshopView}=await import(pathToFileURL(bundle).href+'?v='+Date.now())
+const overview=path.join(out,'overview.mjs')
+await build({entryPoints:[path.join(root,'src/overview.ts')],outfile:overview,bundle:true,format:'esm',platform:'node',external:['three']})
+const {overviewBatches}=await import(pathToFileURL(overview).href+'?v='+Date.now())
 
 function cameraAt(position=new T.Vector3(0,0,10),target=new T.Vector3()){
  const camera=new T.OrthographicCamera(-1,1,1,-1,.1,100)
@@ -99,4 +102,53 @@ function cameraRight(camera){return new T.Vector3().setFromMatrixColumn(camera.m
  assert.equal(mesh.visible,true,'temporarily hidden meshes must be restored after renderer error')
 }
 
-console.log('PASS workshop-view: orthographic axes, transformed bounds, edge overlap, parent/morph safety, dynamic bounds, exception restoration')
+// The assembled scene and the repair scene share meshes. A merged copy
+// must never replace a hidden, moving, deformed or highlighted source.
+{
+ const scene=new T.Scene(),camera=cameraAt(),submit=workshopView(scene,camera)
+ const parts=Array.from({length:3},(_,i)=>{
+  const parent=new T.Group(),mesh=new T.Mesh(denseBox(),new T.MeshStandardMaterial())
+  mesh.userData.pid='test-'+i
+  parent.position.x=(i-1)*.5
+  parent.add(mesh);scene.add(parent)
+  return mesh
+ })
+ scene.updateMatrixWorld()
+ const batches=overviewBatches(scene)
+ const group=scene.children.at(-1)
+ assert.equal(group.children.length,1)
+ const combined=group.children[0],target=parts[0]
+ function expectBatch(expected){
+  let visible
+  submit({render(s,cam){
+   s.updateMatrixWorld();cam.updateMatrixWorld()
+   s.onBeforeRender(this,s,cam,null,null)
+   visible=[]
+   s.traverseVisible(o=>{if(o.isMesh)visible.push(o)})
+  }},batches)
+  assert.equal(visible.includes(combined),expected)
+  assert.equal(visible.includes(parts[1]),!expected)
+  assert.ok(parts.every(o=>o.visible),'original objects available for picking')
+  assert.equal(group.visible,false)
+ }
+ expectBatch(true)
+ target.parent.position.y=.2;expectBatch(false)
+ target.parent.position.y=0;expectBatch(true)
+ target.parent.visible=false;expectBatch(false)
+ assert.equal(target.parent.visible,false)
+ target.parent.visible=true
+ target.material.emissive.setHex(0x110000);expectBatch(false)
+ target.material.emissive.setHex(0);expectBatch(true)
+ target.material.transparent=true;expectBatch(false)
+ target.material.transparent=false
+ target.material.clippingPlanes=[new T.Plane()];expectBatch(false)
+ target.material.clippingPlanes=null;expectBatch(true)
+ assert.throws(()=>submit(testRenderer({throwAfter:true}),batches),/sentinel renderer failure/)
+ assert.ok(parts.every(o=>o.visible))
+ target.geometry.attributes.position.needsUpdate=true;expectBatch(false)
+ let disposed=false
+ combined.geometry.addEventListener('dispose',()=>{disposed=true})
+ batches.dispose()
+ assert.ok(disposed&&!scene.children.includes(group))
+}
+console.log('PASS workshop-view: orthographic culling, selective batches, pose changes, original pick targets, exception restoration and disposal')
