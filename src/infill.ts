@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {toCreasedNormals} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import {crease} from './crease'
 import trace from '../vehicles/daytona-675r-2014/infill.json'
 import {anchors} from './catalog/vehicle'
 import type {Point} from './types'
@@ -21,7 +21,14 @@ function panel(loop:UV[],holes:UV[],surface:Surface){
  const blank=new T.ExtrudeGeometry(shape,{depth:1.35,bevelEnabled:false,curveSegments:12})
  const a=blank.attributes.position
  const points:number[]=[]
- const emit=(p:T.Vector3)=>points.push(...surface(p.x,p.y,-p.z).toArray())
+ // Descendants share the original corners and the split point. Project
+ // each into the folded surface once, retaining the original face order.
+ const samples=new WeakMap<T.Vector3,T.Vector3>()
+ function emit(p:T.Vector3){
+  let q=samples.get(p)
+  if(!q){q=surface(p.x,p.y,-p.z);samples.set(p,q)}
+  points.push(q.x,q.y,q.z)
+ }
  // Split the same edge on both of its neighbouring triangles, including
  // along the thickness, so a bend cannot open a seam in the punched pattern.
  // Evaluate density on an edge, never at a triangle centroid. Neighbours
@@ -34,20 +41,21 @@ function panel(loop:UV[],holes:UV[],surface:Surface){
   for(const [u,v] of holes)radius=Math.min(radius,Math.hypot(x-u,y-v))
   return l*(8/T.MathUtils.clamp(2.15+.36*(radius-6),2.15,8))**2
  }
- function triangle(p:T.Vector3,q:T.Vector3,r:T.Vector3){
-  const pq=weight(p,q),qr=weight(q,r),rp=weight(r,p)
+ function triangle(p:T.Vector3,q:T.Vector3,r:T.Vector3,pq=weight(p,q),qr=weight(q,r),rp=weight(r,p)){
   const max=Math.max(pq,qr,rp)
   if(max<64){emit(p);emit(q);emit(r);return}
-  if(max===qr){[p,q,r]=[q,r,p]}else if(max===rp){[p,q,r]=[r,p,q]}
+  if(max===qr){[p,q,r]=[q,r,p];[qr,rp]=[rp,pq]}
+  else if(max===rp){[p,q,r]=[r,p,q];[qr,rp]=[pq,qr]}
   const mid=p.clone().lerp(q,.5)
-  triangle(p,mid,r);triangle(mid,q,r)
+  const split=weight(mid,r)
+  triangle(p,mid,r,weight(p,mid),split,rp)
+  triangle(mid,q,r,weight(mid,q),qr,split)
  }
  const read=(i:number)=>new T.Vector3().fromBufferAttribute(a,i)
  for(let i=0;i<a.count;i+=3)triangle(read(i),read(i+1),read(i+2))
  blank.dispose()
  const geometry=new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(points,3))
- const sheet=new T.Mesh(toCreasedNormals(geometry,.69),nylon)
- geometry.dispose()
+ const sheet=new T.Mesh(crease(geometry,.69),nylon)
  // Recessed front lip and shallow back collar stay on the moulding as the
  // screw rivet withdraws. The metal-coloured UI marker is a separate part.
  for(const [u,v] of holes){

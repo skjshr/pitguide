@@ -179,16 +179,18 @@ export async function assemble(scene:T.Scene,includeDetail=true,signal?:AbortSig
   deadline=performance.now()+10
  }
  const a=vehicle.assets
- // These two groups have no dependencies until the side skins are attached.
- // Prepare the chassis while the large Blender exports are in flight.
- const skins=Promise.all([glb(a.panels,signal),includeDetail?glb(a.detail,signal):null])
- // A failed GLB may arrive during the chassis work. Observe the rejection
- // immediately, then propagate it to the normal fallback at the join below.
- void skins.catch(()=>{})
- const [body,parts,frame,ranges]=await Promise.all([
-  binary(a.shell,signal),read(a.index,signal).then(r=>r.json() as Promise<Body[]>),
+ // Start with the small shell pattern and its catalog. The infills can be
+ // built while the browser is still downloading the frame and both GLBs.
+ const shellData=Promise.all([
+  binary(a.shell,signal),read(a.index,signal).then(r=>r.json() as Promise<Body[]>)])
+ const chassis=Promise.all([
   binary(a.frame,signal,true),
   read(a.ranges,signal).then(r=>r.json() as Promise<{sections:Record<string,Section[]>}>)])
+ const skins=Promise.all([glb(a.panels,signal),includeDetail?glb(a.detail,signal):null])
+ // Observe early failures immediately, then propagate them at the joins.
+ void chassis.catch(()=>{})
+ void skins.catch(()=>{})
+ const [body,parts]=await shellData
  const pieces:Piece[]=[],tools=new Map<string,T.Object3D>()
  const wellGeometry=new T.TorusGeometry(5.7,1.25,8,24),wellMaterial=paint(0x595e65)
  function add(id:string,group:string,mesh:T.Object3D,home=new T.Vector3()){
@@ -246,6 +248,7 @@ export async function assemble(scene:T.Scene,includeDetail=true,signal?:AbortSig
   if(o.id==='tailTongue')geo.translate(0,0,(o.side==='R'?-1:1)*23)
   add(o.id+o.side,o.g,obj)
  }
+ const [frame,ranges]=await chassis
  const view=new DataView(frame)
  let at=0
  for(const section of ['base']){
