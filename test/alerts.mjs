@@ -112,7 +112,12 @@ try{
      assert.equal(await noticeTorque.count(),0,description+' no stale torque in tool/caution control')
     }
     if(s.motion==='both')assert.match(await page.locator('#status').innerText(),/底面図.+作業は横から/,description)
-    const sample=s.motion==='both'||[0,5,6,10,12,13,16,17].includes(i)
+    if(['hook','hookin'].includes(s.motion)){
+     assert.match(s.legend,/赤いフック.*青い受け/,description+' separate colour key')
+     assert.equal(await page.locator('.legend').textContent(),s.legend)
+     if(s.motion==='hook')assert.match(await page.locator('.instruction').textContent(),/配線が張る前に止める/,description+' stop before cable tension')
+    }
+    const sample=['both','hook','hookin'].includes(s.motion)||[0,5,6,10,12,13,16,17].includes(i)
     if(sample)await page.screenshot({path:out+'/'+width+'-'+phase+'-'+String(i+1).padStart(2,'0')+'.png'})
     if(width===320&&['regulator-off-l','regulator-on-l'].includes(id)){
      if(phase==='off'){

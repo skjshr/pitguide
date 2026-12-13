@@ -211,7 +211,8 @@ function go(i:number,keepPlaying=false,keepUndo=false){
  '<div class="readout"><span>'+label+'</span><button class="more-content" data-action="more" aria-controls="step-text" hidden>続きを読む ↓</button>'+counter+'</div>'+
  '<div class="segments">'+steps().map((v,j)=>'<i class="'+(j===i?'now':done(v)?'ok':'')+'"></i>').join('')+'</div>'+
  '<div class="text" id="step-text" tabindex="0" aria-label="作業内容・注意・完了条件"><h2 tabindex="-1">'+s.title+'</h2><div class="location">'+icon('reset')+s.loc+'</div>'+sidePicker+
- (connector?markers:'')+'<p class="instruction">'+s.body+'</p>'+(connector?'':markers)+'<div class="tools">'+icon('tool')+'<span>'+s.tool+'</span>'+(s.torque?'<strong>'+s.torque+'</strong>':'')+'</div>'+
+ (connector?markers:'')+'<p class="instruction">'+s.body+'</p>'+(connector?'':markers)+
+ (s.legend?'<p class="legend">'+s.legend+'</p>':'')+'<div class="tools">'+icon('tool')+'<span>'+s.tool+'</span>'+(s.torque?'<strong>'+s.torque+'</strong>':'')+'</div>'+
  (s.partNo?btn('oem','純正品番　'+s.partNo,'search','partno',s.partNo):'')+
  '<div class="warning">'+icon('warning')+'<span>'+s.note+'</span></div>'+
  '<p class="check">'+icon('check')+s.check+'</p>'+

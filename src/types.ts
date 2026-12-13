@@ -6,6 +6,7 @@ export interface Step {
   title: string
   loc: string
   body: string
+  legend?: string
   note: string
   alert?: string
   ref: string

@@ -126,13 +126,16 @@ for(const p of [side,side+'?guide=side',side+'bench.js',side+'sw.js'])assert.equ
 for(const p of ['worker.mjs','files.json','side.mjs','cad.html','original.mjs','media/all.mp4','.local/'])assert.equal((await request(side+p)).status,404)
 assert.equal((await request(side,{method:'POST'})).status,405)
 const navigate={headers:{'Sec-Fetch-Mode':'navigate'}}
-const studioPreload='<'+side+modules[1]+'>; rel=modulepreload; as=script; fetchpriority=low'
+const meshPreloads=packedCad.filter(name=>name.includes('.bin.')).map(name=>
+  '<'+side+name+'>; rel=preload; as=fetch; crossorigin=anonymous; fetchpriority=low')
+assert.equal(meshPreloads.length,2)
+const studioPreload=['<'+side+modules[1]+'>; rel=modulepreload; as=script; fetchpriority=low',...meshPreloads].join(', ')
 const openingPreload='<'+side+'media/open-off.webp>; rel=preload; as=image; fetchpriority=high'
 for(const path of [side,side+'index.html',side+'?guide=rad']){
   const response=await request(path,navigate)
   assert.equal(response.headers.get('vary'),'Sec-Fetch-Mode')
   assert.equal(response.headers.get('link'),studioPreload,
-    path+': ordinary navigation keeps only the studio module preload')
+    path+': ordinary navigation preloads the viewer and the two base meshes')
 }
 for(const path of [side+'?guide=side',side+'index.html?guide=side',side+'?x=1&guide=side']){
   const response=await request(path,navigate)
