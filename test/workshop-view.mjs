@@ -113,8 +113,11 @@ function cameraRight(camera){return new T.Vector3().setFromMatrixColumn(camera.m
   parent.add(mesh);scene.add(parent)
   return mesh
  })
+ const fixing=new T.Mesh(denseBox(),new T.MeshStandardMaterial())
+ fixing.userData.pid='fixing'
+ scene.add(fixing)
  scene.updateMatrixWorld()
- const batches=overviewBatches(scene)
+ const batches=overviewBatches(scene,new Set(['fixing']))
  const group=scene.children.at(-1)
  assert.equal(group.children.length,1)
  const combined=group.children[0],target=parts[0]
@@ -128,9 +131,13 @@ function cameraRight(camera){return new T.Vector3().setFromMatrixColumn(camera.m
   }},batches)
   assert.equal(visible.includes(combined),expected)
   assert.equal(visible.includes(parts[1]),!expected)
+  assert.ok(visible.includes(fixing),'the animated fixing must render separately')
   assert.ok(parts.every(o=>o.visible),'original objects available for picking')
   assert.equal(group.visible,false)
  }
+ expectBatch(true)
+ fixing.material.emissive.setHex(0x110000)
+ fixing.position.y=.2
  expectBatch(true)
  target.parent.position.y=.2;expectBatch(false)
  target.parent.position.y=0;expectBatch(true)
