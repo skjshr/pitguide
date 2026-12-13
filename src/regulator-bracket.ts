@@ -1,7 +1,6 @@
 import * as T from 'three'
 
 type Position=(x:number,h:number,d:number)=>T.Vector3
-type ProfilePoint=[number,number,number]
 
 /**
  * Schematic T1300048 left regulator support.
@@ -39,7 +38,9 @@ export function regulatorBracket(pos:Position):T.Group{
   const geometry=new T.ExtrudeGeometry(shape,{depth:thickness,bevelEnabled:false,curveSegments:24})
   const p=geometry.attributes.position
   for(let i=0;i<p.count;i++){
-   const v=pos(p.getX(i),p.getY(i),depth+p.getZ(i))
+   const x=p.getX(i),h=p.getY(i)
+   const slope=hole? .14*(h-336)+.085*(x-indicatorHoleX):0
+   const v=pos(x,h,depth+slope+p.getZ(i))
    p.setXYZ(i,v.x,v.y,v.z)
   }
   p.needsUpdate=true
@@ -59,64 +60,51 @@ export function regulatorBracket(pos:Position):T.Group{
   [891,389],[951,389],[959,383],[963,376],[958,372],[955,365],
   [960,355],[958,346],[951,339],[940,334],[917,333],[904,337],
   [896,347],[892,359],
- ],-105,2.2)
+ ],-104.3,1.35)
 
- // Formed bridge from the regulator carrier toward the shared signal mount.
- // Three shallow overlapping sheet sections express the visible step without
- // claiming the exact bend angles or the original manufacturing seam.
- const bridge:[ProfilePoint,ProfilePoint,number,number][]=[
-  [[954,366,-102.8],[969,356,-111],12,2.2],
-  [[969,356,-111],[985,344,-125],12,2.2],
-  [[985,344,-125],[1002,336,-138.5],13,2.2],
- ]
- for(let i=0;i<bridge.length;i++){
-  const [a,b,width,thick]=bridge[i]
-  const p0=pos(a[0],a[1],a[2]),p1=pos(b[0],b[1],b[2])
-  const tangent=p1.clone().sub(p0).normalize()
-  let across=new T.Vector3().crossVectors(tangent,new T.Vector3(0,0,1))
-  if(across.lengthSq()<1e-8)across.set(0,1,0)
-  across.normalize()
-  const normal=new T.Vector3().crossVectors(tangent,across).normalize()
-  const hw=width*scale/2,ht=thick*scale/2
-  const corners=[
-   p0.clone().addScaledVector(across,hw).addScaledVector(normal,ht),
-   p0.clone().addScaledVector(across,hw).addScaledVector(normal,-ht),
-   p0.clone().addScaledVector(across,-hw).addScaledVector(normal,ht),
-   p0.clone().addScaledVector(across,-hw).addScaledVector(normal,-ht),
-   p1.clone().addScaledVector(across,hw).addScaledVector(normal,ht),
-   p1.clone().addScaledVector(across,hw).addScaledVector(normal,-ht),
-   p1.clone().addScaledVector(across,-hw).addScaledVector(normal,ht),
-   p1.clone().addScaledVector(across,-hw).addScaledVector(normal,-ht),
-  ]
-  const indices=[0,4,2,2,4,6, 1,3,5,3,7,5, 0,1,4,1,5,4,
-   2,6,3,3,6,7, 0,2,1,1,2,3, 4,5,6,5,7,6]
-  const vertices:number[]=[]
-  for(const index of indices)vertices.push(corners[index].x,corners[index].y,corners[index].z)
-  const geometry=new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(vertices,3))
-  geometry.computeVertexNormals()
-  const mesh=new T.Mesh(geometry,aluminum)
-  mesh.name=`bracket-folded-bridge-${i+1}`
-  mesh.castShadow=true
-  mesh.receiveShadow=true
-  root.add(mesh)
+ // The factory support turns back toward the shell alongside the lamp
+ // fixing. A continuous bent strip leaves a free channel for the lead on
+ // the other side of that fixing. These are profile coordinates, not mm.
+ const path=new T.CurvePath<T.Vector2>()
+ const at=(x:number,d:number)=>new T.Vector2(x,d)
+ path.add(new T.CubicBezierCurve(at(951,-103.65),at(971,-103.65),at(985,-121),at(1008,-121)))
+ path.add(new T.QuadraticBezierCurve(at(1008,-121),at(1011.3,-121),at(1011.3,-124.3)))
+ path.add(new T.LineCurve(at(1011.3,-124.3),at(1011.3,-136.1)))
+ path.add(new T.QuadraticBezierCurve(at(1011.3,-136.1),at(1011.3,-139.4),at(1009,-139.4)))
+ const points=path.getPoints(18)
+ const vertices:number[]=[],indices:number[]=[]
+ for(const [i,p] of points.entries()){
+  const tangent=points[Math.min(i+1,points.length-1)].clone().sub(points[Math.max(0,i-1)]).normalize()
+  const width=Math.max(0,1008-p.x)
+  const center=336+.45*width
+  const half=5+.042*width
+  const corner=(height:number,side:number)=>{
+   const x=p.x-.65*side*tangent.y,d=p.y+.65*side*tangent.x
+   const slope=.14*height*T.MathUtils.smoothstep(-p.y,133,139)
+   return pos(x,center+height,d+slope)
+  }
+  const corners=[corner(-half,-1),corner(-half,1),corner(half,1),corner(half,-1)]
+  // Independent edges preserve the hard perimeter and smooth bend radii.
+  for(let j=0;j<4;j++){
+   const k=vertices.length/3
+   vertices.push(...corners[j].toArray(),...corners[(j+1)%4].toArray())
+   if(i)indices.push(k-8,k-7,k, k,k-7,k+1)
+  }
  }
+ const last=vertices.length/3-8
+ indices.push(0,4,2,0,6,4,last,last+2,last+4,last,last+4,last+6)
+ const web=new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+ web.setIndex(indices)
+ web.computeVertexNormals()
+ const fold=new T.Mesh(web,aluminum)
+ fold.name='bracket-folded-bridge'
+ fold.castShadow=fold.receiveShadow=true
+ root.add(fold)
 
- // Align the estimated bore to the current indicator shank datum. Its radius
- // remains a clearance estimate based on the modeled stud, not an OEM measure.
+ // Model fit only. Follow the existing inner-skin slope around this hole.
+ // The virtual shank passes through, while the modeled head cannot.
  plate('bracket-indicator-receiver',[
-  [994,346],[1008,346],[1014,341],[1014,332],[1010,328],
-  [998,328],[993,332],[992,341],
- ],-141,2.2,{x:indicatorHoleX,h:336,r:4.8})
-
- // Short return along the edge of the receiver tab, matching the folded lip
- // visible in the under-edge fitting photo. Its length/depth are estimates.
- const lip=new T.Mesh(new T.BoxGeometry(8*scale,2.2*scale,8*scale),aluminum)
- lip.name='bracket-indicator-return-lip'
- // Start the return at the outer tab edge, beyond the shank clearance zone.
- lip.position.copy(pos(1018,337,-136.5))
- lip.castShadow=true
- lip.receiveShadow=true
- root.add(lip)
-
+  [1001,339],[1003,341],[1009.5,341],[1009.5,331],[1003,331],[1001,333],
+ ],-140.25,1.3,{x:indicatorHoleX,h:336,r:1.65})
  return root
 }

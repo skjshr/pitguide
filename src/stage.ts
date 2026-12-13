@@ -567,7 +567,7 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
    if(!mesh.visible)continue
    const infill=r&&['low','high','rad'].includes(r.k)
    if(infill&&['frontWheel','frontSuspension','frontC','frontEarR','frontEarL','rearWheel','swingarm','drivetrain','rearSuspension','tailBody','frame','engine'].includes(mesh.userData.slot||id)){mesh.visible=false;continue}
-   if(infill&&(group==='connector'||mesh.userData.slot==='exhaust'||/^(loom|harness|regL|blinker|stud|receiver|guard|tail|seat|battery|exhaust|cockpit|passenger|subframe|chain|rearC)/.test(id))){mesh.visible=false;continue}
+   if(infill&&(group==='connector'||mesh.userData.slot==='exhaust'||/^(loom|harness|regL|regulatorBracketL|blinker|stud|receiver|guard|tail|seat|battery|exhaust|cockpit|passenger|subframe|chain|rearC)/.test(id))){mesh.visible=false;continue}
    // A plug on the far side must fade with its loom. Otherwise the cutaway
    // leaves a disconnected socket hovering at the edge of wide views.
    const localPlug=group==='connector'&&(!electrical||mesh.userData.side===r.step.side)
@@ -580,7 +580,8 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
    if(upperJoint&&id==='hooks'+r!.step.side)active.add(id)
    const focusPiece=a?id===a.key||a.kind==='point'&&active.has(id):active.has(id)
    const lamp=r?.k==='final'&&id===(r.t<.5?'blinkerR':'blinkerL')&&Math.sin(r.t*12*Math.PI)>0
-   const showFins=r?.k==='reg'&&id==='regL'&&!flip&&!ghost
+   const fixedSupport=id==='regL'||id==='regulatorBracketL'
+   const showFins=r?.k==='reg'&&fixedSupport&&!flip&&!ghost
    const opaque=showFins||(upperJoint&&id==='slotBridge'+r!.step.side)||(electrical&&(id.startsWith('harness')||id.startsWith('loom')))||(infill&&group==='rad')||(r?.k==='stud'&&id==='receiver'+r.step.side)||focusPiece||group==='hole'||(r?.k==='battery'&&(id.startsWith('pad')||id.startsWith('battery')))
    if(loomWork&&!active.has(id)&&!['frontMask','frame','cockpit','noseWingR','noseWingL','archR','archL'].includes(id)){mesh.visible=false;continue}
    const nearMirror=a?.side??(r&&r.t<.5?'R':'L')
@@ -612,7 +613,7 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
      if(m.map!==texture){m.map=texture;m.needsUpdate=true}
     }
     const bodyAlpha=electrical?.024:.036
-    const panelAlpha=electrical?(id==='regL'?.028:.093):.29
+    const panelAlpha=electrical?(fixedSupport?.028:.093):.29
     const depthOpacity=held?(nearby?bodyAlpha:panelAlpha):0
     const contextFade=inside&&transparent&&!ghost&&!flip
     const faded=tailFade?T.MathUtils.lerp(m.userData.opacity,.028,tailFade):behindMirror?T.MathUtils.lerp(m.userData.opacity,group==='nose'||id==='screenC'?.055:.012,mirrorFocus):obstruction?(upperJoint&&group==='nose'?.15:.065):infill&&id==='radiator'?.32:.17

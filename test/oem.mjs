@@ -148,6 +148,15 @@ try {
       [{part:'side',side:'L',piece:'regL'}], 'map only the left regulator body, never the two plugs')
     assert.match(await regulator.locator('p').innerText(), /マルチプラグ2個は別売部品番号として確認できません/)
 
+    await search.fill('T1300048')
+    const bracket = page.locator('#oem-list article[data-number="T1300048"]')
+    await bracket.waitFor({ state: 'visible' })
+    assert.equal(await cards.count(), 1)
+    assert.match(await bracket.locator('p').innerText(), /金具を残す.*推定/)
+    assert.deepEqual(await bracket.locator('a[href*="cad.html"]').evaluateAll(links =>
+      links.map(link => Object.fromEntries(new URL(link.href).searchParams))),
+      [{part:'side',side:'L',piece:'regulatorBracketL'}])
+
     const frameScrews = page.locator('#oem-list article[data-number="T3330726"]')
     await search.fill('T3330726')
     await frameScrews.waitFor({ state: 'visible' })

@@ -42,8 +42,7 @@ const meshByName = (root, name) => {
   return mesh
 }
 const expectedParts = [
-  'bracket-carrier-plate', 'bracket-folded-bridge-1', 'bracket-folded-bridge-2',
-  'bracket-folded-bridge-3', 'bracket-indicator-receiver', 'bracket-indicator-return-lip',
+  'bracket-carrier-plate', 'bracket-folded-bridge', 'bracket-indicator-receiver',
 ]
 assert.deepEqual(bracket.children.map(child => child.name), expectedParts,
   'bracket should contain only the documented carrier, folded bridge, receiver and return lip')
@@ -90,7 +89,17 @@ assert.ok(Math.abs(Math.abs(shankAxis.dot(new T.Vector3(0, 0, 1))) - 1) < 1e-6,
 const receiver = meshByName(bracket, 'bracket-indicator-receiver')
 receiver.material.side = T.DoubleSide
 const fitProblems = []
-const throughHole = new T.Raycaster(pos(modeledHoleX, 336, -150), new T.Vector3(0, 0, 1), 0, 30 * scale)
+// Trace the actual stud travel, including both receiver faces. The far leg
+// of the U-fold is behind the end of the stud, not part of its travel.
+const fromDepth = -150
+const throughDepth = bounds(shank).max.z - fromDepth * scale + 1
+assert.ok(bounds(shank).max.z > pos(modeledHoleX, 336, -138.95).z, 'shank must reach the inner face')
+assert.ok(apertureHeadRadius() > 1.65 * scale, 'fastener head must not fit through the receiver')
+function apertureHeadRadius(){
+  const head = signal.getObjectByName('indicator-fixing').children[0]
+  return bounds(head).getSize(new T.Vector3()).x/2
+}
+const throughHole = new T.Raycaster(pos(modeledHoleX, 336, fromDepth), new T.Vector3(0, 0, 1), 0, throughDepth)
 const blocked = throughHole.intersectObject(bracket, true)
 if (blocked.length) fitProblems.push(`receiver bore is obstructed by ${blocked[0].object.name}`)
 const shankCenterWorld = shank.getWorldPosition(new T.Vector3())
@@ -102,16 +111,16 @@ for (let i = 0; i < shankPosition.count; i++) {
   const vertex = new T.Vector3().fromBufferAttribute(shankPosition, i).applyMatrix4(shank.matrixWorld)
   shankRadius = Math.max(shankRadius, Math.hypot(vertex.x - shankCenterWorld.x, vertex.y - shankCenterWorld.y))
 }
-const apertureRadius = 4.8 * scale
+const apertureRadius = 1.65 * scale
 if (!(centerOffset + shankRadius < apertureRadius)) fitProblems.push(
   `indicator shank envelope exceeds receiver aperture: offset ${centerOffset.toFixed(3)} + radius ${shankRadius.toFixed(3)} > ${apertureRadius.toFixed(3)} model units (profile center ${shankCenter[0].toFixed(3)},${shankCenter[1].toFixed(3)})`)
-const shankPath = new T.Raycaster(pos(shankCenter[0], shankCenter[1], -150), new T.Vector3(0, 0, 1), 0, 30 * scale)
+const shankPath = new T.Raycaster(pos(shankCenter[0], shankCenter[1], fromDepth), new T.Vector3(0, 0, 1), 0, throughDepth)
 const shankBlocked = shankPath.intersectObject(bracket, true)
 if (shankBlocked.length) fitProblems.push(`indicator shank path is obstructed by ${shankBlocked[0].object.name}`)
 const ringHits = []
 for (let i = 0; i < 12; i++) {
   const theta = i * Math.PI / 6
-  const start = pos(modeledHoleX + 6.2 * Math.cos(theta), 336 + 6.2 * Math.sin(theta), -150)
+  const start = pos(modeledHoleX + 2.5 * Math.cos(theta), 336 + 2.5 * Math.sin(theta), -150)
   ringHits.push(new T.Raycaster(start, new T.Vector3(0, 0, 1), 0, 30 * scale).intersectObject(receiver, false).length > 0)
 }
 if (!ringHits.every(Boolean)) fitProblems.push(`receiver retaining ring is incomplete at ${ringHits.filter(Boolean).length}/12 samples`)

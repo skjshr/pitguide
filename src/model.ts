@@ -7,6 +7,7 @@ import { harness, batteryHarness, frameHarness } from './harness'
 import { frontGuard, guardEar, guardCaps } from './mudguard'
 import { indicator } from './indicator'
 import { regulator } from './regulator'
+import { regulatorBracket } from './regulator-bracket'
 import { mask } from './mask'
 import { noseLoom } from './nose-loom'
 import { infill } from './infill'
@@ -217,6 +218,7 @@ export async function assemble(scene:T.Scene,includeDetail=true,signal?:AbortSig
   }
   if(o.id==='reg'){
    add(o.id+o.side,o.g,regulator(pos))
+   if(o.side==='L')add('regulatorBracketL',o.g,regulatorBracket(pos))
    continue
   }
   if(!vehicle.legacyShellMeshes.includes(o.id))continue

@@ -133,6 +133,16 @@
     "vinFrom": 564948
   },
   {
+    "number": "T1300048",
+    "name": "レギュレーター取付金具",
+    "guide": "side",
+    "side": "L",
+    "pieces": ["regulatorBracketL"],
+    "note": "数量1。左ウインカーと固定具を共用（整備書17.29）。カウル脱着時は金具を残す。曲げ形状、穴位置と取付角度は推定。",
+    "source": "https://us.fowlersparts.co.uk/parts/5596132/daytona-675r-from-vin-564948/starter-alternator",
+    "vinFrom": 564948
+  },
+  {
     "number": "T1305123",
     "name": "レギュレーター／レクチファイア ASSY（40A）",
     "guide": "side",

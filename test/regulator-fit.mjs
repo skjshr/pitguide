@@ -12,7 +12,7 @@ const out = path.resolve('.local/regulator-fit')
 mkdirSync(out, { recursive: true })
 execFileSync(process.execPath, [
   'node_modules/esbuild/bin/esbuild',
-  'src/regulator.ts', 'src/harness.ts', 'src/hardware.ts',
+  'src/regulator.ts', 'src/regulator-bracket.ts', 'src/harness.ts', 'src/hardware.ts',
   'src/motion.ts', 'src/catalog/side.ts', 'src/catalog/vehicle.ts',
   '--bundle', '--format=esm', '--platform=node', '--packages=external', `--outdir=${out}`,
 ], { stdio: 'inherit' })
@@ -25,6 +25,7 @@ const [regulatorMod, harnessMod, hardwareMod, motionMod, sideMod, vehicleMod] = 
   import(pathToFileURL(path.join(out, 'catalog/vehicle.js'))),
 ])
 
+const {regulatorBracket}=await import(pathToFileURL(path.join(out, 'regulator-bracket.js')))
 const vehicle = JSON.parse(await readFile('vehicles/daytona-675r-2014/vehicle.json', 'utf8'))
 const scale = vehicle.wheelbase / (vehicle.registration.front[0] - vehicle.registration.rear[0])
 const [rearX, rearH] = vehicle.registration.rear
@@ -179,6 +180,7 @@ function animatedModel() {
     if(anchor.kind!=='coupler')tools.set(anchor.key,new T.Group())
   }
   add('regL','side',regulatorMod.regulator(pos))
+  add('regulatorBracketL','side',regulatorBracket(pos))
   add('harnessL','side',harnessMod.harness(-1))
   add('loomL','frame',harnessMod.frameHarness(-1))
   add('upperL','side',new T.Group(),profile([927,370,-130]))
@@ -189,11 +191,14 @@ const animatedRegulator=animated.pieces.find(p=>p.id==='regL').mesh
 animatedRegulator.traverse(object=>{if(object.isMesh)object.material.side=T.DoubleSide})
 solids=[]
 animatedRegulator.traverse(object=>{if(object.isMesh)solids.push(object)})
+const support=animated.pieces.find(p=>p.id==='regulatorBracketL').mesh
+support.traverse(o=>{if(o.isMesh)solids.push(o)})
 const dynamicFailures=[]
 const loopLengths=new Map()
 for(const [phase,stepId] of [
   ['off','regulator-off-l'], ['off','fairing-hook-off-l'],
   ['on','regulator-on-l'], ['on','fairing-hookin-l'],
+  ['off','indicator-off-l'], ['on','indicator-on-l'],
 ]){
   const steps=sideMod.side[phase]
   const index=steps.findIndex(step=>step.id===stepId)
@@ -202,16 +207,18 @@ for(const [phase,stepId] of [
   for(const t of [0,.15,.3,.45,.6,.75,.9,1,.5,0]){
     const state=motionMod.state(steps,phase,index,t)
     motionMod.pose(animated,state,'','')
-    for(const id of ['regL','harnessL','loomL']){
+    for(const id of ['regL','regulatorBracketL','harnessL','loomL']){
       const piece=animated.pieces.find(p=>p.id===id)
       piece.mesh.updateMatrixWorld(true)
     }
+    assert.equal(support.visible,animatedRegulator.visible,stepId+' bracket visibility')
+    assert.ok(support.matrixWorld.equals(animatedRegulator.matrixWorld),stepId+' bracket motion')
     worldBounds.clear()
     const electricalPieces=[]
     for(const id of ['harnessL','loomL']){
       const group=animated.pieces.find(p=>p.id===id).mesh
       group.traverse(object=>{
-        if(object.isMesh&&/regulator|main-(910|948)/.test(object.name))
+        if(object.isMesh&&/regulator|indicator|main-(910|948)/.test(object.name))
           electricalPieces.push({object,label:`${phase}/${t}/${id}`})
       })
     }
@@ -229,7 +236,7 @@ for(const [phase,stepId] of [
       const samples=collisionSamples(object,root)
       if(samples.length)dynamicFailures.push(`${label}/${object.name}: ${samples.length} vertices in ${samples[0].solid}`)
     }
-    for(const id of ['reg-L-0','reg-L-1']){
+    for(const id of ['reg-L-0','reg-L-1','indicator-L-0']){
       const connector=animated.pieces.find(p=>p.id===id).mesh
       connector.updateMatrixWorld(true)
       const lock=connector.getObjectByName('lock')
@@ -260,4 +267,4 @@ if(dynamicFailures.length)violations.push(...dynamicFailures)
 assert.deepEqual(violations, [], 'regulator / electrical model intersections:\n' + violations.join('\n'))
 
 const maxLoopSpread=Math.max(...[...loopLengths.values()].map(row=>row.spread))
-console.log(`PASS model fit: ${ribs.length} fins and 4 perimeter parts contact the housing; ${electrical.length} regulator harness meshes and both connector bodies avoid the regulator solids; off reg/hook and on reg/hookin poses keep service-loop length within ${maxLoopSpread.toFixed(2)} mm spread`)
+console.log(`PASS model fit: ${ribs.length} fins and 4 perimeter parts contact the housing; ${electrical.length} regulator harness meshes and three plugs avoid sampled regulator and support solids; regulator, hook and indicator poses keep service-loop length within ${maxLoopSpread.toFixed(2)} mm spread`)

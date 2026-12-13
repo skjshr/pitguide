@@ -5,7 +5,7 @@ import type {Model} from '../model'
 
 const labels:Record<string,string>={
  backing:'サイドカウル裏の内張り',slotBridge:'コックピットの受け',duct:'開口部の内壁',rib:'開口部の縁',sill:'下部の折り返し',ventBack:'下部開口の内壁',
- harness:'ウインカー配線',mirror:'ミラー',receiver:'ゴム受け',guard:'純正フレームプロテクター'
+ regulatorBracket:'レギュレーター取付金具（形状推定）',harness:'ウインカー配線',mirror:'ミラー',receiver:'ゴム受け',guard:'純正フレームプロテクター'
 }
 const offsets:Record<string,Point>={
  side:[-26,0,294],indicator:[0,0,383],nose:[225,35,50],screen:[0,159,116],

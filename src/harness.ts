@@ -143,8 +143,8 @@ export function harness(s: number): T.Group {
   // its plug. The final connector mate sits slightly inward (+Y after import).
   const indicatorRoot: P = [1016, 336, 142 * s]
   const indicatorEnd: P = [990, 353, 109 * s]
-  pad(group, [1011, 338, 140 * s], 'indicator-lead-retainer', s)
-  tube(group, [indicatorRoot, [1015, 337, 134 * s], [1001, 345, 124 * s], [995, 350, 115 * s], indicatorEnd], 1.55, 'indicator-wire-bundle')
+  pad(group, [s<0?1016.3:1011, s<0?336:338, 140 * s], 'indicator-lead-retainer', s)
+  tube(group, [indicatorRoot, [1015, 337, 134 * s], ...(s<0?[[1013,345,-129] as P]:[]), [1001, 345, 124 * s], [995, 350, 115 * s], indicatorEnd], 1.55, 'indicator-wire-bundle')
   group.userData.fixedSockets = [{ name: 'indicator', position: xyz(indicatorEnd).toArray() }]
 
   if (s < 0) {

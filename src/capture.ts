@@ -112,6 +112,7 @@ export function capture(stage:Awaited<ReturnType<typeof studio>>,gl:HTMLCanvasEl
    :r.k==='tail-09'&&r.on&&t<.16?'尾灯のコネクターを先に接続。向きは現物確認'
    :r.k==='indicator'&&(r.on?t<.16:t>.71)?(r.on?'下から支えて車体へ寄せる。配線を引っ張らない':'下から支えて車体から離す。配線を引っ掛けない')
    :r.k==='indicator'&&!r.on?'ロックを現物で確認。解除後、樹脂の外殻を離す'
+   :r.k==='reg'&&!head?(r.on?'金具と本体を支えたまま、記録した配線経路を確認':'本体と取付金具は外さない。配線経路を記録する')
    :r.k==='reg'&&head?'【'+(r.list.indexOf(head)+1)+'】 '+(r.on?'相手の形を確認。合わなければ押し込まず中止':'ロックを現物で確認。電線を引かず、樹脂の外殻を持つ')
    :r.k==='fend-front-view'?'前部を支持し、前輪を外した状態。キャリパーをホースで吊らない'
    :r.k==='fend-front'||r.k==='fend-front-hole'?(r.on?'締結後、記録した経路へホースを戻す。保持部は映像外':'ホースの経路を記録。保持部が不明なら中止。継手は緩めない')
@@ -123,7 +124,7 @@ export function capture(stage:Awaited<ReturnType<typeof studio>>,gl:HTMLCanvasEl
   const prompt=r.k==='both'&&head?jointCue(r)+'　／　'+cue:cue
   text(t>(r.k==='both'?.94:.86)?r.step.check:prompt,55,1042,32,1290,'#dfe2e7')
   const caption=r.k==='reg'||r.k==='indicator'
-   ? !r.on&&head&&couplerMoving(r,head)?'矢印は外殻の動きの例':'配線経路・ロック形状は推定'
+   ? !r.on&&head&&couplerMoving(r,head)?'矢印は外殻の動きの例':r.k==='reg'?'金具・配線・ロック形状は推定':'配線経路・ロック形状は推定'
    : '形状・工具・動作量は推定'
   text(caption,1460,1041,29,398,'#bec4cb')
   c.restore()
