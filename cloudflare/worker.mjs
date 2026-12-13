@@ -1,6 +1,7 @@
 const host = 'pitguide.skjshr.com'
 const garage = '/triumph/daytona-675r/2014/'
 const chunk = 690000
+const staticWindow = 3
 function reject(status, extra = {}) {
   return new Response(null,{status,headers:{'Cache-Control':'no-store', ...extra}})
 }
@@ -18,7 +19,8 @@ export default {
   const {s:size,sha,type} = files[file]
   const headers = new Headers({
     'Content-Type':type + (/^text\//.test(type)?'; charset=utf-8':''),
-    'Cache-Control':'public, max-age=0, must-revalidate',
+    'Cache-Control':/^cad\/[^/]+\.[a-f0-9]{16}\.gz$/.test(file)?
+      'public, max-age=31536000, immutable':'public, max-age=0, must-revalidate',
     'Content-Security-Policy':"default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:",
     'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer',
     'X-Robots-Tag':'noindex, nofollow','Accept-Ranges':'bytes','ETag':'"'+sha+'"'
@@ -48,6 +50,56 @@ export default {
     const to=i===lastIndex?hi-i*chunk+1:chunk
     if(to<=from||block.byteLength<to)return null
     return block.subarray(from,to)
+  }
+
+  if(type!=='video/mp4'){
+    const readWindow=async start=>{
+      const end=Math.min(lastIndex,start+staticWindow-1)
+      const parts=await Promise.all(Array.from({length:end-start+1},(_,offset)=>readPart(start+offset)))
+      if(parts.some(part=>!part))throw new Error('Asset chunk is missing or incomplete')
+      return parts
+    }
+    const windowResult=async start=>{
+      try{return {parts:await readWindow(start)}}
+      catch(error){return {error}}
+    }
+
+    let current
+    try{current=await readWindow(firstIndex)}catch{return reject(503)}
+    let cursor=0
+    let nextIndex=firstIndex+current.length
+    let pending=null
+    const prefetch=()=>{
+      if(!pending&&nextIndex<=lastIndex){
+        const start=nextIndex
+        nextIndex=Math.min(lastIndex+1,start+staticWindow)
+        pending=windowResult(start)
+      }
+    }
+    const body=new ReadableStream({
+      start(controller){
+        controller.enqueue(current[cursor])
+        current[cursor++]=null
+        if(cursor===current.length)prefetch()
+      },
+      async pull(controller){
+        if(cursor>=current.length){
+          if(!pending){controller.close();return}
+          const result=await pending
+          pending=null
+          if(result.error){controller.error(result.error);return}
+          current=result.parts
+          cursor=0
+        }
+        controller.enqueue(current[cursor])
+        current[cursor++]=null
+        if(cursor===current.length){
+          if(nextIndex<=lastIndex)prefetch()
+          else if(!pending)controller.close()
+        }
+      }
+    })
+    return new Response(body,{status,headers})
   }
 
   // Load only the first requested chunk before committing the HTTP status.

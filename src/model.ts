@@ -27,6 +27,24 @@ export type Piece={id:string,group:string,mesh:T.Object3D,home:T.Vector3}
 export type Model=Awaited<ReturnType<typeof assemble>>
 const paint=(color:number,roughness=.43,metalness=.24)=>new T.MeshStandardMaterial({color,roughness,metalness,side:T.DoubleSide})
 
+// Cache immutable fastener/tool trees. Clones retain shared mesh geometry and
+// materials, while each instance keeps independent transforms and userData.
+const hardwareTemplates=new Map<string,T.Object3D>()
+function hardwareInstance<T extends T.Object3D>(key:string,create:()=>T):T{
+ let template=hardwareTemplates.get(key)
+ if(!template){template=create();hardwareTemplates.set(key,template)}
+ return template.clone(true) as T
+}
+
+// Yield a paint opportunity in the foreground, and avoid stalling assembly if
+// the page is backgrounded where requestAnimationFrame may be suspended.
+function yieldToBrowser():Promise<void>{
+ return new Promise(resolve=>{
+  if(typeof document!=='undefined'&&document.visibilityState==='visible'&&typeof requestAnimationFrame==='function')requestAnimationFrame(()=>resolve())
+  else setTimeout(resolve,0)
+ })
+}
+
 // Roll the working edge of the pad inward, leaving the seat base and bolt
 // in place. The foam deformation is illustrative, not a specified bend angle.
 function riderPad(geo:T.BufferGeometry,mat:T.Material){
@@ -142,14 +160,24 @@ async function read(path:string){
 }
 type Section={id:string,start:number,end:number}
 type Body={id:string,side:string,g:string,n:number,t:number}
+async function binary(path:string,gzip=path.endsWith('.gz')){
+ const response=await read(path)
+ return gzip?new Response(response.body!.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer():response.arrayBuffer()
+}
+async function glb(path:string){
+ return new GLTFLoader().parseAsync(await binary(path),'')
+}
 export async function assemble(scene:T.Scene,includeDetail=true){
+ let deadline=0
+ const pause=async()=>{await yieldToBrowser();deadline=performance.now()+10}
  const a=vehicle.assets
  const [body,parts,frame,ranges,panels,detail]=await Promise.all([
-  read(a.shell).then(r=>r.arrayBuffer()),read(a.index).then(r=>r.json() as Promise<Body[]>),
-  read(a.frame).then(r=>new Response(r.body!.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()),
+  binary(a.shell),read(a.index).then(r=>r.json() as Promise<Body[]>),
+  binary(a.frame,true),
   read(a.ranges).then(r=>r.json() as Promise<{sections:Record<string,Section[]>}>),
-  new GLTFLoader().loadAsync(a.panels),includeDetail?new GLTFLoader().loadAsync(a.detail):null])
+  glb(a.panels),includeDetail?glb(a.detail):null])
  const pieces:Piece[]=[],tools=new Map<string,T.Object3D>()
+ const wellGeometry=new T.TorusGeometry(5.7,1.25,8,24),wellMaterial=paint(0x595e65)
  function add(id:string,group:string,mesh:T.Object3D,home=new T.Vector3()){
   mesh.position.copy(home);mesh.userData.pid=id;mesh.userData.group=group
   mesh.traverse(o=>{o.userData.pid=id;o.userData.group=group})
@@ -157,7 +185,9 @@ export async function assemble(scene:T.Scene,includeDetail=true){
  }
  const carbonMap=carbon()
  let offset=0
- for(const o of parts){
+ for(let partIndex=0;partIndex<parts.length;partIndex++){
+  if(performance.now()>deadline)await pause()
+  const o=parts[partIndex]
   const p=new Int16Array(body,offset,o.n*3)
   const f=new Uint16Array(body,offset+o.n*6,o.t*3)
   offset+=(o.n+o.t)*6
@@ -177,11 +207,13 @@ export async function assemble(scene:T.Scene,includeDetail=true){
    continue
   }
   const positions=new Float32Array(f.length*3)
-  f.forEach((j,i)=>{
+  for(let i=0;i<f.length;i++){
+   const j=f[i]
    let x=p[j*3]/20,h=p[j*3+1]/20
    if(o.id==='frontEar')[x,h]=guardEar(x,h)
    pos(x,h,p[j*3+2]/20).toArray(positions,i*3)
-  })
+   if(i&&i%24000===0&&performance.now()>deadline)await pause()
+  }
   const geo=toCreasedNormals(new T.BufferGeometry().setAttribute('position',new T.BufferAttribute(positions,3)),.74)
   const white=['noseWing','arch','tail','tailTop'].includes(o.id)
   const mat=white?paint(0xf5f6f7,.26,.18):paint(0x292c33,.38,.34)
@@ -204,7 +236,9 @@ export async function assemble(scene:T.Scene,includeDetail=true){
   const n=view.getUint32(at,true);at+=4
   const raw=new Int16Array(frame,at,n*9);at+=18*n
   const cols=new Uint8Array(frame,at,n*3);at+=3*n
-  for(const {id,start,end} of ranges.sections[section]){
+  for(let sectionIndex=0;sectionIndex<ranges.sections[section].length;sectionIndex++){
+   if(performance.now()>deadline)await pause()
+   const {id,start,end}=ranges.sections[section][sectionIndex]
    const positions=new Float32Array((end-start)*9),rgb=new Float32Array(positions.length)
    const c=new T.Color()
    for(let i=start;i<end;i++){
@@ -214,6 +248,7 @@ export async function assemble(scene:T.Scene,includeDetail=true){
      pos(raw[k]/20,raw[k+1]/20,raw[k+2]/20).toArray(positions,k-start*9)
      c.toArray(rgb,k-start*9)
     }
+    if(i>start&&(i-start)%12000===0&&performance.now()>deadline)await pause()
    }
    const geo=toCreasedNormals(new T.BufferGeometry().setAttribute('position',new T.BufferAttribute(positions,3)),.66)
    geo.setAttribute('color',new T.BufferAttribute(rgb,3))
@@ -240,6 +275,7 @@ export async function assemble(scene:T.Scene,includeDetail=true){
  }
  add('screenC','screen',shield())
  for(const s of [1,-1]){
+  await yieldToBrowser()
   const side=s===1?'R':'L'
   add('tail'+side,'tail',tail(s))
   add('mirror'+side,'screen',mirror(s))
@@ -274,7 +310,9 @@ export async function assemble(scene:T.Scene,includeDetail=true){
  add('seatLockDetail','lock',seatLock(),pos(...seatLockMount))
  add('batteryHarness','frame',batteryHarness())
  add('battery','frame',new T.Mesh(new RoundedBoxGeometry(143,91,160,3,6),paint(0x252730)),pos(466,247,0))
- for(const a of anchors){
+ for(let anchorIndex=0;anchorIndex<anchors.length;anchorIndex++){
+  if(anchorIndex%8===0&&performance.now()>deadline)await pause()
+  const a=anchors[anchorIndex]
   if(a.kind==='point')continue
   const home=pos(...a.position)
   const q=new T.Quaternion().setFromUnitVectors(upZ,vec(a.axis))
@@ -290,16 +328,20 @@ export async function assemble(scene:T.Scene,includeDetail=true){
    const pad=new T.Mesh(new RoundedBoxGeometry(31,11,29,2,2),paint(a.position[2]<0?0xc82925:0x13151b))
    add('pad'+a.key,'frame',pad,home.clone().add(new T.Vector3(0,-5,0)))
   }
-  const bolt=add(a.key,'fastener',a.kind==='nut'?mirrorNut():screw(a.kind),home);bolt.quaternion.copy(q)
-  if(a.kind==='nut')bolt.add(mirrorCap())
-  const tool=a.kind==='nut'?mirrorSocket():driver(a.kind);tool.quaternion.copy(q);scene.add(tool);tools.set(a.key,tool)
-  const well=new T.Mesh(new T.TorusGeometry(5.7,1.25,8,24),paint(0x595e65))
+  const bolt=add(a.key,'fastener',a.kind==='nut'?hardwareInstance('mirror-nut',mirrorNut):hardwareInstance('screw-'+a.kind,()=>screw(a.kind as 'screw'|'rivet'|'terminal')),home);bolt.quaternion.copy(q)
+  if(a.kind==='nut')bolt.add(hardwareInstance('mirror-cap',mirrorCap))
+  const tool=a.kind==='nut'?hardwareInstance('mirror-socket',mirrorSocket):hardwareInstance('driver-'+a.kind,()=>driver(a.kind as 'screw'|'rivet'|'terminal'));tool.quaternion.copy(q);scene.add(tool);tools.set(a.key,tool)
+  const well=new T.Mesh(wellGeometry,wellMaterial)
   well.quaternion.copy(q);add('well-'+a.key,'hole',well,home)
  }
  if(detail){
   detail.scene.scale.setScalar(1000)
   detail.scene.updateMatrixWorld(true)
-  for(const child of [...detail.scene.children]){
+  // attach() removes the child from its old parent. Iterate a stable snapshot.
+  const attachments=[...detail.scene.children]
+  for(let detailIndex=0;detailIndex<attachments.length;detailIndex++){
+   if(detailIndex%12===0&&performance.now()>deadline)await pause()
+   const child=attachments[detailIndex]
    const label=String(child.userData.name||child.name)
    const parent=pieces.find(p=>label.startsWith(p.id+'.')||label.startsWith(p.id+'frameFixing'))
    if(parent){

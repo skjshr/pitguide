@@ -2,7 +2,7 @@
 import { stat } from 'node:fs/promises'
 
 export const staticFiles = [
-  'garage.html', 'hero.webp', 'index.html', 'cad.html', 'bench.css', 'mark.svg',
+  'garage.html', 'hero.webp', 'locator.webp', 'index.html', 'cad.html', 'bench.css', 'mark.svg',
   'cad/body.bin', 'cad/index.json', 'cad/chassis.bin', 'cad/chassis-groups.json',
   'cad/fairing.glb', 'cad/detail.glb', 'cad/Daytona675R-reference.zip',
 ]

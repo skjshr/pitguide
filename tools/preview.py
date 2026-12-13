@@ -88,7 +88,8 @@ class Handler(SimpleHTTPRequestHandler):
 
         length = max(0, end - start + 1)
         self.send_response(status)
-        self.send_header('Content-Type', mimetypes.guess_type(str(target))[0] or 'application/octet-stream')
+        mime = {'.webp': 'image/webp', '.gz': 'application/octet-stream'}.get(target.suffix)
+        self.send_header('Content-Type', mime or mimetypes.guess_type(str(target))[0] or 'application/octet-stream')
         self.send_header('Accept-Ranges', 'bytes')
         self.send_header('Content-Length', str(length))
         if status == 206:

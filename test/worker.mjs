@@ -82,7 +82,105 @@ async function testSmallStreamingUnit() {
   console.log('PASS: small streaming unit, range, HEAD, sequential chunks, and missing chunks')
 }
 
+async function testParallelStaticUnit() {
+  const bytes = Buffer.alloc(chunk * 7 + 19)
+  for (let i = 0; i < bytes.length; i++) bytes[i] = (i * 7) % 251
+  const manifest = {
+    'cad/test.glb': { s: bytes.length, sha: 'static-unit', type: 'model/gltf-binary', prefix: 'unit/' },
+  }
+  const moduleText = `const files = ${JSON.stringify(manifest)};\n${source}`
+  const runtime = await import(`data:text/javascript;base64,${Buffer.from(moduleText).toString('base64')}`)
+  const unitWorker = runtime.default
+  const makeEnv = (missing = new Set()) => {
+    let active = 0
+    let maxActive = 0
+    let calls = 0
+    return {
+      stats: () => ({ active, maxActive, calls }),
+      ASSETS: {
+        async get(key) {
+          calls++
+          active++
+          maxActive = Math.max(maxActive, active)
+          try {
+            await new Promise(resolve => setTimeout(resolve, 8))
+            const index = Number(key.split('~')[1] ?? 0)
+            if (missing.has(index)) return null
+            const start = index * chunk
+            const end = Math.min(bytes.length, start + chunk)
+            return bytes.buffer.slice(bytes.byteOffset + start, bytes.byteOffset + end)
+          } finally {
+            active--
+          }
+        },
+      },
+    }
+  }
+  const get = (env, range, method = 'GET') => unitWorker.fetch(
+    new Request('https://pitguide.skjshr.com' + prefix + 'cad/test.glb', {
+      method,
+      headers: range ? { Range: range } : {},
+    }), env,
+  )
+
+  const env = makeEnv()
+  const response = await get(env)
+  assert.equal(response.status, 200)
+  assert.equal(response.headers.get('content-length'), String(bytes.length))
+  const reader = response.body.getReader()
+  const first = await reader.read()
+  assert.equal(first.value.byteLength, chunk)
+  assert.equal(env.stats().calls, 3, 'static response should prefetch only its first three chunks')
+  assert.equal(env.stats().maxActive, 3, 'static chunk reads should use three concurrent KV reads')
+  const received = [Buffer.from(first.value)]
+  while (true) {
+    const item = await reader.read()
+    if (item.done) break
+    received.push(Buffer.from(item.value))
+  }
+  assert.ok(Buffer.concat(received).equals(bytes), 'parallel static chunks must stream in order without gaps')
+  assert.equal(env.stats().maxActive, 3, 'static chunk concurrency must never exceed three')
+
+  const rangedEnv = makeEnv()
+  const rangeStart = chunk - 3
+  const rangeEnd = chunk * 5 + 4
+  const ranged = await get(rangedEnv, `bytes=${rangeStart}-${rangeEnd}`)
+  assert.equal(ranged.status, 206)
+  assert.equal(ranged.headers.get('content-range'), `bytes ${rangeStart}-${rangeEnd}/${bytes.length}`)
+  assert.ok(Buffer.from(await ranged.arrayBuffer()).equals(bytes.subarray(rangeStart, rangeEnd + 1)))
+  assert.ok(rangedEnv.stats().maxActive <= 3)
+
+  const missingInitialEnv = makeEnv(new Set([1]))
+  const missingInitial = await get(missingInitialEnv)
+  assert.equal(missingInitial.status, 503, 'a missing chunk in the initial static window must retain the 503 response')
+
+  const missingLaterEnv = makeEnv(new Set([4]))
+  const missingLater = await get(missingLaterEnv)
+  assert.equal(missingLater.status, 200)
+  const laterReader = missingLater.body.getReader()
+  const prefixParts = []
+  await assert.rejects(async () => {
+    while (true) {
+      const item = await laterReader.read()
+      if (item.done) break
+      prefixParts.push(Buffer.from(item.value))
+    }
+  }, /missing or incomplete/, 'a later missing static chunk must terminate the stream')
+  assert.ok(Buffer.concat(prefixParts).equals(bytes.subarray(0, chunk * 3)),
+    'on later failure, only already-complete ordered chunks may be emitted')
+  assert.ok(missingLaterEnv.stats().maxActive <= 3)
+
+  const headEnv = makeEnv()
+  const head = await get(headEnv, undefined, 'HEAD')
+  assert.equal(head.status, 200)
+  assert.equal(head.headers.get('content-length'), String(bytes.length))
+  assert.equal(headEnv.stats().calls, 0, 'HEAD must not fetch static asset chunks')
+
+  console.log('PASS: non-video static assets prefetch at most three chunks in parallel, preserve order/ranges, and fail safely')
+}
+
 await testSmallStreamingUnit()
+await testParallelStaticUnit()
 if (process.argv.includes('--unit-only')) process.exit(0)
 
 const files = JSON.parse(read('out/files.json', 'utf8'))

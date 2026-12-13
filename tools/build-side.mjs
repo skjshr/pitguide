@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
 import {createHash} from 'node:crypto'
+import {gzipSync} from 'node:zlib'
 import {mkdir, readFile, copyFile, writeFile} from 'node:fs/promises'
 import path from 'node:path'
 import {build} from 'esbuild'
@@ -36,16 +37,29 @@ for(const course of courses)for(const phase of ['off','on']){
   for(const c of chapters)assert.equal(c.title,steps.find(row=>row.id===c.id).title)
 }
 assert.equal(steps.length,ids.size)
-const base=['bench.css','hero.webp','mark.svg','index.html',...Object.values(vehicle.assets)]
-const offline=[...base,'bench.js','media.js']
+// Pack the transfer copy only. The original Blender exports and the local
+// capture pipeline still use standard GLBs. No resampling or quantisation.
+await Promise.all(['cad','media'].map(f=>mkdir(path.join(out,f),{recursive:true})))
+const packed=[]
+for(const key of ['shell','panels','detail','frame']){
+  const file=vehicle.assets[key]
+  const input=await readFile('public/'+file)
+  const bytes=key==='frame'?input:gzipSync(input,{level:9})
+  const hash=createHash('sha256').update(bytes).digest('hex').slice(0,16)
+  const name=file+'.'+hash+'.gz'
+  await writeFile(path.join(out,name),bytes)
+  packed.push(name)
+  vehicle.assets[key]=name
+}
+const base=['bench.css','hero.webp','locator.webp','mark.svg','index.html',vehicle.assets.ranges,vehicle.assets.index]
+const offline=[...base,...packed,'bench.js','media.js']
 const media=['media/off.mp4','media/on.mp4','media/chapters.json','media/preview.webp']
-const extras={}
+const extras=Object.fromEntries(packed.map(file=>[file,'application/octet-stream']))
 for(const k of Object.keys(collection)){
   const dir='media/guides/'+k+'/'
   offline.push(dir+'preview.webp')
   for(const file of ['off.mp4','on.mp4','preview.webp'])extras[dir+file]=file.endsWith('.mp4')?'video/mp4':'image/webp'
 }
-await Promise.all(['cad','media'].map(f=>mkdir(path.join(out,f),{recursive:true})))
 await Promise.all([
   ...base.map(f=>copyFile('public/'+f,path.join(out,f))),
   ...media.map(f=>copyFile('out/'+f,path.join(out,f))),
@@ -58,6 +72,7 @@ await Promise.all([
   }),
   build({entryPoints:['src/bench.ts'],outdir:out,bundle:true,format:'iife',target:'es2020',minify:true,legalComments:'inline',
     plugins:[{name:'only-approved-steps',setup(b){
+      b.onLoad({filter:/[\\/]vehicle\.json$/},()=>({contents:JSON.stringify(vehicle),loader:'json'}))
       b.onLoad({filter:/[\\/]procedures\.json$/},()=>({contents:JSON.stringify({courses,steps}),loader:'json'}))
     }}]})
 ])
@@ -81,6 +96,7 @@ const home=garage.replace(cta,'<a class="action" href="'+scope+'">').replace('�
   .photo img { height: 208px; object-fit: contain; }
   footer { padding-block: 10px 14px; }
 }</style>`)
+  .replace('class="photo" href="'+vehicle.route+'"','class="photo" href="'+scope+'"')
   .replaceAll(vehicle.route+'hero.webp',scope+'hero.webp')
   .replace('右側面','右前方')
   .replace('純正外装 10部位<span></span>整備動画 4本','カウル脱着 39工程<span></span><a href="'+vehicle.route+'" style="display:inline-flex;align-items:center;min-height:44px;color:inherit;text-decoration:underline;text-underline-offset:4px">全外装メニュー</a>')

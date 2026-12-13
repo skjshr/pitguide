@@ -3,14 +3,14 @@
 import assert from 'node:assert/strict'
 import {readFile, copyFile, writeFile} from 'node:fs/promises'
 import {createHash} from 'node:crypto'
+import {gunzipSync} from 'node:zlib'
 import {pathToFileURL} from 'node:url'
 import {resolve} from 'node:path'
 
 const out='.local/side-release/'
 const files=JSON.parse(await readFile(out+'files.json','utf8'))
 const blocks=new Map()
-const expected=['bench.css','bench.js','cad/body.bin','cad/chassis-groups.json','cad/chassis.bin',
-  'cad/detail.glb','cad/fairing.glb','cad/index.json','garage.html','hero.webp','index.html',
+const expected=['bench.css','bench.js','cad/chassis-groups.json','cad/index.json','garage.html','hero.webp','locator.webp','index.html',
   'mark.svg','media.js','media/chapters.json','media/off.mp4','media/on.mp4','media/preview.webp','sw.js']
 const guides=JSON.parse(await readFile('vehicles/daytona-675r-2014/guides.json','utf8'))
 const extras=guides.slice(1).map(k=>'media/guides/'+k+'/')
@@ -20,12 +20,23 @@ for (const dir of extras){
   assert.ok(offline.includes(dir+'preview.webp'))
 }
 assert.ok(!offline.includes('.mp4'))
+const packedCad=Object.keys(files).filter(file=>/^cad\/(?:body\.bin|chassis\.bin|detail\.glb|fairing\.glb)\.[a-f0-9]{16}\.gz$/.test(file))
+assert.equal(packedCad.length,4,'files.json must contain exactly four SHA256-named compressed CAD assets')
+assert.deepEqual(packedCad.map(file=>file.split('/')[1].replace(/\.[a-f0-9]{16}\.gz$/,'')).sort(),
+  ['body.bin','chassis.bin','detail.glb','fairing.glb'])
+expected.push(...packedCad)
 assert.deepEqual(Object.keys(files),expected.sort())
 for(const [file,entry] of Object.entries(files)){
   const bytes=await readFile(out+file)
   assert.equal(entry.s,bytes.length)
   assert.equal(entry.sha,createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex'))
   assert.equal(entry.prefix,'bench-'+entry.sha.slice(0,12)+'/')
+  const cad=/^cad\/(body\.bin|chassis\.bin|detail\.glb|fairing\.glb)\.([a-f0-9]{16})\.gz$/.exec(file)
+  if(cad){
+    assert.equal(cad[2],createHash('sha256').update(bytes).digest('hex').slice(0,16),file+' filename SHA256')
+    const publicBytes=await readFile('public/cad/'+cad[1])
+    assert.deepEqual(cad[1]==='chassis.bin'?bytes:gunzipSync(bytes),publicBytes,file+' public CAD bytes')
+  }
   for(let start=0;start<bytes.length;start+=690000){
     blocks.set(entry.prefix+file+(bytes.length>690000?'~'+(start/690000):''),bytes.subarray(start,start+690000))
   }
@@ -47,6 +58,23 @@ assert.ok((await (await request('/')).text()).includes('href="'+side+'"'))
 for(const p of [side,side+'?guide=side',side+'bench.js',side+'sw.js'])assert.equal((await request(p)).status,200)
 for(const p of ['worker.mjs','files.json','side.mjs','cad.html','original.mjs','media/all.mp4','.local/'])assert.equal((await request(side+p)).status,404)
 assert.equal((await request(side,{method:'POST'})).status,405)
+for(const file of packedCad){
+  const response=await request(side+file)
+  assert.equal(response.status,200,file+' GET')
+  assert.equal(response.headers.get('cache-control'),'public, max-age=31536000, immutable',file+' immutable cache')
+  assert.equal(Number(response.headers.get('content-length')),files[file].s,file+' content length')
+  assert.deepEqual(Buffer.from(await response.arrayBuffer()),await readFile(out+file),file+' GET bytes')
+}
+for(const file of ['index.html','garage.html','bench.js','media.js']){
+  const response=await request(side+file)
+  assert.equal(response.status,200,file+' GET')
+  assert.equal(response.headers.get('cache-control'),'public, max-age=0, must-revalidate',file+' revalidation cache')
+  const etag=response.headers.get('etag')
+  assert.ok(etag,file+' ETag')
+  const revalidated=await request(side+file,{headers:{'If-None-Match':etag}})
+  assert.equal(revalidated.status,304,file+' conditional revalidation')
+  assert.equal(revalidated.headers.get('cache-control'),'public, max-age=0, must-revalidate',file+' 304 cache')
+}
 // Node lacks the Workers stream. Check the advertised byte count against what
 // the worker actually writes, including the two-byte media probe.
 const lengths=[]
