@@ -302,7 +302,10 @@ function tick(now:number){
   time=0
   render()
  }else{
-  time=Math.min(1,time+elapsed*speed/(duration(step(),phase)*1000))
+  time+=elapsed*speed/(duration(step(),phase)*1000)
+  // 120 × (50 ms / 6000 ms) can accumulate just short of 1. End on
+  // this display tick instead of leaving a full timeline in play mode.
+  if(time>=1-1e-10)time=1
   const finished=time===1&&loop!==1
   const advance=finished&&loop===2&&index+1<steps().length
   // Render the terminal pose once at still resolution. Manual pause

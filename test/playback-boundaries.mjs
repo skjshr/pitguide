@@ -73,12 +73,17 @@ try {
     const overlay=document.querySelector('#overlay').getContext('2d')
     const time=document.querySelector('#time')
     const original=window.requestAnimationFrame,clear=overlay.clearRect
+    const clock=performance.now,epoch=performance.now()
     let next,count=0
     window.requestAnimationFrame=cb=>{next=cb;return 1}
     overlay.clearRect=function(...args){count++;return clear.apply(this,args)}
     try{
+      // A click and the first timestamp can be on the same timer quantum.
+      // Reproduce that boundary deterministically, even on a busy machine.
+      performance.now=()=>epoch
       play.click()
-      const start=performance.now()
+      const start=epoch
+      performance.now=clock
       const changes=[]
       for(let i=1;i<=120;i++){
         const was=count
@@ -87,6 +92,7 @@ try {
       }
       return {changes,time:time.value,stopped:play.getAttribute('aria-label')}
     }finally{
+      performance.now=clock
       window.requestAnimationFrame=original
       overlay.clearRect=clear
     }
