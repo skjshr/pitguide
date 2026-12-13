@@ -7,9 +7,11 @@ import type {Step,Phase,Point} from './types'
 import {anchors,targets,studPosition,type Anchor} from './catalog/vehicle'
 import {pos,delta,vec,upZ,type Model} from './model'
 import {exteriorMotion,exteriorShots,exteriorTransform} from './exterior'
+import {setTailLoom} from './tail-loom'
+import {poseSeatLock} from './seat-lock'
 
 export const ease=(t:number,a=0,b=1)=>T.MathUtils.smoothstep(t,a,b)
-export const duration=(s:Step,p:Phase)=>s.motion==='mirror'?24:s.motion==='rad'?8:Math.max(s.motion==='indicator'?8:6,3+2.25*targets(s,p).length)
+export const duration=(s:Step,p:Phase)=>s.motion==='mirror'?24:s.motion==='tail-08'?12:s.motion==='rad'?8:Math.max(s.motion==='indicator'?8:6,3+2.25*targets(s,p).length)
 const alias=(k:string)=>({seatback:'seat',hookin:'hook'} as Record<string,string>)[k]||k
 export type Shot={center:Point,dir:Point,span:number}
 export const whole:Shot={center:[670,381,0],dir:[.55,.215,1],span:1480}
@@ -96,6 +98,7 @@ export function state(steps:Step[],phase:Phase,i:number,t:number){
     if(anchor)n=ease(sequence(anchor),.09,.91)
    }
    if(staged.includes(m))n=on?ease(t,.15,.35):ease(t,.68,.96)
+   if(m==='tail-08')n=on?ease(t,.79,.98):ease(t,.82,.98)
    if(m==='mirror'){
     const local=t-mirrorStart(side)
     n=on?ease(local,.012,.085):ease(local,.406,.469)
@@ -210,6 +213,16 @@ export function pose(model:Model,r:State|null,mode:string,part:string){
   const side=id.endsWith('L')?'L':'R',s=side==='L'?-1:1
   mesh.position.copy(home)
   mesh.visible=true
+  if(id==='seatLockDetail'){
+   mesh.visible=r?.k==='tail-08'
+   if(mesh.visible&&r){
+    const track=exteriorPose('tailL',r)!
+    mesh.quaternion.copy(track.rotation)
+    mesh.position.applyQuaternion(track.rotation).add(track.offset)
+    poseSeatLock(mesh as T.Group,r.t,r.on)
+   }
+   continue
+  }
   // On the bench the cowl is already off the bike. Use the same panel
   // geometry at its local origin and keep the frame loom on the vehicle.
   if(id.startsWith('noseWire')){
@@ -391,6 +404,22 @@ export function pose(model:Model,r:State|null,mode:string,part:string){
   if(!r&&mode==='explode'&&isPanel)mesh.position.z+=s*350
   if(!r&&part===group&&mode==='highlight')active.add(id)
  }
+ // Keep the schematic lamp loom synchronized with the lower panel transform.
+ // This is shared by the dedicated tail guide and the combined all guide.
+ const lower=pieces.find(p=>p.id==='tailBaseC')
+ const loom=pieces.find(p=>p.id==='tailLoomC')
+ if(lower&&loom){
+  let separated=r?.amount('tail-10')??0
+  if(r?.k==='tail-10'&&!r.on){
+   const plug=anchors.find(a=>a.motion==='tail-10'&&a.kind==='coupler')
+   if(plug){const track=r.bolt(plug);separated=couplerGap(false,track.u,track.n)}
+  }else if(r?.k==='tail-09'&&r.on){
+   // Reconnect before the held cover begins returning to the frame.
+   separated=1-ease(r.t,.02,.15)
+  }
+  loom.mesh.visible=!!r&&r.k.startsWith('tail-')
+  if(loom.mesh.visible)setTailLoom(loom.mesh,lower.mesh.position.clone().sub(lower.home),separated)
+ }
  if(r?.k==='indy')return active
  // Hold the socket with the fairing, and flex the opposite end towards
  // the moving plug. Rest endpoints are recalculated after a backwards seek.
@@ -420,7 +449,10 @@ export function marker(a:Anchor,r:State,model:Model){
  const obj=model.pieces.find(p=>p.id===a.key)
  const p=pos(...a.position)
  if(a.kind==='point'){
-  if(a.motion==='lift'){
+  if(a.motion==='tail-08'){
+   const lock=model.pieces.find(item=>item.id==='seatLockDetail')?.mesh
+   lock?.getObjectByName(a.key.endsWith('-0')?'seat-lock-sleeve':'seat-lock-tip')?.getWorldPosition(p)
+  }else if(a.motion==='lift'){
    const {rotation,offset}=trimPose(a.side,r.amount('lift',a.side),r.on)
    p.applyQuaternion(rotation).add(offset)
   }
@@ -431,6 +463,11 @@ export function marker(a:Anchor,r:State,model:Model){
    const {rotation,offset}=r.panelPose(a.side)
    p.applyQuaternion(rotation).add(offset)
   }
+ }else if(a.kind==='coupler'&&a.motion==='tail-10'){
+  // The special loom replaces the generic ex-tail-10 connector mesh.
+  const loom=model.pieces.find(item=>item.id==='tailLoomC')?.mesh
+  const plug=loom?.getObjectByName('tail-lamp-panel-side-half-estimate')
+  if(plug)plug.getWorldPosition(p)
  }else if(obj){
   p.copy(obj.mesh.position)
   if(a.kind==='nut'&&r.bolt(a).hand)p.addScaledVector(vec(a.axis),obj.mesh.getObjectByName('mirror-nut-cap-estimate')!.position.z)

@@ -10,6 +10,8 @@ import { mask } from './mask'
 import { noseLoom } from './nose-loom'
 import { infill } from './infill'
 import {tail} from './tail'
+import { tailLoom } from './tail-loom'
+import {seatLock,seatLockMount} from './seat-lock'
 import { mirror, shield, returnPanel } from './canopy'
 import { screw,driver,connector,fairingMount,mirrorNut,mirrorSocket,mirrorCap } from './hardware'
 import { anchors,vehicle,studPosition } from './catalog/vehicle'
@@ -268,6 +270,8 @@ export async function assemble(scene:T.Scene,includeDetail=true){
   add('receiver'+side,'frame',socket,pos(x,h,d-7*s))
   add('guard'+side,'guard',box(200,32,37,0x24252c,10),pos(840,310,152*s))
  }
+ add('tailLoomC','tail-loom',tailLoom(pos))
+ add('seatLockDetail','lock',seatLock(),pos(...seatLockMount))
  add('batteryHarness','frame',batteryHarness())
  add('battery','frame',new T.Mesh(new RoundedBoxGeometry(143,91,160,3,6),paint(0x252730)),pos(466,247,0))
  for(const a of anchors){
@@ -275,6 +279,8 @@ export async function assemble(scene:T.Scene,includeDetail=true){
   const home=pos(...a.position)
   const q=new T.Quaternion().setFromUnitVectors(upZ,vec(a.axis))
   if(a.kind==='coupler'){
+   // The tail lamp connector and its loom are represented by tailLoomC.
+   if(a.motion==='tail-10')continue
    const c=add(a.key,'connector',connector(),home);c.quaternion.copy(q)
    c.userData.side=a.side
    if(a.side==='R'||a.motion==='reg')c.rotateZ(Math.PI)

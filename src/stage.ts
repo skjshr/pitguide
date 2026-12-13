@@ -8,6 +8,7 @@ import {RoomEnvironment} from 'three/examples/jsm/environments/RoomEnvironment.j
 import {assemble,pos,vec,mm} from './model'
 import {upperInfillAxis} from './catalog/vehicle'
 import {mirrorMount} from './exterior'
+import {lockTiming} from './seat-lock'
 import {pose,marker,ease,couplerMoving,whole,focus,infillTravel,type Shot,type State} from './motion'
 import type {Point} from './types'
 import type {Part} from './catalog/parts'
@@ -137,6 +138,7 @@ export async function studio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chan
  }
  function annotate(r:State){
   hits.length=0
+  if(r.k==='tail-09'&&selected<0&&(r.on?r.t<.27:r.t>.8))return
   const radius=w<500?11:Math.min(24,Math.max(14,w/87))
   const movingPanel=(r.k==='high'||r.k==='low')&&(r.on?r.t<.36:r.t>.68)
   if(fixed&&fixed.span===1040&&['hook','indicator','stud','reg'].includes(r.k)){
@@ -183,6 +185,7 @@ export async function studio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chan
   // rivets. Leave all numbers visible, showing the active tool axis only.
   const compact=w<=500&&selected<0&&(r.k==='low'||r.k==='high')
   r.list.forEach((a,index)=>{
+   if(r.k==='tail-08'&&index!==(selected>=0?selected:Number(lockTiming(r.t,r.on).inner)))return
    if(movingPanel){
     if(r.k==='high'&&index%2||r.k==='low'&&index)return
     const sign=a.side==='L'?-1:1,t=r.amount(r.k)
@@ -262,7 +265,7 @@ export async function studio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chan
    }
    let [ax,ay]=project(p.clone().addScaledVector(dir,70))
    const d=Math.hypot(ax-x,ay-y)
-   if(d>4&&!upperClose&&(!compact||active)&&r.k!=='rad'&&r.k!=='stud'&&a.kind!=='coupler'&&(a.kind!=='nut'||active&&r.bolt(a).hand)){
+   if(d>4&&!upperClose&&(!compact||active)&&r.k!=='tail-08'&&r.k!=='rad'&&r.k!=='stud'&&a.kind!=='coupler'&&(a.kind!=='nut'||active&&r.bolt(a).hand)){
     const dx=(ax-x)/d,dy=(ay-y)/d,len=clear+radius*(r.k==='hook'&&introShot?4.5:2.35)
     ax=x+dx*len;ay=y+dy*len
     c.beginPath();c.moveTo(x+clear*dx,y+clear*dy);c.lineTo(ax,ay);c.moveTo(ax-dx*8-dy*5,ay-dy*8+dx*5);c.lineTo(ax,ay);c.lineTo(ax-dx*8+dy*5,ay-dy*8-dx*5)
@@ -391,6 +394,8 @@ export async function studio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chan
   const a=r?.list[selected]
   const handoff=r?.k==='stud'&&r.on&&intro&&!manual&&(!fixed||!labels)&&!a
   const upperJoint=r?.k==='hook'||handoff&&r.t<.575
+  const lockFocus=r?.k==='tail-08'&&!fixed?(a?1:lockTiming(r.t,r.on).focus):0
+  const lampFocus=!fixed&&r?(r.k==='tail-10'?1:r.k==='tail-09'?r.on?1-ease(r.t,.145,.27):ease(r.t,.8,1):0):0
   if(fixed)look(fixed)
   else if(!manual){
    let shot=r?focus(r.step):whole
@@ -490,6 +495,17 @@ export async function studio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chan
     const pull=ease(r.t,.72,1)
     shot={...shot,center:[1012,339+30*pull,0],span:T.MathUtils.lerp(shot.span,1030,pull)}
    }
+   if(lockFocus||lampFocus){
+    const point=model.pieces.find(o=>o.id===(lockFocus?'seatLockDetail':'tailLoomC'))!.mesh
+    const subject=lockFocus?point:point.getObjectByName('tail-lamp-frame-side-half-estimate')!
+    const p=subject.getWorldPosition(new T.Vector3())
+    const zoom=lockFocus||lampFocus
+    const dir=lockFocus?new T.Vector3(.08,.31,1):new T.Vector3(-.27,.17,1)
+    const close=new T.Vector3(p.x/mm+260,533-(p.y+(lockFocus?11:5))/mm,p.z/mm)
+    const view=vec(shot.dir).normalize().lerp(dir.normalize(),zoom)
+    if(lockFocus)view.y+=Math.sin(Math.PI*zoom)*.66
+    shot={center:new T.Vector3(...shot.center).lerp(close,zoom).toArray(),span:T.MathUtils.lerp(shot.span,lockFocus?78:98,zoom),dir:view.normalize().toArray()}
+   }
    look(shot,intro&&r&&r.k==='seat'&&!r.on?ease(r.t,0,.135):1)
   }
   const loomWork=r&&['sensor','looml','loomr'].includes(r.k)
@@ -532,11 +548,16 @@ export async function studio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chan
     mesh.visible=false
     continue
    }
-   const obstruction=behindMirror
+   const tailFade=lockFocus&&id!=='seatLockDetail'&&id!=='tailL'?lockFocus:lampFocus&&id!=='tailLoomC'?lampFocus:0
+   if(tailFade>.94&&['hole','connector','fastener','tail-loom'].includes(group)){
+    mesh.visible=false
+    continue
+   }
+   const obstruction=behindMirror||tailFade>0
     ||loomWork&&!active.has(id)||(r?.k==='three'||r?.k==='trim'||r?.k==='lift'||upperJoint)&&['cockpit','frontSuspension'].includes(mesh.userData.slot||id)
     ||(r?.k==='three'||upperJoint||r?.k==='lift')&&(group==='nose'||id==='frontMask')
     ||(upperJoint||r?.k==='three'||r?.k==='lift')&&/^(upper|backing)/.test(id)
-   const transparent=!opaque&&(obstruction||ghost||inside&&!localPlug||(flip&&!!r&&group==='frame')||r?.k==='battery'&&group==='tail'||(r&&['low','high','rad'].includes(r.k)&&group==='frame')||r?.k==='seat'&&id==='passenger')
+   const transparent=tailFade>0||!opaque&&(obstruction||ghost||inside&&!localPlug||(flip&&!!r&&group==='frame')||r?.k==='battery'&&group==='tail'||(r&&['low','high','rad'].includes(r.k)&&group==='frame')||r?.k==='seat'&&id==='passenger')
    mesh.traverse(o=>{
     if(!(o instanceof T.Mesh))return
     if(o.name.startsWith('inner-harness-rib-')){o.visible=!electrical}
@@ -549,10 +570,16 @@ export async function studio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chan
     const panelAlpha=electrical?(id==='regL'?.028:.093):.29
     const depthOpacity=held?(nearby?bodyAlpha:panelAlpha):0
     const contextFade=inside&&transparent&&!ghost&&!flip
-    const faded=behindMirror?T.MathUtils.lerp(m.userData.opacity,group==='nose'||id==='screenC'?.055:.012,mirrorFocus):obstruction?(upperJoint&&group==='nose'?.15:.065):infill&&id==='radiator'?.32:.17
+    const faded=tailFade?T.MathUtils.lerp(m.userData.opacity,.028,tailFade):behindMirror?T.MathUtils.lerp(m.userData.opacity,group==='nose'||id==='screenC'?.055:.012,mirrorFocus):obstruction?(upperJoint&&group==='nose'?.15:.065):infill&&id==='radiator'?.32:.17
     m.opacity=contextFade?T.MathUtils.lerp(depthOpacity,handoff&&obstruction?faded:m.userData.opacity,reveal):transparent?faded:m.userData.opacity
     m.transparent=!!transparent||m.userData.transparent;m.depthWrite=transparent?false:m.userData.depthWrite
     m.clippingPlanes=cut?[clip]:null
+    if(lampFocus&&id==='tailLoomC'&&m.emissive){
+     const mobile=o.parent?.name.includes('panel-side-half')
+     const socket=o.parent?.name.includes('frame-side-half')
+     m.emissive.setHex(mobile?0x962510:socket?0x174359:0)
+     return
+    }
     if(r?.k==='reg'&&m.emissive){
      // Contrast the active connector and its paired leads with the black
      // heat sink. These are guide colours, not wiring colour codes.

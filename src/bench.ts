@@ -37,11 +37,17 @@ const mini=$('map').querySelector('canvas')!
 const ctx=mini.getContext('2d')!
 type MovieIndex={fps:number,phases:Record<Phase,{chapters:{id:string,startFrame:number}[]}>}
 const movies=(window as Window&{pitMovies?:MovieIndex}).pitMovies
+// Supplemental films are served only by the loopback review server. All
+// chapters must match before exposing a movie for the selected course.
+const reviewFilms=(window as Window&{pitGuideFilms?:Record<string,MovieIndex>}).pitGuideFilms
 function clip(){
- if(!movies||guide.key!=='side')return
- const chapters=movies.phases[phase].chapters
+ const primary=guide.key==='side'
+ const film=primary?movies:reviewFilms?.[guide.key]
+ if(!film||guide[phase].some(s=>s.selectSide&&s.side!==selectedSide))return
+ const chapters=film.phases[phase].chapters
  if(chapters.length!==steps().length||chapters.some((c,i)=>c.id!==steps()[i].id))return
- return {src:'media/'+phase+'.mp4',starts:chapters.map(c=>c.startFrame/movies.fps)}
+ const dir=primary?'media/':'media/guides/'+guide.key+'/'
+ return {src:dir+phase+'.mp4',starts:chapters.map(c=>c.startFrame/film.fps)}
 }
 function positionPreview(photo:HTMLElement,i:number){
  if(!movies)return
@@ -52,7 +58,7 @@ function positionPreview(photo:HTMLElement,i:number){
 function updatePreview(){
  const stage=$('stage')
  $('step-preview')?.remove()
- if(!work||!movies||!clip()||!document.body.classList.contains('text-only'))return
+ if(!work||guide.key!=='side'||!movies||!clip()||!document.body.classList.contains('text-only'))return
  const photo=document.createElement('div')
  photo.id='step-preview'
  photo.setAttribute('role','img')
@@ -155,7 +161,7 @@ function go(i:number,keepPlaying=false,keepUndo=false){
  const underView=focus(s).dir[1]<-.9&&list.length>0&&list.every(a=>a.axis[1]<-.9)
  const orientation=underView?'底面図　作業は横から':s.motion==='reg'?sideText[s.side]+'カウル裏':s.motion==='lift'?'左右・片側ずつ':sideText[s.side]+'　/　乗車基準'
  $('status').classList.toggle('upper-joint',['hook','hookin'].includes(s.motion)||s.motion==='stud'&&phase==='on')
- $('status').innerHTML='<span class="plate">'+orientation+'</span>'+((['both','hook','hookin','reg','indicator','mirror'].includes(s.motion)||s.motion==='stud'&&phase==='on')?'<span class="joint-action" id="joint-action"></span>':'')
+ $('status').innerHTML='<span class="plate">'+orientation+'</span>'+((['both','hook','hookin','reg','indicator','mirror','tail-08','tail-10'].includes(s.motion)||s.motion==='stud'&&phase==='on')?'<span class="joint-action" id="joint-action"></span>':'')
  $('views').innerHTML=(clip()?btn('movie','MP4','play','glass video-trigger'):'')+btn('reset','視点を戻す','reset','glass','',true)+btn('full','全画面','full','glass','',true)
  player.innerHTML='<div class="timeline">'+btn('rewind','先頭に戻す','rewind','','',true)+btn('play','再生','play','play','',true)+
  '<input id="time" type="range" min="0" max="1000" step="1" value="0" aria-label="工程の再生位置">'+
@@ -468,7 +474,7 @@ function init(){
  hero()
  if(watch)detail.querySelectorAll<HTMLButtonElement>('[data-action=film-at]').forEach(b=>{if(b.dataset.value===requested)b.click()})
  else if(params.has('guide'))go(0)
- if(!captureMode&&'serviceWorker' in navigator){
+ if(!captureMode&&!reviewFilms&&'serviceWorker' in navigator){
   navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{document.body.dataset.offline='ready'}).catch(()=>toast('オフライン保存を利用できません'))
  }
  studio(gl,ink,selected=>{

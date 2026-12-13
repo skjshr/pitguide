@@ -6,12 +6,16 @@ import json
 import mimetypes
 import os
 import re
+import sys
 
 prefix = '/triumph/daytona-675r/2014/'
 OUT = Path('out').resolve()
+FILM_REVIEW = Path('.local/film-review').resolve()
 
 
 class Handler(SimpleHTTPRequestHandler):
+    review_keys = frozenset()
+
     def resolve_allowlisted_file(self, url):
         """Resolve a URL only when its exact relative key is in files.json."""
         path = urlsplit(url).path
@@ -21,6 +25,19 @@ class Handler(SimpleHTTPRequestHandler):
             key = path[len(prefix):] or 'index.html'
         else:
             return None
+
+        if self.review_keys:
+            if key in ('media.js', 'bench.js'):
+                return FILM_REVIEW / key
+            if key == 'bench.css':
+                return Path('public/bench.css').resolve()
+            clip = re.fullmatch(r'media/guides/([a-z][a-z0-9-]*)/(off|on)\.mp4', key)
+            if clip and clip[1] in self.review_keys:
+                base = Path('render/guides').resolve()
+                target = (base / clip[1] / (clip[2]+'.mp4')).resolve()
+                if target.is_relative_to(base) and target.is_file():
+                    return target
+                return None
 
         try:
             files = json.loads((OUT / 'files.json').read_text(encoding='utf-8'))
@@ -112,6 +129,8 @@ class Handler(SimpleHTTPRequestHandler):
 
 
 if __name__ == '__main__':
-    port = int(os.environ.get('PITGUIDE_PORT', '8000'))
+    if '--films' in sys.argv:
+        Handler.review_keys = frozenset(json.loads((FILM_REVIEW / 'keys.json').read_text(encoding='utf-8')))
+    port = int(os.environ.get('PITGUIDE_PORT', '8031' if Handler.review_keys else '8000'))
     print(f'http://127.0.0.1:{port}/')
     ThreadingHTTPServer(('127.0.0.1', port), Handler).serve_forever()
