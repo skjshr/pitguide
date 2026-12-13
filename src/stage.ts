@@ -395,7 +395,7 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
  }
  // In mechanical steps colour and transparency depend only on selection,
  // root focus and view. Leave animated fades, plugs and lamps uncached.
- const steadySteps=new Set(['seat','trim','lift','battery','two','three','guard','low','high','rad','both'])
+ const steadySteps=new Set(['seat','trim','lift','battery','two','three','guard','low','high','rad','both','hook'])
  const painted=new Map<T.Object3D,boolean>()
  let styleKey=''
  function draw(r:State|null=frame,intro=false,labels=true){
@@ -734,7 +734,7 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
    try{renderer.render(scene,displayCamera)}finally{overviewDraw(false)}
   }else if(interactive&&r&&displayCamera===cam&&!ground.visible){
    const wide=playing&&r.k==='seat'&&!flip&&!cut&&!ghost&&!a&&(cam.right-cam.left)/cam.zoom>650*mm
-   renderWork(renderer,wide?overviewDraw:undefined)
+   renderWork(renderer,wide?overviewDraw:undefined,r.k==='hook'&&!ghost&&!cut&&!flip&&!a)
   }
   else renderer.render(scene,displayCamera)
   if(!scheduled&&!overviewDraw&&(assembled()||pausedSeat())){

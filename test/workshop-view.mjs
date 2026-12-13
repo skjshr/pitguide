@@ -152,3 +152,69 @@ function cameraRight(camera){return new T.Vector3().setFromMatrixColumn(camera.m
  assert.ok(disposed&&!scene.children.includes(group))
 }
 console.log('PASS workshop-view: orthographic culling, selective batches, pose changes, original pick targets, exception restoration and disposal')
+
+// In the upper-joint close-up, transparent DoubleSide surfaces need a paired
+// back/front draw. Exercise the real scene hook and material callbacks without
+// constructing a WebGLRenderer, then verify temporary state and cache lifetime.
+{
+ const scene=new T.Scene(),camera=cameraAt()
+ const material=new T.MeshStandardMaterial({transparent:true,opacity:.55,side:T.DoubleSide,depthWrite:false})
+ material.color.setHex(0x667788)
+ const mesh=new T.Mesh(denseBox(),material);scene.add(mesh)
+ const excluded=[
+  new T.MeshStandardMaterial({transparent:false,side:T.DoubleSide,depthWrite:false}),
+  new T.MeshStandardMaterial({transparent:true,side:T.DoubleSide,depthWrite:true}),
+  Object.assign(new T.MeshStandardMaterial({transparent:true,side:T.DoubleSide,depthWrite:false}),{forceSinglePass:true}),
+  new T.MeshPhysicalMaterial({transparent:true,side:T.DoubleSide,depthWrite:false}),
+ ].map((m,i)=>{const o=new T.Mesh(denseBox(),m);o.position.x=(i-1.5)*.16;scene.add(o);return o})
+ const renderer={backSides:[],renderBufferDirect(_camera,_scene,_geometry,back){
+  this.backMaterial=back;this.backSides.push(back.side)
+ },render(s,camera){
+  s.updateMatrixWorld(true);camera.updateMatrixWorld(true);camera.matrixWorldInverse.copy(camera.matrixWorld).invert()
+  s.onBeforeRender?.(this,s,camera,null,null)
+  assert.equal(mesh.material.side,T.FrontSide,'hook view must use a front-side material for the normal pass')
+  assert.ok(excluded.every(o=>o.material.side===T.DoubleSide),'ineligible materials must remain untouched in the hook pass')
+  const front=mesh.material
+  front.onBeforeRender(this,s,camera,mesh.geometry,mesh,null)
+  assert.deepEqual(this.backSides,[T.BackSide],'the paired back-side draw must precede the front-side draw')
+  this.frontMaterial=front
+ }}
+ const wrapped=workshopView(scene,camera)
+ wrapped(renderer,undefined,true)
+ assert.equal(mesh.material,material,'hook render must restore the source material')
+ assert.ok(excluded.every((o,i)=>o.material===scene.children[i+1].material),'excluded material identity must be preserved')
+ const front=renderer.frontMaterial,back=renderer.backMaterial
+ material.opacity=.31;material.color.setHex(0x996633);material.roughness=.22;material.needsUpdate=true
+ const updateRenderer={render(s,camera){
+  s.updateMatrixWorld(true);camera.updateMatrixWorld(true);camera.matrixWorldInverse.copy(camera.matrixWorld).invert()
+  s.onBeforeRender?.(this,s,camera,null,null)
+  assert.equal(mesh.material.opacity,.31,'opacity animation must update the paired material')
+  assert.equal(mesh.material.color.getHex(),0x996633,'color animation must update the paired material')
+  assert.equal(mesh.material.roughness,.22,'versioned material change must refresh the cached pair')
+ }}
+ wrapped(updateRenderer,undefined,true)
+ assert.equal(mesh.material,material,'updated hook render must restore the source material')
+ let frontDisposed=false,backDisposed=false
+ front.addEventListener('dispose',()=>frontDisposed=true);back.addEventListener('dispose',()=>backDisposed=true)
+ assert.throws(()=>wrapped({render(s,camera){
+  s.updateMatrixWorld(true);camera.updateMatrixWorld(true);camera.matrixWorldInverse.copy(camera.matrixWorld).invert()
+  s.onBeforeRender?.(this,s,camera,null,null)
+  assert.notEqual(mesh.material,material,'hook material is active during render')
+  throw new Error('sentinel workshop render failure')
+ }},undefined,true),/sentinel workshop render failure/)
+ assert.equal(mesh.material,material,'failed render must restore source material')
+ material.dispose()
+ assert.ok(frontDisposed&&backDisposed,'source disposal must dispose both cached hook variants')
+}
+// The ordinary, non-hook path must never replace material identity.
+{
+ const scene=new T.Scene(),camera=cameraAt(),material=new T.MeshStandardMaterial({transparent:true,side:T.DoubleSide,depthWrite:false})
+ const mesh=new T.Mesh(denseBox(),material);scene.add(mesh)
+ const renderer={render(s,camera){
+  s.updateMatrixWorld(true);camera.updateMatrixWorld(true);camera.matrixWorldInverse.copy(camera.matrixWorld).invert()
+  s.onBeforeRender?.(this,s,camera,null,null)
+  assert.equal(mesh.material,material,'ordinary workshop draw must preserve material identity')
+ }}
+ workshopView(scene,camera)(renderer,undefined,false)
+}
+console.log('PASS workshop-view: hook material pairing, uniform refresh, exception restoration, and disposal')

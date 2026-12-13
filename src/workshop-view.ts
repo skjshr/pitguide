@@ -1,5 +1,55 @@
 import * as T from 'three'
 
+// Three r180 invalidates a double-sided translucent material twice per
+// object per frame. Keep the same back/front order and depth tests while
+// the camera passes through the faded cockpit on its way to the hooks.
+function fadedSurfaces(){
+ type Surface=T.MeshStandardMaterial
+ const pairs=new WeakMap<Surface,{front:Surface,back:Surface,version:number}>()
+ const original=new Map<T.Mesh,Surface>()
+ function prepare(o:T.Object3D){
+  if(!(o instanceof T.Mesh)||!o.visible)return
+  const m=o.material
+  if(!(m instanceof T.MeshStandardMaterial)||m instanceof T.MeshPhysicalMaterial||
+   !m.transparent||m.side!==T.DoubleSide||m.forceSinglePass||m.depthWrite||
+   m.clippingPlanes||m.map||m.userData.map||m.emissiveMap||
+   m.onBeforeRender!==T.Material.prototype.onBeforeRender||
+   m.onBeforeCompile!==T.Material.prototype.onBeforeCompile)return
+  let pair=pairs.get(m)
+  if(!pair){
+   const front=m.clone(),back=m.clone()
+   front.side=T.FrontSide
+   back.side=T.BackSide
+   // At this point Three has set the model-view and normal matrices.
+   // The front pass immediately follows in the same sorted render item.
+   front.onBeforeRender=(renderer,scene,camera,geometry,object,group)=>{
+    renderer.renderBufferDirect(camera,scene,geometry,back,object,group)
+   }
+   pair={front,back,version:m.version}
+   pairs.set(m,pair)
+   m.addEventListener('dispose',()=>{front.dispose();back.dispose();pairs.delete(m)})
+  }else if(pair.version!==m.version){
+   pair.front.copy(m).side=T.FrontSide
+   pair.back.copy(m).side=T.BackSide
+   pair.front.needsUpdate=pair.back.needsUpdate=true
+   pair.version=m.version
+  }
+  // The workshop animates these uniforms without a program change.
+  for(const mat of [pair.front,pair.back]){
+   mat.opacity=m.opacity
+   mat.color.copy(m.color)
+   mat.emissive.copy(m.emissive)
+  }
+  original.set(o,m)
+  o.material=pair.front
+ }
+ function restore(){
+  for(const [o,m] of original)o.material=m
+  original.clear()
+ }
+ return {prepare,restore}
+}
+
 // A long panel can be well outside a close-up even though its bounding
 // sphere overlaps the camera. Project the half axes of its local box onto
 // the two screen axes. This test only applies to orthographic cameras.
@@ -7,6 +57,7 @@ export function workshopView(scene:T.Scene,cam:T.OrthographicCamera){
  const clip=new T.Matrix4(),local=new T.Matrix4()
  const cache=new WeakMap<T.BufferGeometry,{center:T.Vector3,half:T.Vector3,version:number}>()
  const hidden:T.Mesh[]=[]
+ const faded=fadedSurfaces()
  function visit(o:T.Object3D){
   // Do not hide a parent, a deforming surface, or a batch of instances.
   if(!(o instanceof T.Mesh)||!o.frustumCulled||o.children.length||
@@ -42,12 +93,17 @@ export function workshopView(scene:T.Scene,cam:T.OrthographicCamera){
   clip.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)
   scene.traverseVisible(visit)
  }
- return (renderer:T.WebGLRenderer,batches?:(active:boolean,work:boolean)=>void)=>{
+ function beforeHook(){
+  before()
+  scene.traverseVisible(faded.prepare)
+ }
+ return (renderer:T.WebGLRenderer,batches?:(active:boolean,work:boolean)=>void,hook=false)=>{
   const prior=scene.onBeforeRender
   if(batches)prepare=()=>batches(true,true)
-  scene.onBeforeRender=before
+  scene.onBeforeRender=hook?beforeHook:before
   try{renderer.render(scene,cam)}finally{
    scene.onBeforeRender=prior
+   if(hook)faded.restore()
    prepare=undefined
    for(const mesh of hidden)mesh.visible=true
    hidden.length=0
