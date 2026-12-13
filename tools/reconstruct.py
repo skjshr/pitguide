@@ -166,9 +166,11 @@ def movies():
         command=['node','tools/render.mjs','--url',BASE+'?capture=1','--out',MOTION if primary else 'render']
         if not primary: command.extend(['--guide',key])
         print('guide',key,'->',folder,flush=True)
-        task('movies' if primary else 'movies-'+key,inputs,
+        rendered=task('movies' if primary else 'movies-'+key,inputs,
              [folder/name for name in ('off.mp4','on.mp4','chapters.json')],command)
         if args.dry_run: continue
+        if rendered:
+            run('node','test/chapter-keyframes.mjs',PITGUIDE_RENDER_DIR=str(folder))
         run('node','test/movie.mjs',PITGUIDE_RENDER_DIR=str(folder),
             PITGUIDE_MOVIE_QA_DIR='.local/qa/movie' if primary else '.local/qa/guide-films/'+key)
         if primary:

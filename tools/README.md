@@ -44,6 +44,10 @@ npm run test:movie
 
 `render/off.mp4` と `render/on.mp4` は毎フレームの3D描画から作成します。`render/chapters.json` は startFrame を含み endFrame を含まない範囲を記録します。別ディレクトリでは `--out render/review` と環境変数 `PITGUIDE_RENDER_DIR=render/review` を指定します。4K は幅3840、高さ2160、60 fps は `--fps 60` です。書き出し後は全編デコードおよび `.local/qa/movie` の各工程の先頭・中央・最終フレームを目視します。字幕の重なりは描画に使われたフォントで幅を測り、画面外へのはみ出しと併せて `node test/views.mjs` で検査します。カメラ固定時の確認用画像は `.local/qa/views` に出力します。
 
+`npm run reconstruct -- --target movies` の本編は `render/procedure/` に出力されます。動画タスクが再生成された場合は、再構成処理が `test/chapter-keyframes.mjs` を実行し、各章の startFrame がキーフレームか確認します。キャッシュから再利用した動画ではこの検査を省略します。直接 `npm run render` した場合は、出力先に合わせて `PITGUIDE_RENDER_DIR` を設定し、同じ検査を手動で実行してください。例：`$env:PITGUIDE_RENDER_DIR='render'; node test/chapter-keyframes.mjs`。
+
+通常は Playwright 同梱の Chromium で撮影します。インストール済み Chrome を D3D11/GPU 有効で使う場合のみ、PowerShell で `$env:PITGUIDE_RENDER_CHROME='1'` を設定してからレンダーを実行し、終わったら `Remove-Item Env:PITGUIDE_RENDER_CHROME` で解除します。この設定は `tools/render.mjs` の撮影ブラウザーだけに適用し、Cycles の GPU 設定は変えません。GPU 撮影と別の GPU レンダーを同時に行わないでください。
+
 特定の工程だけを高解像度で確認する場合、工程IDは[脱着工程表](../docs/side-matrix.md)で探します。次の例は取り外しの右上フックだけを4K・60 fpsで出力します。
 
 ```powershell

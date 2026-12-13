@@ -67,12 +67,15 @@ async function writeFrame(proc, frame) {
   })
 }
 
-function startVideo(ffmpeg, filename, { fps, width, height }) {
+function startVideo(ffmpeg, filename, { fps, width, height }, chapterStarts) {
   const proc = spawn(ffmpeg, [
     '-hide_banner', '-loglevel', 'error', '-y',
     '-f', 'image2pipe', '-framerate', String(fps), '-vcodec', 'mjpeg', '-i', 'pipe:0',
     '-vf', `scale=${width}:${height}:flags=lanczos`,
     '-an', '-c:v', 'libx264', '-preset', 'fast', '-crf', '16', '-pix_fmt', 'yuv420p',
+    // A timestamp rounded to microseconds can land just after the intended
+    // frame. Address the exact zero-based encoder frame instead.
+    '-force_key_frames', 'expr:' + chapterStarts.map(frame => 'eq(n,' + frame + ')').join('+'),
     '-movflags', '+faststart', filename,
   ], { stdio: ['pipe', 'ignore', 'pipe'] })
   const closed = waitForClose(proc)
@@ -88,20 +91,25 @@ async function renderPhase(page, phase, chapters, config) {
   if (config.chapter && !chapters.some(chapter => chapter.id === config.chapter)) {
     throw new Error('Unknown ' + phase + ' step: ' + config.chapter)
   }
+  const plan = []
+  let plannedFrames = 0
+  for (let chapterIndex = 0; chapterIndex < chapters.length; chapterIndex++) {
+    const chapter = chapters[chapterIndex]
+    // Preserve the original index so previously removed parts stay removed.
+    if (config.chapter && chapter.id !== config.chapter) continue
+    if (!chapter?.id || !chapter?.title || !Number.isFinite(chapter.seconds) || chapter.seconds <= 0) {
+      throw new Error(`Invalid ${phase} chapter at index ${chapterIndex}`)
+    }
+    const count = Math.max(1, Math.round(chapter.seconds * config.fps))
+    plan.push({ chapter, chapterIndex, count, startFrame: plannedFrames })
+    plannedFrames += count
+  }
   const filename = path.resolve(config.out, `${phase}.mp4`)
-  const { proc, closed } = startVideo(config.ffmpeg, filename, config)
+  const { proc, closed } = startVideo(config.ffmpeg, filename, config, plan.map(item => item.startFrame))
   const index = []
   let frameIndex = 0
   try {
-    for (let chapterIndex = 0; chapterIndex < chapters.length; chapterIndex++) {
-      const chapter = chapters[chapterIndex]
-      // Preserve the original index so previously removed parts stay removed.
-      if (config.chapter && chapter.id !== config.chapter) continue
-      if (!chapter?.id || !chapter?.title || !Number.isFinite(chapter.seconds) || chapter.seconds <= 0) {
-        throw new Error(`Invalid ${phase} chapter at index ${chapterIndex}`)
-      }
-      const count = Math.max(1, Math.round(chapter.seconds * config.fps))
-      const startFrame = frameIndex
+    for (const { chapter, chapterIndex, count, startFrame } of plan) {
       for (let i = 0; i < count; i++) {
         const t = count === 1 ? 0 : i / (count - 1)
         const dataUrl = await page.evaluate(({ phase, index, t }) => window.capture.frame(phase, index, t), {
@@ -164,7 +172,11 @@ if (phases.length === 1) {
     throw new Error('Use a separate --out for single-phase samples to preserve the full chapter index')
   }
 }
-const browser = await chromium.launch({ channel: 'chromium', headless: true })
+const useChrome = process.env.PITGUIDE_RENDER_CHROME === '1'
+const browser = await chromium.launch({
+  channel: useChrome ? 'chrome' : 'chromium', headless: true,
+  ...(useChrome ? { args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] } : {}),
+})
 try {
   const context = await browser.newContext({ viewport: { width: config.width, height: config.height }, deviceScaleFactor: 1 })
   const page = await context.newPage()
