@@ -27,10 +27,13 @@ function surfaceView(part:Part,reverse:boolean):Point{
  return reverse?[-normal[0],-normal[1],-normal[2]]:normal
 }
 
-export async function studio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,change:(index?:number)=>void,pick:(id:string,pid:string)=>void){
+export async function studio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,change:(index?:number)=>void,pick:(id:string,pid:string)=>void,interactive=false){
+ const scene=new T.Scene()
+ // Overlap transfers and decoding with the first context and environment.
  const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'high-performance',preserveDrawingBuffer:false})
+ const pending=assemble(scene)
  renderer.localClippingEnabled=true
- const scene=new T.Scene(),cam=new T.OrthographicCamera(-1,1,1,-1,1,12000)
+ const cam=new T.OrthographicCamera(-1,1,1,-1,1,12000)
  const portrait=new T.PerspectiveCamera(30,1,10,12000)
  let displayCamera:T.Camera=cam
  const control=new OrbitControls(cam,canvas)
@@ -41,7 +44,7 @@ export async function studio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chan
  scene.environment=generator.fromScene(room,.014).texture
  scene.environmentIntensity=.74
  room.dispose();generator.dispose()
- const model=await assemble(scene)
+ const model=await pending
  const shadows=studioLight(renderer,scene,model)
  // In a loose-part inspection the normal may point straight at the floor.
  // Move a soft fill with the observer so the black moulding and its recesses
@@ -87,7 +90,18 @@ export async function studio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chan
  const clip=new T.Plane(new T.Vector3(0,0,-1),0)
  for(const p of model.pieces)p.mesh.traverse(o=>{
   if(o instanceof T.Mesh){
-   const m=o.material=o.material.clone()
+   let m=o.material=o.material.clone()
+   // The clear covers used to require a second complete render of every
+   // opaque object even when the windscreen was a few pixels in the corner.
+   // Blend the existing tint and reflections on the real surfaces on the
+   // workbench. Keep the original refractive materials for film/still export.
+   if(interactive&&m instanceof T.MeshPhysicalMaterial&&m.transmission>0){
+    const glass=new T.MeshStandardMaterial({
+     name:m.name,color:m.color,metalness:m.metalness,roughness:m.roughness,side:m.side,
+     transparent:true,depthWrite:false,opacity:m.opacity*(1-m.transmission*.85)
+    })
+    m=o.material=glass
+   }
    // Lift reflections on dark adjacent surfaces without tinting the fasteners.
    if(/^(frame|engine|lower[RL]|belly[RL])$/.test(p.id)&&m.isMeshStandardMaterial){
     m.envMap=scene.environment
@@ -104,18 +118,20 @@ export async function studio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chan
  const pointer=new T.Vector2(),ray=new T.Raycaster()
  const ctx=()=>({w,h,selected,flip,ghost,cut,mode,overview:fixed===whole})
  const hits:{x:number,y:number,index:number}[]=[]
- let playing=false,introShot=false
- function resize(width=canvas.clientWidth,height=canvas.clientHeight,dpr=drawingScale(width,height,samples,playing)){
-  if(!width||!height)return
+ let playing=false,introShot=false,orbiting=false,orbitFrame=0,settle=0,dragging=false
+ let pixelRatio=0
+ function resize(width=canvas.clientWidth,height=canvas.clientHeight,dpr=drawingScale(width,height,samples,playing||orbiting)){
+  if(!width||!height||width===w&&height===h&&dpr===pixelRatio)return false
+  pixelRatio=dpr
   w=width;h=height
   renderer.setDrawingBufferSize(w,h,dpr)
   ink.width=Math.round(w*dpr);ink.height=Math.round(h*dpr);c.setTransform(dpr,0,0,dpr,0,0)
+  return true
  }
  function playback(active:boolean){
   if(playing===active)return
   playing=active
-  resize()
-  draw(frame,introShot)
+  if(resize())draw(frame,introShot)
  }
  function project(p:T.Vector3){
   const v=p.clone().project(cam)
@@ -357,6 +373,7 @@ export async function studio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chan
   if(!w||!h)return
   introShot=intro
   frame=r
+  if(orbitFrame){cancelAnimationFrame(orbitFrame);orbitFrame=0}
   const active=pose(model,r,mode,part)
   if(inspection){
    const v=inspection
@@ -619,6 +636,11 @@ export async function studio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chan
     if(a&&m.emissive&&(focusPiece||infill&&group==='rad'))m.emissive.multiplyScalar(group==='rad'?.42:.73)
    })
   }
+  present(r,labels,a)
+ }
+ // An orbit changes the camera, not the positions of the hundreds of parts,
+ // material states or cable bends. Submit at most once per display refresh.
+ function present(r:State|null,labels:boolean,a:ReturnType<typeof poseTarget>){
   ground.visible=!r&&!inspection&&mode!=='solo'&&mode!=='explode'&&!cut&&!ghost&&cam.position.y>0
   shadows(ground.visible)
   // Use a long lens on the assembled bike, preserving the orthographic
@@ -675,8 +697,28 @@ export async function studio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chan
    else {manual=true;control.target.copy(match.point);cam.zoom=Math.min(cam.zoom*1.65,7);cam.updateProjectionMatrix();control.update();draw()}
   }
  })
- control.addEventListener('start',()=>{manual=true;fixed=null;change()})
- control.addEventListener('change',()=>{if(manual)draw()})
+ function poseTarget(){return frame?.list[selected]}
+ function orbit(){
+  orbitFrame=0
+  if(!manual)return
+  if(!orbiting){orbiting=true;resize()}
+  present(frame,true,poseTarget())
+ }
+ function endOrbit(){
+  clearTimeout(settle)
+  settle=window.setTimeout(()=>{
+   if(!orbiting||dragging)return
+   orbiting=false
+   if(resize())draw(frame,introShot)
+  },180)
+ }
+ control.addEventListener('start',()=>{dragging=true;manual=true;fixed=null;change()})
+ control.addEventListener('end',()=>{dragging=false;endOrbit()})
+ control.addEventListener('change',()=>{
+  if(!manual)return
+  if(!orbitFrame)orbitFrame=requestAnimationFrame(orbit)
+  if(!dragging)endOrbit()
+ })
  function reset(){locator=false;cam.up.set(0,1,0);manual=false;selected=-1;flip=false;cut=false;ghost=false;mode='';part='';fixed=null}
  function clearSelection(){selected=-1;manual=false;fixed=null}
  function toggle(k:string){
@@ -692,5 +734,16 @@ export async function studio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chan
  function diagram(v:Diagram,recenter=false){if(recenter)reset();inspection=v;draw(null)}
  function highlight(g:string){part=g;mode='highlight';draw(null)}
  resize()
+ // Link programs in parallel before their first use on a real frame.
+ // No drawing-buffer readback or shadow render is needed for the inset.
+ const overview=!document.body.classList.contains('working')
+ if(overview){
+  // Link the unshadowed workshop variant together with the showroom.
+  // Otherwise the very first tap on a procedure triggers a full shader build.
+  shadows(false)
+  renderer.compile(scene,cam)
+ }
+ shadows(overview)
+ await renderer.compileAsync(scene,overview?portrait:cam)
  return {draw,resize,reset,toggle,choose,ctx,test,highlight,lock,diagram,model,playback,clearSelection}
 }

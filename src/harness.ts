@@ -37,12 +37,64 @@ function serviceLoop(start:T.Vector3,end:T.Vector3,side:number) {
     return new T.CatmullRomCurve3([start,mid(.23,.76),mid(.51,1),mid(.84,.48),last,end])
   }
   let lo=0,hi=target*.6
+  // Match Curve.getLengths(40) sampling and the original bisection count,
+  // but reuse the sample vectors rather than allocating a point array each
+  // iteration. This preserves the cable-length solve and its visible path.
+  const previous=new T.Vector3(),point=new T.Vector3()
+  const length=(curve:T.CatmullRomCurve3)=>{
+    let total=0
+    curve.getPoint(0,previous)
+    for(let i=1;i<=40;i++){
+      curve.getPoint(i/40,point)
+      total+=point.distanceTo(previous);previous.copy(point)
+    }
+    return total
+  }
   for(let i=0;i<11;i++){
     const bow=(lo+hi)*.5
-    if(curveAt(bow).getLengths(40)[40]<target)lo=bow
+    if(length(curveAt(bow))<target)lo=bow
     else hi=bow
   }
   return curveAt((lo+hi)*.5)
+}
+
+// Update an existing TubeGeometry in place. TubeGeometry allocates new
+// vertex/index buffers every time a lead moves; here the topology and UVs are
+// fixed, so only its sampled tube surface changes.
+function updateTube(mesh:T.Mesh,curve:T.CatmullRomCurve3,radius:number,segments=24,radial=7){
+ const old=mesh.geometry as T.BufferGeometry
+ if(!old.getAttribute('position')||!old.getAttribute('normal')){
+  old.dispose()
+  mesh.geometry=new T.TubeGeometry(curve,segments,radius,radial,false)
+  mesh.geometry.computeBoundingBox()
+  mesh.geometry.computeBoundingSphere()
+  return
+ }
+ const geometry=old as T.TubeGeometry
+ const position=geometry.getAttribute('position') as T.BufferAttribute
+ const normal=geometry.getAttribute('normal') as T.BufferAttribute
+ const frames=curve.computeFrenetFrames(segments,false)
+ const point=new T.Vector3(),vertex=new T.Vector3(),radialNormal=new T.Vector3()
+ for(let i=0;i<=segments;i++){
+  curve.getPointAt(i/segments,point)
+  const n=frames.normals[i],b=frames.binormals[i]
+  for(let j=0;j<=radial;j++){
+   // Match THREE.TubeGeometry exactly: its cross-section uses -cos(v).
+   const v=j/radial*Math.PI*2,c=-Math.cos(v),s=Math.sin(v)
+   radialNormal.copy(n).multiplyScalar(c).addScaledVector(b,s).normalize()
+   vertex.copy(point).addScaledVector(radialNormal,radius)
+   const offset=i*(radial+1)+j
+   position.setXYZ(offset,vertex.x,vertex.y,vertex.z)
+   normal.setXYZ(offset,radialNormal.x,radialNormal.y,radialNormal.z)
+  }
+ }
+ position.needsUpdate=true;normal.needsUpdate=true
+ ;(geometry.parameters as unknown as {path:T.CatmullRomCurve3}).path=curve
+ geometry.tangents=frames.tangents
+ geometry.normals=frames.normals
+ geometry.binormals=frames.binormals
+ geometry.computeBoundingBox()
+ geometry.computeBoundingSphere()
 }
 
 /** Endpoint in harness-local millimetres. Seek positions are independent. */
@@ -58,9 +110,7 @@ export function setHarnessLeadEnd(group: T.Group, name: string, endpoint: T.Vect
   const curve = lead.userData.branch
     ? serviceLoop(new T.Vector3(...points[0]),endpoint,lead.userData.branch)
     : new T.CatmullRomCurve3(points.map(point => new T.Vector3(...point)))
-  const geometry = new T.TubeGeometry(curve, 24, Number(lead.userData.routeRadius), 7, false)
-  lead.geometry.dispose()
-  lead.geometry = geometry
+  updateTube(lead,curve,Number(lead.userData.routeRadius))
   return true
 }
 

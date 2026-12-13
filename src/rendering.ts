@@ -32,9 +32,9 @@ export function drawingScale(width:number,height:number,samples:number,moving=fa
  const mobile=matchMedia('(pointer: coarse)').matches || width<610
  const native=window.devicePixelRatio||1
  // At rest, downsample diagonal lettering and highlights as well as polygon
- // silhouettes. During playback retain native density on smaller screens.
- const pixels=(mobile?2_250_000:5_500_000)*(moving?.66:1)
- const desired=moving?Math.max(1.5,native):Math.max(native*4/3,samples>1?2:2.4)
+ // silhouettes. Limit fill rate in motion and restore the still once settled.
+ const pixels=moving?(mobile?680_000:1_800_000):(mobile?2_250_000:5_500_000)
+ const desired=moving?Math.min(mobile?2.25:1.5,Math.max(1.25,native)):Math.max(native*4/3,samples>1?2:2.4)
  return Math.min(desired,Math.sqrt(pixels/(width*height)),4096/Math.max(width,height))
 }
 
@@ -51,7 +51,7 @@ export function studioLight(renderer:T.WebGLRenderer,scene:T.Scene,model:Model){
  scene.add(key,key.target,rim,new T.HemisphereLight(0xf6fcff,0xddd1c6,1.06))
  const small=matchMedia('(pointer: coarse)').matches
  const size=Math.min(renderer.capabilities.maxTextureSize,small?1024:2048)
- key.castShadow=true
+ key.castShadow=false
  key.shadow.mapSize.set(size,size)
  const c=key.shadow.camera
  Object.assign(c,{left:-1240,right:1240,top:1190,bottom:-1190,near:1400,far:4500})

@@ -37,8 +37,6 @@ const step=()=>steps()[index]
 const key=(s:Step)=>[guide.key,phase,s.id].join('/')+(s.selectSide?'/'+selectedSide:'')
 const done=(s:Step)=>memory.has(key(s))
 const action=(a:string)=>document.querySelector<HTMLButtonElement>('[data-action="'+a+'"]')
-const mini=$('map').querySelector('canvas')!
-const ctx=mini.getContext('2d')!
 // The opt-in review server also supplies draft films. Released guides
 // have their own manifest and offline image atlas.
 const reviewFilms=media.pitGuideFilms
@@ -64,14 +62,14 @@ function positionPreview(photo:HTMLElement,i:number){
  photo.style.backgroundPosition=(tile%5)*25+'% '+Math.floor(tile/5)*100/Math.max(1,atlas.rows-1)+'%'
 }
 function updatePreview(){
- const stage=$('stage')
+ const surface=$('stage')
  $('step-preview')?.remove()
- if(!work||!clip()?.atlas||!document.body.classList.contains('text-only'))return
+ if(!work||!clip()?.atlas||stage)return
  const photo=document.createElement('div')
  photo.id='step-preview'
  photo.setAttribute('role','img')
  positionPreview(photo,index)
- stage.append(photo)
+ surface.append(photo)
 }
 modal.addEventListener('close',()=>{
  const media=modal.querySelector('video')
@@ -208,13 +206,17 @@ function go(i:number,keepPlaying=false,keepUndo=false){
  const pt=focus(s).center
  $('map').style.setProperty('--mx',Math.min(92,Math.max(8,(pt[0]+55)/14.5))+'%')
  $('map').style.setProperty('--my',Math.min(91,Math.max(9,(pt[1]+39)/8.4))+'%')
- $('time').oninput=e=>{stop();time=Number((e.target as HTMLInputElement).value)/1000;stamp=performance.now();render()}
+ $('time').oninput=e=>{
+  stop();time=Number((e.target as HTMLInputElement).value)/1000;stamp=performance.now()
+  if(!seekFrame)seekFrame=requestAnimationFrame(()=>{seekFrame=0;render()})
+ }
  $('speed').onchange=e=>{speed=Number((e.target as HTMLSelectElement).value)}
  detail.scrollTop=0
  if(!keepPlaying)window.scrollTo(0,0)
  if(!memory.available)toast('この端末で保存できないため、進捗は画面を閉じるまで保持します')
  render();sync()
 }
+let seekFrame=0
 function sync(){
  if(!work)return
  const play=action('play')!
@@ -349,6 +351,7 @@ document.addEventListener('click',async e=>{
    '<select aria-label="動画の工程">'+rows.map((s,i)=>'<option value="'+i+'">'+pad(i+1)+'　'+s.title+'</option>').join('')+'</select>'+
    '<strong class="film-alert"></strong><div class="film-action"></div><div class="film-note"></div></section></div>'+
    '<p>形状・工具の向き・動作量は推定です。現車と異なる場合は作業を止めてください。動画は通信が必要です。3D手順は保存後にオフラインで使えます。</p><a class="primary" href="'+video.src+'" download>MP4を保存</a>')
+  downloadStatus()
   const el=modal.querySelector('video')!
   const chapters=modal.querySelector('select')!
   let current=-1
@@ -486,7 +489,13 @@ document.addEventListener('click',async e=>{
  }
  if(a&&['ghost','flip','cut','reset'].includes(a)){stop();stage?.toggle(a);sync()}
 })
-function init(){
+function downloadStatus(){
+ const link=modal.querySelector<HTMLAnchorElement>('a[download]')
+ if(link)link.hidden=navigator.onLine===false
+}
+window.addEventListener('offline',downloadStatus)
+window.addEventListener('online',downloadStatus)
+async function init(){
  document.title=vehicle.name+' ｜ PIT GUIDE'
  $('bike').innerHTML=vehicle.name+' '+icon('down')
  $('utilities').innerHTML=btn('tray','トレー','tray')+btn('wake','スリープ防止','wake')+btn('source','資料','book')
@@ -502,10 +511,11 @@ function init(){
  hero()
  if(watch)detail.querySelectorAll<HTMLButtonElement>('[data-action=film-at]').forEach(b=>{if(b.dataset.value===requested)b.click()})
  else if(params.has('guide')&&requestedGuide)go(0)
- if(!captureMode&&!reviewFilms&&'serviceWorker' in navigator){
-  navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{document.body.dataset.offline='ready'}).catch(()=>toast('オフライン保存を利用できません'))
- }
- studio(gl,ink,selected=>{
+ // Give the browser a paint before creating a WebGL context. A chapter
+ // opened directly from a video link never needs a 3D scene behind it.
+ await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)))
+ if(watch&&modal.open)await new Promise(resolve=>modal.addEventListener('close',resolve,{once:true}))
+ const ready=studio(gl,ink,selected=>{
   stop()
   if(work&&selected!==undefined&&selected>=0){
    const segment=state(steps(),phase,index,time).segment(selected)
@@ -517,21 +527,19 @@ function init(){
   sync()
  },g=>{
   const item=guides.find(a=>a.key===g);if(item)chooseGuide(item)
- }).then(v=>{
+ },!captureMode).then(v=>{
   stage=v
   const search=modal.querySelector<HTMLInputElement>('#number-search')
   if(search&&modal.open)lookup(modal,search.value,parts(v.model))
+  document.body.classList.remove('preparing')
+  $('step-preview')?.remove()
   $('loading').hidden=true
   if(captureMode){Object.assign(window,{capture:capture(v,gl,ink)});return}
-  mini.width=288;mini.height=166
-  v.resize(576,332,1)
-  v.test({center:[670,381,0],dir:[0,0,1],span:1450})
-  ctx.drawImage(gl,0,0,288,166)
-  v.reset();v.resize()
   $('map').hidden=!work
-  new ResizeObserver(()=>{v.resize();render()}).observe($('stage'))
+  new ResizeObserver(()=>{if(v.resize())render()}).observe(gl)
   render()
  }).catch(e=>{
+  document.body.classList.remove('preparing')
   document.body.classList.add('text-only')
   updatePreview()
   $('loading').textContent='3Dを読み込めません。手順と注意点は文章で確認できます。'
@@ -539,5 +547,10 @@ function init(){
   if(work)readButton(document.body.classList.contains('reading'))
   console.error(e)
  })
+ // Don't have the installer race the same CAD downloads on a cold visit.
+ await ready
+ if(!captureMode&&!reviewFilms&&'serviceWorker' in navigator){
+  navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{document.body.dataset.offline='ready'}).catch(()=>toast('オフライン保存を利用できません'))
+ }
 }
 init()

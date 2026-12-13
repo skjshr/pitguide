@@ -15,6 +15,25 @@ export const duration=(s:Step,p:Phase)=>s.motion==='mirror'?24:s.motion==='tail-
 const alias=(k:string)=>({seatback:'seat',hookin:'hook'} as Record<string,string>)[k]||k
 export type Shot={center:Point,dir:Point,span:number}
 export const whole:Shot={center:[670,381,0],dir:[.55,.215,1],span:1480}
+// Per-frame state() is called from the animation loop. Keep step-derived
+// lookups with the stable guide rows instead of rebuilding/scanning them on
+// every frame.
+type StepLookups={moves:Set<string>,index:Map<string,number>}
+const stepLookups=new WeakMap<Step[],StepLookups>()
+const targetLookups=new WeakMap<Step,{off:Anchor[],on:Anchor[]}>()
+function lookups(steps:Step[]):StepLookups{
+ let cached=stepLookups.get(steps)
+ if(cached)return cached
+ const moves=new Set<string>(),index=new Map<string,number>()
+ for(let i=0;i<steps.length;i++){
+  const step=steps[i],m=alias(step.motion)
+  moves.add(m)
+  if(step.side==='C'||step.side==='B'){
+   for(const side of ['C','R','L']){const key=m+'|'+side;if(!index.has(key))index.set(key,i)}
+  }else {const key=m+'|'+step.side;if(!index.has(key))index.set(key,i)}
+ }
+ cached={moves,index};stepLookups.set(steps,cached);return cached
+}
 const shots:Record<string,Shot>={
  seat:{center:[439,168,0],dir:[-.57,1,.56],span:520},
  battery:{center:[458,209,0],dir:[-.25,1,.12],span:275},
@@ -57,8 +76,10 @@ function mirrorSlot(on:boolean,index:number,cap:boolean){
 }
 export function state(steps:Step[],phase:Phase,i:number,t:number){
  const step=steps[i], k=alias(step.motion),on=phase==='on'
- const list=targets(step,phase)
- const moves=new Set(steps.map(s=>alias(s.motion)))
+ let targetPair=targetLookups.get(step)
+ if(!targetPair){targetPair={off:targets(step,'off'),on:targets(step,'on')};targetLookups.set(step,targetPair)}
+ const list=targetPair[phase]
+ const {moves,index}=lookups(steps)
  const staged=['seat','guard','high','low','mirror','glass','fend-front','fend-front-hole','tail-03','tail-04','tail-09']
  // Hold the shell still during the camera handoff from the upper slots
  // to the lower grommet. Motion is sampled identically by Blender and WebGL.
@@ -68,7 +89,8 @@ export function state(steps:Step[],phase:Phase,i:number,t:number){
  const join=on&&k==='both'
  const stages=new Map<string,number>()
  // Stable IDs also support a separately bundled vehicle catalog.
- const serial=(a:Anchor)=>list.findIndex(row=>row.key===a.key)
+ const serials=new Map(list.map((a,j)=>[a.key,j]))
+ const serial=(a:Anchor)=>serials.get(a.key)??-1
  const start=on&&staged.includes(k)?.36:on&&k==='indicator'?.23:.16
  const stop=!on&&(staged.includes(k)||k==='indicator')?.68:.91
  const segment=(index:number)=>{
@@ -88,7 +110,7 @@ export function state(steps:Step[],phase:Phase,i:number,t:number){
  function amount(m:string,side='C'){
   const id=m+side
   if(stages.has(id))return stages.get(id)!
-  const j=steps.findIndex(s=>alias(s.motion)===m&&(['C','B'].includes(s.side)||s.side===side))
+  const j=index.get(m+'|'+side)??-1
   let n=j<0?0:j<i?1:j>i?0:q
   if(j===i){
    // Show the two cockpit panels separately so each locating tongue can
