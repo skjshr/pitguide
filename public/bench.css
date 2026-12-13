@@ -227,3 +227,13 @@ dialog:has(video){width:min(94vw,1050px)}dialog video{display:block;width:100%;m
  .diagram .switch{margin-bottom:2px}
  .diagram #detail>.top{margin-block:0}
 }
+
+/* Keep location selectors above the fixed next button on short screens. */
+@media (orientation: landscape) and (min-width: 700px) and (max-width: 1000px) and (max-height: 450px) {
+  #detail > .top { margin-block: 2px 0; }
+  #detail .text { padding: 5px 16px 4px; font-size: 14px; line-height: 1.45; }
+  #detail .text h2 { font-size: 17px; line-height: 1.2; }
+  #detail .text .location { margin-top: 4px; font-size: 13px; }
+  #detail .text p { margin-block: 6px; }
+  #detail .text .targets { margin-bottom: 2px; gap: 4px; }
+}
