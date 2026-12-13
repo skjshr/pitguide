@@ -191,9 +191,12 @@ function go(i:number,keepPlaying=false,keepUndo=false){
    ?'<button data-action="undo-last" class="undo-inline" aria-label="'+(index===recentCompletion?.index?'この工程':'直前の工程')+'の完了を取り消す">完了 '+n+'<b>取消</b></button>'
    :'<span>完了 '+n+'</span>'
  const underView=focus(s).dir[1]<-.9&&list.length>0&&list.every(a=>a.axis[1]<-.9)
- const orientation=underView?'底面図　作業は横から':s.motion==='reg'?sideText[s.side]+'カウル裏':s.motion==='lift'?'左右・片側ずつ':sideText[s.side]+'　/　乗車基準'
- $('status').classList.toggle('upper-joint',['hook','hookin'].includes(s.motion)||s.motion==='stud'&&phase==='on')
- $('status').innerHTML='<span class="plate">'+orientation+'</span>'+((['both','hook','hookin','reg','indicator','mirror','tail-08','tail-10'].includes(s.motion)||s.motion==='stud'&&phase==='on')?'<span class="joint-action" id="joint-action"></span>':'')
+ const upperJoint=['hook','hookin','stud'].includes(s.motion)
+ const orientation=upperJoint?'乗車時の'+sideText[s.side]:
+  underView?'底面図　作業は横から':s.motion==='reg'?sideText[s.side]+'カウル裏':s.motion==='lift'?'左右・片側ずつ':sideText[s.side]+'　/　乗車基準'
+ const hasCue=upperJoint||['both','reg','indicator','mirror','tail-08','tail-10'].includes(s.motion)
+ $('status').classList.toggle('upper-joint',upperJoint)
+ $('status').innerHTML='<span class="plate">'+orientation+'</span>'+(hasCue?'<span class="joint-action" id="joint-action"></span>':'')
  $('views').innerHTML=(clip()?btn('movie','MP4','play','glass video-trigger'):'')+btn('reset','視点を戻す','reset','glass','',true)+btn('full','全画面','full','glass','',true)
  player.innerHTML='<div class="timeline">'+btn('rewind','先頭に戻す','rewind','','',true)+btn('play','再生','play','play','',true)+
  '<input id="time" type="range" min="0" max="1000" step="1" value="0" aria-label="工程の再生位置">'+

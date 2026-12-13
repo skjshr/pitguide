@@ -47,6 +47,16 @@ const expectedCounts = {
 }
 assert.deepEqual(Object.fromEntries(guides.map(g => [g.key, [g.off.length, g.on.length]])), expectedCounts)
 
+// The standalone front-fender course must not imply a rideable state while
+// the wheel/calipers are still removed by its documented fork-service setup.
+const front = byKey.get('front')
+assert.match(front.off.find(step => step.id === 'front-off-fend-front-view').note,
+  /前輪とキャリパーを外した条件にできなければ中止/)
+assert.match(front.on.find(step => step.id === 'front-on-fend-front-hole').note,
+  /前輪・キャリパーの復旧.*走行しない/)
+assert.match(front.on.find(step => step.id === 'front-on-fend-front-hole').check,
+  /本ガイド完了だけでは走行不可/)
+
 // Check the common order and multiplicity after each course is assembled.
 for (const key of ['nose', 'all']) {
   const stages = ['mirror', 'glass', 'nose']

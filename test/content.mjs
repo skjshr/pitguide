@@ -24,6 +24,12 @@ for(const id of [...fairings.off,...fairings.on]){
   const alert=records.get(id)?.alert
   assert.ok(alert&&alert.length<=12,id+' needs a short first-screen warning')
 }
+for(const id of ['fairing-stud-off-r','fairing-stud-off-l']){
+  const step=records.get(id)
+  assert.equal(step.alert,'動きは一例・抵抗で中止',id+' marks the stud animation as illustrative')
+  assert.match(step.note,/方向や手の掛け方.*指定していない|方向.*指定がない/,id+' does not assert a removal direction')
+  assert.match(step.note,/抵抗.*(止め|引かない)|無理に引かず/,id+' tells the user to stop instead of forcing the stud')
+}
 const referenced = new Set()
 let stepCount = 0
 for (const guide of guides) {

@@ -132,6 +132,7 @@ export function jointCue(r:State){
   return r.k==='reg'?'解除不明なら中止':'解除方向は現物確認'
  }
  if(r.k==='hook')return r.on?(r.t<.7?'入口に合わせる':'前後の入口を確認'):overlap(r)>0?'後方へスライド':'前後の抜けを確認'
+ if(r.k==='stud'&&!r.on)return r.step.alert||'グロメットを確認'
  if(r.k==='stud'&&r.on)return r.t<.53?'フックを前へ':'突起を受けへ'
  if(r.k!=='both')return ''
  // A tap seeks to the exact first instant of a screw's interval (u=0).
