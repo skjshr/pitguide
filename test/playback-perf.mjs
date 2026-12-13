@@ -54,7 +54,7 @@ try {
       const cdp = await context.newCDPSession(page)
       await cdp.send('Emulation.setCPUThrottlingRate', { rate: cpuRate })
       const before = await page.evaluate(() => ({
-        canvas: { width: document.querySelector('#gl').width, height: document.querySelector('#gl').height },
+        canvas: window.__playBuffer(),
         renderer: (() => {
           const gl = document.querySelector('#gl').getContext('webgl2')
           const ext = gl?.getExtension('WEBGL_debug_renderer_info')
@@ -64,12 +64,17 @@ try {
       await page.evaluate(() => window.__playPerfStart())
       await page.locator('[data-action="play"]').click()
       await page.waitForFunction(() => Number(document.querySelector('#time')?.value) > 0)
+      const during = await page.evaluate(() => window.__playBuffer())
       await page.waitForTimeout(2_000)
       await page.locator('[data-action="play"]').click()
+      const after = await page.evaluate(() => window.__playBuffer())
       await page.evaluate(() => window.__playPerfStop())
       const measured = await page.evaluate(() => window.__playPerfSummary())
+      assert.ok(measured.firstAdvanceMs > 0, scenario.label + ': missing first moving frame')
+      const restored = after.width === before.canvas.width && after.height === before.canvas.height
       assert.ok(measured.raf.count > 20, `${scenario.label}: insufficient RAF samples`)
       assert.ok(measured.draw.count > 10, `${scenario.label}: insufficient frames with WebGL draw calls`)
+      assert.ok(restored, `${scenario.label}: drawing buffer should return to its pre-playback size`)
       assert.ok(Number(await page.locator('#time').inputValue()) > 0,
         `${scenario.label}: playback should advance before it is paused`)
       assert.deepEqual(errors, [], `${scenario.label}: uncaught page errors`)
@@ -80,6 +85,7 @@ try {
         title: scenario.title,
         requestedPlaybackMs: 2_000,
         canvas: before.canvas,
+        drawBuffer: { before: before.canvas, during, after, restored },
         renderer: before.renderer,
         ...measured,
       })
@@ -94,13 +100,23 @@ try {
 }
 
 function instrumentPlayback() {
+  window.__playBuffer = () => {
+    const gl = document.querySelector('#gl').getContext('webgl2')
+    return { width: gl.drawingBufferWidth, height: gl.drawingBufferHeight }
+  }
   const perf = window.__playPerf = { active: false, draws: 0, drawMs: 0, rows: [] }
+  let clicked = 0, firstAdvance = 0
+  document.addEventListener('click', event => {
+    if (!perf.active || !event.target.closest('[data-action="play"]')) return
+    if (clicked) perf.active = false
+    else clicked = performance.now()
+  }, true)
   const proto = window.WebGL2RenderingContext?.prototype
   if (proto) for (const name of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) {
     const original = proto[name]
     if (typeof original !== 'function') continue
     proto[name] = function (...args) {
-      const enabled = perf.active && this.canvas?.id === 'gl'
+      const enabled = perf.active && clicked > 0 && this.canvas?.id === 'gl'
       const start = enabled ? performance.now() : 0
       const result = original.apply(this, args)
       if (enabled) {
@@ -114,7 +130,11 @@ function instrumentPlayback() {
   let previous = performance.now()
   let previousDraws = 0
   const frame = now => {
-    if (perf.active) perf.rows.push({ now, dt: now - previous, draws: perf.draws - previousDraws })
+    // Include time spent preparing the first moving frame even if there was
+    // no extra paused render against which to measure an inter-frame gap.
+    if (perf.active && clicked && !firstAdvance && perf.draws > previousDraws &&
+        Number(document.querySelector('#time').value) > 0) firstAdvance = performance.now() - clicked
+    if (perf.active && firstAdvance) perf.rows.push({ now, dt: now - previous, draws: perf.draws - previousDraws })
     previous = now
     previousDraws = perf.draws
     requestAnimationFrame(frame)
@@ -142,15 +162,37 @@ function instrumentPlayback() {
       }
     }
     // Include skipped callbacks in the gap between two actual draw submissions.
-    const active = perf.rows.filter(row => row.draws > 0)
-    const drawn = active.slice(1).map((row,i) => ({dt:row.now-active[i].now}))
+    const drawn = []
+    let previousDraw = null
+    let callsSinceDraw = 0
+    for (const row of perf.rows) {
+      callsSinceDraw += row.draws
+      if (!row.draws) continue
+      if (previousDraw) drawn.push({
+        fromMs: previousDraw.now - clicked,
+        toMs: row.now - clicked,
+        dt: row.now - previousDraw.now,
+        drawCalls: callsSinceDraw,
+      })
+      previousDraw = row
+      callsSinceDraw = 0
+    }
+    const rounded = value => Math.round(value * 10) / 10
     return {
+      firstAdvanceMs: rounded(firstAdvance),
       raf: summarize(perf.rows.slice(1)),
       draw: summarize(drawn),
       drawnIntervalCount: drawn.length,
+      longDrawThresholdMs: 50,
+      longDrawIntervals: drawn.filter(row => row.dt > 50).map(row => ({
+        fromMs: rounded(row.fromMs),
+        toMs: rounded(row.toMs),
+        durationMs: rounded(row.dt),
+        drawCalls: row.drawCalls,
+      })),
       webglDrawCalls: perf.draws,
       wrappedDrawCallCpuMs: Math.round(perf.drawMs * 100) / 100,
-      note: 'RAF timing is not proof of presentation; draw-call CPU time is not GPU completion time.',
+      note: 'firstAdvanceMs measures click to the first RAF observing time > 0 and a WebGL draw. RAF and draw timing do not measure GPU completion or presentation.',
     }
   }
 }

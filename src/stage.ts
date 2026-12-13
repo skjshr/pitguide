@@ -135,6 +135,7 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
  const ctx=()=>({w,h,selected,flip,ghost,cut,mode,overview:fixed===whole})
  const hits:{x:number,y:number,index:number}[]=[]
  let playing=false,introShot=false,orbiting=false,orbitFrame=0,settle=0,dragging=false
+ let resizeOnPlay=false
  let overviewDraw:ReturnType<typeof overviewBatches>|undefined,scheduled=false
  const assembled=()=>interactive&&!frame&&!inspection&&!mode&&!fixed&&!cut&&!ghost
  let pixelRatio=0
@@ -149,7 +150,10 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
  function playback(active:boolean){
   if(playing===active)return
   playing=active
-  if(resize())draw(frame,introShot)
+  // Leave the paused frame in place until the next animated pose. Resizing
+  // immediately clears WebGL and forces a redundant render before the tick.
+  resizeOnPlay=active
+  if(!active&&resize())draw(frame,introShot)
  }
  function project(p:T.Vector3){
   const v=p.clone().project(cam)
@@ -393,6 +397,7 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
  const painted=new Map<T.Object3D,boolean>()
  let styleKey=''
  function draw(r:State|null=frame,intro=false,labels=true){
+  if(resizeOnPlay){resizeOnPlay=false;resize()}
   if(!w||!h)return
   introShot=intro
   frame=r
@@ -803,6 +808,7 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
  resize()
  // Link programs in parallel before their first use on a real frame.
  // No drawing-buffer readback or shadow render is needed for the inset.
+ const programs=interactive?warmupMeshes(scene):scene
  const overview=!document.body.classList.contains('working')
  if(overview){
   // Link the unshadowed workshop variant together with the showroom.
@@ -811,6 +817,26 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
   renderer.compile(scene,cam)
  }
  shadows(overview)
- await renderer.compileAsync(scene,overview?portrait:cam)
+ await renderer.compileAsync(programs,overview?portrait:cam,scene)
  return {draw,resize,reset,toggle,choose,ctx,test,highlight,lock,diagram,model,playback,clearSelection}
+}
+
+function warmupMeshes(scene:T.Scene){
+ // Warm up representative materials without walking every bolt twice.
+ // This group is only a compilation hint. Real frames always render the
+ // original scene, including less common shader variants on first use.
+ const variants=new T.Group(),warmed=new Set<string>()
+ scene.traverse(o=>{
+  if(!(o instanceof T.Mesh)||Array.isArray(o.material))return
+  const m=o.material,g=o.geometry as T.BufferGeometry
+  const key=[m.type,m.side,m.transparent,m.vertexColors,m.flatShading,m.alphaTest,
+   !!m.map,!!m.envMap,!!m.normalMap,!!m.roughnessMap,!!m.metalnessMap,!!m.emissiveMap,
+   !!m.alphaMap,!!m.aoMap,!!m.transmission,!!m.clearcoat,!!m.sheen,!!m.iridescence,
+   m.toneMapped,m.dithering,m.depthWrite,Object.keys(g.attributes).join(','),
+   Object.keys(g.morphAttributes).join(','),g.morphAttributes.position?.length].join('/')
+  if(warmed.has(key))return
+  warmed.add(key)
+  variants.add(new T.Mesh(g,m))
+ })
+ return variants
 }
