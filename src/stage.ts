@@ -9,7 +9,7 @@ import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js'
 import {RoomEnvironment} from 'three/examples/jsm/environments/RoomEnvironment.js'
 import {assemble,pos,vec,mm} from './model'
 import type {CadInput} from './load-cad'
-import {upperInfillAxis,vehicle} from './catalog/vehicle'
+import {anchors,upperInfillAxis,vehicle} from './catalog/vehicle'
 import {mirrorMount} from './exterior'
 import {lockTiming} from './seat-lock'
 import {pose,marker,ease,couplerMoving,whole,focus,infillTravel,type Shot,type State} from './motion'
@@ -139,6 +139,9 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
  let playing=false,introShot=false,orbiting=false,orbitFrame=0,settle=0,dragging=false
  let resizeOnDraw=false
  let overviewDraw:ReturnType<typeof overviewBatches>|undefined,scheduled=false,fromWork=false
+ // Only the wide seat approach uses the assembled batches during work.
+ // Its highlighted screws must not invalidate every other matching screw.
+ const seatFixings=new Set(anchors.filter(a=>a.motion==='seat').map(a=>a.key))
  const assembled=()=>interactive&&!frame&&!inspection&&!mode&&!fixed&&!cut&&!ghost
  const pausedSeat=()=>interactive&&frame?.k==='seat'&&!frame.on&&frame.t===0&&
   !playing&&!manual&&!fixed&&!flip&&!ghost&&!cut&&selected<0
@@ -745,7 +748,7 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
     scheduled=false
     if(!dragging&&(assembled()||pausedSeat())){
      fromWork=!assembled()
-     overviewDraw=overviewBatches(scene)
+     overviewDraw=overviewBatches(scene,seatFixings)
     }
    }
    if('requestIdleCallback' in window)requestIdleCallback(prepare)
@@ -755,7 +758,8 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
   if(r&&labels)annotate(r)
  }
  function choose(index:number){
-  selected=selected===index?-1:index;manual=false;fixed=null;change(selected);draw()
+  // The player resolves the segment time and renders the selection once.
+  selected=selected===index?-1:index;manual=false;fixed=null;change(selected)
  }
  // A loop can finish at its starting pixel. Keep the entire gesture out
  // of the expensive part picker once it becomes a drag or a pinch.
@@ -834,9 +838,9 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
   renderer.compile(programs,cam,scene)
  }
  shadows(overview)
- // Let the browser handle input while the full showroom links. Only the
- // menu needs every material ready for the initial wide shot.
- await renderer.compileAsync(overview?scene:programs,overview?portrait:cam,scene)
+ // The lit view needs its own shadow variant, but identical screws and
+ // washers still share that program. Exports retain the full scene pass.
+ await renderer.compileAsync(programs,overview?portrait:cam,scene)
  return {draw,resize,reset,toggle,choose,ctx,test,highlight,lock,diagram,model,playback,clearSelection}
 }
 

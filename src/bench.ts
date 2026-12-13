@@ -23,6 +23,7 @@ type Studio=typeof import('./studio')
 let stage:Awaited<ReturnType<Studio['studio']>>|undefined
 let state:Studio['state'],duration:Studio['duration'],jointCue:Studio['jointCue']
 let time=0,speed=1,playing=false,loop=0,stamp=0,request=0,toastId=0
+let beforeZoom:number|null=null
 let awake:WakeLockSentinel|null=null,wantWake=false
 let recentCompletion:{guide:string,phase:Phase,step:string,index:number}|null=null
 let selectedSide:'R'|'L'=memory.note('view:side')==='L'?'L':'R'
@@ -171,7 +172,8 @@ function go(i:number,keepPlaying=false,keepUndo=false){
  const initial=!detail.firstElementChild
  const focusTitle=!initial&&!keepPlaying&&detail.contains(document.activeElement)&&
   document.activeElement?.matches(':focus-visible:not([data-action=work-side])')
- if(!keepPlaying)stop()
+ if(!keepPlaying)stop(true)
+ beforeZoom=null
  if(!keepUndo)clearRecentCompletion()
  work=true;index=i;time=0;document.body.classList.remove('reading')
  stage?.reset();document.body.classList.add('working')
@@ -195,12 +197,14 @@ function go(i:number,keepPlaying=false,keepUndo=false){
  '<select id="speed" aria-label="再生速度">'+[.25,.5,1,2].map(v=>'<option value="'+v+'" '+(speed===v?'selected':'')+'>'+v+'×</option>').join('')+'</select></div>'+
  '<div class="options">'+btn('loop',['単発','反復','連続'][loop],'repeat')+btn('ghost','透過','ghost')+btn('flip','裏側','flip')+btn('cut','断面','cut')+'</div>'
  const sidePicker=s.selectSide?'<div class="switch" role="group" aria-label="取り外したカウルの側">'+(['R','L'] as const).map(side=>'<button data-action="work-side" data-value="'+side+'" aria-pressed="'+(s.side===side)+'">'+sideText[side]+'カウル</button>').join('')+'</div>':''
- const markers=list.length?'<div class="targets">'+list.map((a,j)=>'<button data-action="focus" data-value="'+j+'"><b>'+(j+1)+'</b>'+sideText[a.side]+' '+a.label+'</button>').join('')+'</div>':''
+ const connector=list.length===1&&list[0].kind==='coupler'
+ const zoom=connector?'<span class="zoom-in">'+icon('zoomIn')+'接続部を拡大</span><span class="zoom-out">'+icon('zoomOut')+'拡大を解除</span>':''
+ const markers=list.length?'<div class="targets'+(connector?' connector':'')+'">'+list.map((a,j)=>'<button data-action="focus" data-value="'+j+'"><b>'+(j+1)+'</b>'+sideText[a.side]+' '+a.label+zoom+'</button>').join('')+'</div>':''
  detail.innerHTML='<div class="top">'+btn('home','戻る','prev','plain')+btn('read','工具・注意','warning','read')+btn('steps','工程一覧','list','plain')+'</div>'+
  '<div class="readout"><span>'+label+'</span><button class="more-content" data-action="more" aria-controls="step-text" hidden>続きを読む ↓</button>'+counter+'</div>'+
  '<div class="segments">'+steps().map((v,j)=>'<i class="'+(j===i?'now':done(v)?'ok':'')+'"></i>').join('')+'</div>'+
  '<div class="text" id="step-text" tabindex="0" aria-label="作業内容・注意・完了条件"><h2 tabindex="-1">'+s.title+'</h2><div class="location">'+icon('reset')+s.loc+'</div>'+sidePicker+
- '<p class="instruction">'+s.body+'</p>'+markers+'<div class="tools">'+icon('tool')+'<span>'+s.tool+'</span>'+(s.torque?'<strong>'+s.torque+'</strong>':'')+'</div>'+
+ (connector?markers:'')+'<p class="instruction">'+s.body+'</p>'+(connector?'':markers)+'<div class="tools">'+icon('tool')+'<span>'+s.tool+'</span>'+(s.torque?'<strong>'+s.torque+'</strong>':'')+'</div>'+
  (s.partNo?btn('oem','純正品番　'+s.partNo,'search','partno',s.partNo):'')+
  '<div class="warning">'+icon('warning')+'<span>'+s.note+'</span></div>'+
  '<p class="check">'+icon('check')+s.check+'</p>'+
@@ -224,7 +228,8 @@ function go(i:number,keepPlaying=false,keepUndo=false){
  $('map').style.setProperty('--mx',Math.min(92,Math.max(8,(pt[0]+55)/14.5))+'%')
  $('map').style.setProperty('--my',Math.min(91,Math.max(9,(pt[1]+39)/8.4))+'%')
  $('time').oninput=e=>{
-  stop();time=Number((e.target as HTMLInputElement).value)/1000;stamp=performance.now()
+  beforeZoom=null
+  stop(true);time=Number((e.target as HTMLInputElement).value)/1000;stamp=performance.now()
   if(!seekFrame)seekFrame=requestAnimationFrame(()=>{seekFrame=0;render()})
  }
  $('speed').onchange=e=>{speed=Number((e.target as HTMLSelectElement).value)}
@@ -274,7 +279,7 @@ function render(){
   stage?.draw(r,follow&&!matchMedia('(prefers-reduced-motion: reduce)').matches)
  }else stage?.draw(null)
 }
-function stop(){playing=false;cancelAnimationFrame(request);stage?.playback(false);sync()}
+function stop(willDraw=false){playing=false;cancelAnimationFrame(request);stage?.playback(false,willDraw);sync()}
 function tick(now:number){
  if(!playing)return
  // A click can arrive after this display frame's timestamp. Keep the
@@ -303,6 +308,7 @@ function tick(now:number){
 function togglePlay(){
  if(!stage){toast('3Dの読み込みが完了してから再生してください');return}
  if(playing){stop();return}
+ beforeZoom=null
  if(time>=1)time=0
  stage.playback(true);stamp=performance.now();playing=true;sync();request=requestAnimationFrame(tick)
 }
@@ -469,12 +475,12 @@ document.addEventListener('click',async e=>{
   if(reading)body.querySelector('.location')!.after(warning,check,tools)
   else {
    body.querySelector('.tool-check,small')!.before(warning,check)
-   ;(body.querySelector('.targets')||body.querySelector('.instruction')!).after(tools)
+   ;(body.querySelector('.targets:not(.connector)')||body.querySelector('.instruction')!).after(tools)
   }
   body.scrollTop=0
   syncReadingCue()
  }
- if(a==='map'){stop();stage?.toggle('map');sync()}
+ if(a==='map'){beforeZoom=null;stop(true);stage?.toggle('map');sync()}
  if(a==='home'||a==='menu')hero()
  if(a==='courses')sheet('作業部位を選ぶ',guideRows())
  if(a==='select'){
@@ -486,7 +492,7 @@ document.addEventListener('click',async e=>{
  if(a==='resume')resume()
  if(a==='start')go(0)
  if(a==='play')togglePlay()
- if(a==='rewind'){stop();time=0;render()}
+ if(a==='rewind'){beforeZoom=null;stop(true);time=0;render()}
  if(a==='loop'){loop=(loop+1)%3;b.querySelector('span')!.textContent=['単発','反復','連続'][loop];toast(['この工程だけ再生','この工程を繰り返す','以降の工程を連続再生。完了は手動で記録'][loop])}
  if(a==='back'||a==='next')go(index+(a==='next'?1:-1))
  if(a==='done'){
@@ -517,7 +523,7 @@ document.addEventListener('click',async e=>{
  if(a==='undo'){memory.mark(key(steps()[Number(v)]),false);modal.close();go(index)}
  if(a==='jump'){modal.close();go(Number(v))}
  if(a==='tray')tray()
- if(a==='focus'){if(document.body.classList.contains('reading'))action('read')!.click();stop();stage?.choose(Number(v));sync()}
+ if(a==='focus'){if(document.body.classList.contains('reading'))action('read')!.click();stage?.choose(Number(v))}
  if(a==='accent'){const on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',String(on));if(on)stage?.highlight(guide.key);else {stage?.reset();render()}}
  if(a==='wake'){wantWake=!wantWake;await wake()}
  if(a==='full'){
@@ -528,7 +534,10 @@ document.addEventListener('click',async e=>{
    else box.classList.toggle('expanded')
   }catch{box.classList.toggle('expanded')}
  }
- if(a&&['ghost','flip','cut','reset'].includes(a)){stop();stage?.toggle(a);sync()}
+ if(a&&['ghost','flip','cut','reset'].includes(a)){
+  if(a==='reset')beforeZoom=null
+  stop(true);stage?.toggle(a);sync()
+ }
 })
 function downloadStatus(){
  const link=modal.querySelector<HTMLAnchorElement>('a[download]')
@@ -565,15 +574,20 @@ async function init(){
   await waitForWorkshop()
   ;({state,duration,jointCue}=runtime)
   const v=await runtime.studio(gl,ink,selected=>{
-   stop()
-   if(work&&selected!==undefined&&selected>=0){
-    const segment=state(steps(),phase,index,time).segment(selected)
-    if(segment){
-     time=segment.from
-     render()
-    }
+   if(!work||selected===undefined){stop();return}
+   stop(true)
+   // A connector may be behind the loose panel at the start. A second
+   // tap returns to that view unless the user has played or scrubbed.
+   const r=state(steps(),phase,index,time)
+   const segment=r.segment(selected)
+   if(segment){
+    if(r.list.length===1&&r.list[selected].kind==='coupler')beforeZoom=time
+    time=segment.from
+   }else if(selected<0&&beforeZoom!==null){
+    time=beforeZoom
+    beforeZoom=null
    }
-   sync()
+   render()
   },g=>{
    const item=guides.find(a=>a.key===g);if(item)chooseGuide(item)
   },!captureMode,{controller,input})

@@ -79,6 +79,11 @@ dialog details summary{min-height:48px;padding:14px 0;cursor:pointer;border-top:
 .warning{padding:12px 14px;background:#fff2e2;color:#673510;margin:14px 0;font-size:14px;border-left:3px solid #dc952f}
 .check{font-size:15px;font-weight:650}.estimate{margin-top:4px}.targets{flex-wrap:wrap;margin-bottom:14px;gap:6px}
 .targets button{border:1px solid #d1d4d9;font-size:13px;padding:0 10px;transition-property:transform}.targets b{border-radius:50%;width:21px;line-height:21px;background:#21252b;color:white}.targets button[aria-pressed=true] b{background:#c81a32}
+.targets.connector{margin:9px 0}
+.connector button{width:100%;justify-content:flex-start}
+.connector button>span{margin-left:auto;display:flex;gap:5px;align-items:center;white-space:nowrap}
+.connector button svg{width:18px;height:18px}
+.connector [aria-pressed=true] .zoom-in,.connector button:not([aria-pressed=true]) .zoom-out{display:none}
 .nav>button:not(.primary){border:1px solid var(--edge);min-height:50px}.nav>.primary{flex:1}
 dialog{width:min(92vw,510px);max-height:85dvh;border:0;border-radius:10px;color:#191c20;padding:0 22px 22px;box-shadow:0 22px 60px #14161a55}
 dialog::backdrop{background:#0c0f15a6}.sheetbar{position:sticky;top:0;background:white;padding:10px 0;z-index:2;border-bottom:1px solid var(--edge);margin-bottom:16px}.sheetbar h2{font-size:20px}

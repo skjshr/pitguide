@@ -3,6 +3,8 @@ const paths:Record<string,string>={
  list:'M9 6h12M9 12h12M9 18h12M3 6h1M3 12h1M3 18h1', next:'m9 5 7 7-7 7',prev:'m15 5-7 7 7 7',
  arrow:'M3 12h17m-6-6 6 6-6 6',close:'m5 5 14 14M5 19 19 5',check:'m4 12 5 5L20 6',
  search:'M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0ZM16 16l5 5',
+ zoomIn:'M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0ZM16 16l5 5M7 10.5h7m-3.5-3.5v7',
+ zoomOut:'M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0ZM16 16l5 5M7 10.5h7',
  tray:'M3 9l3-5h12l3 5v10H3zM3 10h5l2 3h4l2-3h5',
  wake:'M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0',
  full:'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6',

@@ -95,7 +95,7 @@ export function jointCue(r:State){
   if(r.k==='indicator'&&(r.on?r.t<.2:r.t>.71))return 'カウルを下から支える'
   if(r.on)return r.k==='reg'?'合わなければ中止':'形を合わせて接続'
   const moving=r.list.some(a=>couplerMoving(r,a))
-  if(moving)return '矢印は外殻の動き'
+  if(moving)return 'プラグを抜く例'
   return r.k==='reg'?'解除不明なら中止':'解除方向は現物確認'
  }
  if(r.k==='hook')return r.on?(r.t<.7?'入口に合わせる':'前後の入口を確認'):overlap(r)>0?'後方へスライド':'前後の抜けを確認'
