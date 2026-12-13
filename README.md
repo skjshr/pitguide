@@ -4,7 +4,7 @@
 
 [カウル脱着を開く](https://pitguide.skjshr.com/triumph/daytona-675r/2014/side/) · [取り外しの第1工程](https://pitguide.skjshr.com/triumph/daytona-675r/2014/side/?guide=side) · [全外装メニュー](https://pitguide.skjshr.com/triumph/daytona-675r/2014/) · [検証状況](docs/STATUS.md)
 
-部位名の横の矢印で作業を切り替えます。「準備」で必要なもの、中止条件、取り付けの締付値を確認できます。先行版で選べる作業は次の4つです。
+部位名の横の矢印で作業を切り替えます。「準備」で必要なもの、中止条件、取り付けの締付値を確認できます。先行版で選べる作業は次の5つです。
 
 | 作業 | 取り外し | 取り付け |
 | --- | ---: | ---: |
@@ -12,6 +12,14 @@
 | [コックピット内板](https://pitguide.skjshr.com/triumph/daytona-675r/2014/side/?course=trim) | 4 | 5 |
 | [ラジエター内板](https://pitguide.skjshr.com/triumph/daytona-675r/2014/side/?course=rad) | 7 | 7 |
 | [スクリーン・ミラー](https://pitguide.skjshr.com/triumph/daytona-675r/2014/side/?course=screen) | 2 | 2 |
+| [前ウインカー単体](https://pitguide.skjshr.com/triumph/daytona-675r/2014/side/?course=lamp) | 左右各1 | 左右各1 |
+
+サイドカウルの取り外しを終えたら「前ウインカー単体へ」から、外したカウル上の灯体を扱えます。作業する側を選びます。片側だけなら、同じ側の取り付けを記録した後にカウルの取り付けへ進めます。両側の取り外しを記録した場合は、もう片側の取り付けも確認します。カウルを外す前の配線解除はサイドの手順に含まれます。
+
+| 対象 | 手順 | 取り外し動画 | 取り付け動画 |
+| --- | --- | --- | --- |
+| 右 | [T2701036](https://pitguide.skjshr.com/triumph/daytona-675r/2014/side/?guide=lamp&side=R) | [右の灯体](https://pitguide.skjshr.com/triumph/daytona-675r/2014/side/?film=lamp-off-r) | [右の取り付け](https://pitguide.skjshr.com/triumph/daytona-675r/2014/side/?film=lamp-on-r) |
+| 左 | [T2701037](https://pitguide.skjshr.com/triumph/daytona-675r/2014/side/?guide=lamp&side=L) | [左の灯体と金具](https://pitguide.skjshr.com/triumph/daytona-675r/2014/side/?film=lamp-off-l) | [左の取り付け](https://pitguide.skjshr.com/triumph/daytona-675r/2014/side/?film=lamp-on-l) |
 
 [トップ](https://pitguide.skjshr.com/)の[取り外し動画](https://pitguide.skjshr.com/triumph/daytona-675r/2014/side/?film=seat)と[取り付け動画](https://pitguide.skjshr.com/triumph/daytona-675r/2014/side/?film=indicator-on-r)はサイド・アンダーカウルの第1工程から開きます。3D表示の準備は動画を閉じてから始まります。動画の視聴には通信が必要です。
 
@@ -30,7 +38,7 @@
 追加コースは `vehicles/daytona-675r-2014/guides.json` の掲載範囲に限定します。通常のローカルプレビューをポート8000で起動し、別のターミナルで次の順に実行してください。各コースを収録した後は `render/guides/<部位ID>/` の動画と章情報を再利用できます。
 
 ```powershell
-foreach ($key in @('trim','rad','screen')) {
+foreach ($key in @('trim','rad','screen','lamp')) {
   node tools/render.mjs --guide $key
   if ($LASTEXITCODE) { throw "Rendering failed for $key" }
   $env:PITGUIDE_RENDER_DIR="render/guides/$key"
@@ -45,7 +53,7 @@ $env:PITGUIDE_PORT="8033"
 python tools/preview.py --side
 ```
 
-別のターミナルで `node test/collection.mjs` を実行するとローカル8033で全コースの「準備」、動画、説明、3D再生と再開を検証します。車種選択画面は `public/garage.html` から生成し、動画リンクは先頭コースの取り外し・取り付けの第1工程を参照します。`$env:PITGUIDE_URL="http://127.0.0.1:8033/triumph/daytona-675r/2014/side/"` を指定して `node test/garage-film.mjs` を実行すると、ローカルのトップから動画の再生、進捗保持、動画を閉じた後の3D復帰を検査できます。配信する31ファイルは `.local/side-release/files.json` が示すものに限ります。テスト用ファイル、マニフェスト、未確認のコースは配信しません。
+別のターミナルで `node test/collection.mjs` を実行するとローカル8033で全コースの「準備」、動画、説明、3D再生と再開を検証します。`node test/lamp-flow.mjs` は片側と両側の作業記録、取消、品番検索、カウル復旧への移動を検証します。車種選択画面は `public/garage.html` から生成し、動画リンクは先頭コースの取り外し・取り付けの第1工程を参照します。`$env:PITGUIDE_URL="http://127.0.0.1:8033/triumph/daytona-675r/2014/side/"` を指定して `node test/garage-film.mjs` を実行すると、ローカルのトップから動画の再生、進捗保持、動画を閉じた後の3D復帰を検査できます。配信対象は `.local/side-release/files.json` が示すものに限ります。テスト用ファイル、マニフェスト、未確認のコースは配信しません。
 
 このビルドでは操作画面の `bench.js`、共有データの `chunk-*.js`、Three.jsを含む `studio-*.js`、車体の形状を計算する `frame-*.js` を分けます。車体の座標・頂点色・法線はWeb Workerで準備します。Workerを起動できない場合は画面側で同じ計算を行います。通常の手順では描画コードと車体データを並行取得します。動画直通リンクでは閉じてから両方の取得を始めます。再生成時はHTML、JS、サービスワーカーを同じビルドから配信してください。`node test/cad-fallback.mjs` は8033のプレビューで通常時とWorkerを遮断した場合の描画を比較します。3D表示後にオフライン保存が完了したかを「資料」で確認できます。動画の再生には通信が必要です。
 
