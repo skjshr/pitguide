@@ -139,10 +139,10 @@ dialog p{line-height:1.7;margin:12px 0}.steprow{border-bottom:1px solid var(--ed
 .text-only:not(.working) #stage{background:#d4d9dd url(hero.webp) center 48% / contain no-repeat}
 .text-only.working #stage{background:#dce1e4}
 .text-only.working #stage:has(#step-preview){container-type:size;display:grid;place-content:center;background:#262b31}
-#step-preview{
- width:min(100cqw,calc((100cqh - 96px) * 2.449));aspect-ratio:720/294;
- margin:56px auto 40px;background:url(media/preview.webp) no-repeat;background-size:500% 800%
-}
+#step-preview,.film-still{aspect-ratio:720/294;background:url(media/preview.webp) no-repeat;background-size:500% 800%}
+#step-preview{width:min(100cqw,calc((100cqh - 96px) * 2.449));margin:56px auto 40px}
+.film-still{width:100%;align-self:start}
+.film [role=status]{color:#4a5058;font-size:14px;margin:0 0 8px}
 .text-only.working #stage:has(#step-preview) #status{top:12px}
 .text-only.working #stage:has(#step-preview) #views{top:6px}
 .text-only.working #workshop:not(.expanded){height:134px;align-self:stretch}

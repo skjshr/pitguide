@@ -74,6 +74,11 @@ export default {
       }catch(error){controller.error(error)}
     }
   })
+  // Workers ignores a manually set Content-Length for arbitrary streams.
+  // Give media players the exact length of both the MP4 and each byte range.
+  if(headers.get('Content-Type')==='video/mp4' && typeof FixedLengthStream!=='undefined'){
+    return new Response(body.pipeThrough(new FixedLengthStream(hi-lo+1)),{status,headers})
+  }
   return new Response(body,{status,headers})
  }
 }

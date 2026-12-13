@@ -39,11 +39,27 @@ assert.ok((await (await request('/')).text()).includes('href="'+side+'"'))
 for(const p of [side,side+'?guide=side',side+'bench.js',side+'sw.js'])assert.equal((await request(p)).status,200)
 for(const p of ['worker.mjs','files.json','side.mjs','cad.html','original.mjs','media/all.mp4','.local/'])assert.equal((await request(side+p)).status,404)
 assert.equal((await request(side,{method:'POST'})).status,405)
+// Node lacks the Workers stream. Check the advertised byte count against what
+// the worker actually writes, including the two-byte media probe.
+const lengths=[]
+globalThis.FixedLengthStream=class extends TransformStream {
+  constructor(length){
+    let written=0
+    super({
+      transform(chunk,controller){written+=chunk.byteLength;controller.enqueue(chunk)},
+      flush(){assert.equal(written,length);lengths.push(length)}
+    })
+  }
+}
 for(const phase of ['off','on']){
   const path='media/'+phase+'.mp4'
+  const probe=await request(side+path,{headers:{Range:'bytes=0-1'}})
+  assert.equal(probe.status,206)
+  assert.equal((await probe.arrayBuffer()).byteLength,2)
   const r=await request(side+path,{headers:{Range:'bytes=689974-690113'}})
   assert.equal(r.status,206)
   assert.equal(r.headers.get('content-type'),'video/mp4')
   assert.deepEqual(Buffer.from(await r.arrayBuffer()),(await readFile(out+path)).subarray(689974,690114))
 }
+assert.deepEqual(lengths,[2,140,2,140])
 console.log('PASS side routing, movie ranges, legacy URLs, allowlist and hashes:',blocks.size,'KV blocks')

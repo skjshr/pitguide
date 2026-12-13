@@ -57,6 +57,16 @@ try {
   // The movie notice should explain that video needs network access.
   await page.locator('[data-action="home"]').click()
   await page.locator('[data-action="film-start"]').click()
+  const still = page.locator('dialog .film-still')
+  await still.waitFor({ state: 'visible' })
+  const position = () => still.evaluate(el => getComputedStyle(el).backgroundPosition)
+  const startPosition = await position()
+  const chapter = page.locator('dialog .film select')
+  await chapter.selectOption('1')
+  assert.notEqual(await position(), startPosition)
+  assert.ok((await still.getAttribute('aria-label')).includes((await chapter.locator('option:checked').innerText()).slice(2).trim()))
+  assert.ok(await page.locator('dialog .film-alert').innerText())
+  assert.match(await page.locator('dialog .film [role=status]').innerText(), /参考画像/)
   const notice = await page.locator('dialog').innerText()
   assert.match(notice, /動画は通信が必要|動画を読み込めません.*通信/s,
     'offline movie sheet explains the connectivity requirement')

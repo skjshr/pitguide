@@ -41,18 +41,22 @@ function clip(){
  if(!movies||guide.key!=='side')return
  const chapters=movies.phases[phase].chapters
  if(chapters.length!==steps().length||chapters.some((c,i)=>c.id!==steps()[i].id))return
- return {src:'media/'+phase+'.mp4',start:chapters[index].startFrame/movies.fps,starts:chapters.map(c=>c.startFrame/movies.fps)}
+ return {src:'media/'+phase+'.mp4',starts:chapters.map(c=>c.startFrame/movies.fps)}
+}
+function positionPreview(photo:HTMLElement,i:number){
+ if(!movies)return
+ const tile=i+(phase==='on'?movies.phases.off.chapters.length:0)
+ photo.setAttribute('aria-label',steps()[i].title+'　工程動画の参考画像')
+ photo.style.backgroundPosition=(tile%5)*25+'% '+Math.floor(tile/5)*100/7+'%'
 }
 function updatePreview(){
  const stage=$('stage')
  $('step-preview')?.remove()
  if(!work||!movies||!clip()||!document.body.classList.contains('text-only'))return
- const tile=index+(phase==='on'?movies.phases.off.chapters.length:0)
  const photo=document.createElement('div')
  photo.id='step-preview'
  photo.setAttribute('role','img')
- photo.setAttribute('aria-label',step().title+'　工程動画の参考画像')
- photo.style.backgroundPosition=(tile%5)*25+'% '+Math.floor(tile/5)*100/7+'%'
+ positionPreview(photo,index)
  stage.append(photo)
 }
 modal.addEventListener('close',()=>{
@@ -325,9 +329,11 @@ document.addEventListener('click',async e=>{
   const el=modal.querySelector('video')!
   const chapters=modal.querySelector('select')!
   let current=-1
+  let still:HTMLElement|undefined
   const showChapter=(i:number)=>{
    if(i===current)return
    current=i
+   if(still)positionPreview(still,i)
    chapters.selectedIndex=i
    const row=rows[i]
    modal.querySelector('.film-alert')!.textContent=row.alert||row.loc
@@ -335,20 +341,49 @@ document.addEventListener('click',async e=>{
    modal.querySelector('.film-note')!.textContent=row.note
   }
   showChapter(index)
+  let ready=false
+  let opening=true
+  // WebKit can reject MP4 fragment URLs. Seek after metadata is available,
+  // honouring any chapter selected while the browser loaded the file.
+  el.onloadedmetadata=()=>{
+   if(!modal.open||!el.isConnected||el.error)return
+   if(current>0)el.currentTime=video.starts[current]
+   ready=true
+  }
   chapters.onchange=()=>{
    const i=chapters.selectedIndex
-   el.currentTime=video.starts[i]
+   if(ready)opening=false
+   if(ready&&!el.error)el.currentTime=video.starts[i]
    showChapter(i)
   }
   const syncChapter=()=>{
-   if(!modal.open||!el.isConnected||el.readyState<1||el.seeking)return
+   if(!ready||!modal.open||!el.isConnected||el.error||el.readyState<1||el.seeking)return
+   // Some media backends emit a time update at zero before the opening
+   // seek settles. Keep the requested instructions visible through it.
+   if(opening&&el.currentTime+0.001<video.starts[current])return
+   opening=false
    const next=video.starts.findIndex(t=>t>el.currentTime+0.001)
    showChapter(next<0?rows.length-1:Math.max(0,next-1))
   }
   el.ontimeupdate=el.onseeked=syncChapter
-  el.src=video.src+'#t='+video.start
+  el.onerror=()=>{
+   if(!el.isConnected||!modal.open||still)return
+   const notice=document.createElement('div')
+   notice.setAttribute('role','status')
+   notice.textContent='動画を読み込めません。通信や端末の対応状況を確認してください。'
+   if(guide.key==='side'&&movies){
+    still=document.createElement('div')
+    still.className='film-still'
+    still.setAttribute('role','img')
+    positionPreview(still,current)
+    el.style.display='none'
+    el.after(still)
+    notice.textContent='動画を読み込めないため、工程の参考画像を表示しています。'
+   }
+   chapters.after(notice)
+  }
+  el.src=video.src
   el.playbackRate=speed
-  el.onerror=()=>{if(!el.isConnected||!modal.open)return;const msg=modal.querySelector('p');if(msg)msg.textContent='動画を読み込めません。通信を確認するか、閉じて3D手順を再生してください。'}
   void el.play().catch(()=>{})
  }
  if(a==='source')sheet('対象と精度','<h3>'+vehicle.maker+' '+vehicle.name+'　'+vehicle.year+'</h3><p>VIN '+vehicle.vin+' 以降の'+vehicle.trim+'。左右は乗車姿勢を基準とします。社外品・年式違いには使用できません。</p><p>'+vehicle.reference+'</p><p>3Dは位置と動きの参考です。穴の位置・厚み・工具形状・配線経路・ロックの向きは推定です。加工には使えません。実物に違いがあるときは作業を止めて整備書に戻ってください。</p><p id="cacheState"></p>'+btn('oem','品番検索','search','plain'))

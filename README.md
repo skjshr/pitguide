@@ -16,7 +16,7 @@
 
 `cloudflare/side-entry.mjs` はルートとカウルのURLを新しい `side.mjs` に振り分けます。他のURLは切り替え直前の本番コードを `original.mjs` として保持して処理します。テスト専用の代替モジュールは使用しません。KVの全ブロックを読み戻して比較し、バージョンを切り替えます。旧版のコードとKVキーは復旧用に残します。
 
-公開後は Playwright Chromium で `node test/side-browser.mjs` と `node test/side-offline.mjs` を実行します。前者はトップからの導線、動画8か所のシークと3Dの表示、後者は保存後に通信を切った状態の復元と再接続を調べます。既定の検査対象は本番で、環境変数 `PITGUIDE_URL` で接続先を変更できます。検査には新しいブラウザコンテキストを使い、結果は `.local/qa/` に保存します。
+公開後は Playwright Chromium で `node test/side-browser.mjs` と `node test/side-offline.mjs` を実行します。前者はトップからの導線、動画8か所のシークと3Dの表示、後者は通信を切った状態の復元、章別参考画像と再接続を調べ、結果を `.local/qa/` に保存します。`node test/side-webkit.mjs` はデスクトップの Playwright WebKit で左フックと左配線の直リンクから再生し、別の章へ移れることを確認します。いずれも既定の検査対象は本番で、環境変数 `PITGUIDE_URL` で接続先を変更できます。検査には新しいブラウザコンテキストを使います。
 
 製作者向けに [写真のトレースツール](tools/trace/index.html)、[サイドカウルの確認手順](docs/field-check.md)、[固定具10か所を記録するA4現車確認票](tools/field-check/index.html) を用意しています。記録票の位置記号はパーツトレーの表示と対応します。ツールはダウンロードしたリポジトリの HTML を直接開いて使用します。
 
