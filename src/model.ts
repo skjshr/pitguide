@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { crease } from './crease'
+import {chassisSections,prepareChassis} from './chassis'
 import {loadCad} from './load-cad'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { harness, batteryHarness, frameHarness } from './harness'
@@ -10,7 +11,7 @@ import { regulator } from './regulator'
 import { regulatorBracket } from './regulator-bracket'
 import { mask } from './mask'
 import { noseLoom } from './nose-loom'
-import { infill } from './infill'
+import { infill,upperInfills } from './infill'
 import {tail} from './tail'
 import { tailLoom } from './tail-loom'
 import {seatLock,seatLockMount} from './seat-lock'
@@ -170,6 +171,14 @@ export async function assemble(scene:T.Scene,includeDetail=true,signal?:AbortSig
   return new GLTFLoader().parseAsync(bytes,'')
  }
  const panelModel=glb(skin),detailModel=extra?glb(extra):null
+ const frameModel=chassis.then(async ([frame,ranges])=>{
+  await whenVisible?.()
+  const colour=new T.Color()
+  const srgb=Float32Array.from({length:256},(_,i)=>colour.setRGB(i/255,0,0,T.SRGBColorSpace).r)
+  const input={frame,rows:ranges.sections.base,rearX,rearH,mm,srgb}
+  return await prepareChassis(input,signal)??chassisSections(input)
+ })
+ void frameModel.catch(()=>{})
  void panelModel.catch(()=>{})
  void detailModel?.catch(()=>{})
  const [body,parts]=await shell
@@ -181,6 +190,7 @@ export async function assemble(scene:T.Scene,includeDetail=true,signal?:AbortSig
   scene.add(mesh);pieces.push({id,group,mesh,home});return mesh
  }
  const carbonMap=carbon()
+ let upper:ReturnType<typeof upperInfills>|undefined
  let offset=0
  for(let partIndex=0;partIndex<parts.length;partIndex++){
   if(performance.now()>deadline)await pause()
@@ -196,7 +206,12 @@ export async function assemble(scene:T.Scene,includeDetail=true,signal?:AbortSig
    add(o.id+o.side,o.g,new T.Mesh(frontGuard(pos),material))
    continue
   }
-  if(o.id==='radUpper'||o.id==='radLower'){
+  if(o.id==='radUpper'){
+   upper??=upperInfills(pos)
+   add(o.id+o.side,o.g,o.side==='L'?upper.L:upper.R)
+   continue
+  }
+  if(o.id==='radLower'){
    add(o.id+o.side,o.g,infill(o.id,o.side,pos))
    continue
   }
@@ -230,49 +245,33 @@ export async function assemble(scene:T.Scene,includeDetail=true,signal?:AbortSig
   if(o.id==='tailTongue')geo.translate(0,0,(o.side==='R'?-1:1)*23)
   add(o.id+o.side,o.g,obj)
  }
- const [frame,ranges]=await chassis
- const view=new DataView(frame)
- let at=0
- for(const section of ['base']){
-  const n=view.getUint32(at,true);at+=4
-  const raw=new Int16Array(frame,at,n*9);at+=18*n
-  const cols=new Uint8Array(frame,at,n*3);at+=3*n
-  for(let sectionIndex=0;sectionIndex<ranges.sections[section].length;sectionIndex++){
-   if(performance.now()>deadline)await pause()
-   const {id,start,end}=ranges.sections[section][sectionIndex]
-   const positions=new Float32Array((end-start)*9),rgb=new Float32Array(positions.length)
-   const c=new T.Color()
-   for(let i=start;i<end;i++){
-    c.setRGB(cols[3*i]/255,cols[3*i+1]/255,cols[3*i+2]/255,T.SRGBColorSpace)
-    for(let j=0;j<9;j+=3){
-     const k=i*9+j
-     pos(raw[k]/20,raw[k+1]/20,raw[k+2]/20).toArray(positions,k-start*9)
-     c.toArray(rgb,k-start*9)
+ const sections=await frameModel
+ await pause()
+ for(const {id,positions,rgb,normals} of sections){
+  if(performance.now()>deadline)await pause()
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.BufferAttribute(positions,3))
+  geo.setAttribute('normal',new T.BufferAttribute(normals,3))
+  geo.setAttribute('color',new T.BufferAttribute(rgb,3))
+  const rubber=/seat|passenger|Wheel/.test(id)
+  const mat=paint(0xffffff,rubber?.67:id==='tank'?.26:.38,rubber?.09:id==='tank'?.12:.43)
+  mat.vertexColors=true
+  if(id==='tank'){
+   project(geo,'TRIUMPH',1)
+   const uv=geo.attributes.uv
+   // A triangle must have a single reading direction. Interpolating through
+   // mirrored UVs across the centreline prints the lettering on the filler.
+   for(let i=0;i<uv.count;i+=3){
+    const z=(positions[i*3+2]+positions[i*3+5]+positions[i*3+8])/(3*mm)
+    for(let j=i;j<i+3;j++){
+     if(z<0)uv.setX(j,1-uv.getX(j))
+     uv.setY(j,Math.abs(z)<28?0:.60+(positions[j*3+1]/mm-385)/198)
     }
-    if(i>start&&(i-start)%12000===0&&performance.now()>deadline)await pause()
    }
-   const geo=crease(new T.BufferGeometry().setAttribute('position',new T.BufferAttribute(positions,3)),.66)
-   geo.setAttribute('color',new T.BufferAttribute(rgb,3))
-   const rubber=/seat|passenger|Wheel/.test(id)
-   const mat=paint(0xffffff,rubber?.67:id==='tank'?.26:.38,rubber?.09:id==='tank'?.12:.43)
-   mat.vertexColors=true
-   if(id==='tank'){
-    project(geo,'TRIUMPH',1)
-    const uv=geo.attributes.uv
-    // A triangle must have a single reading direction. Interpolating through
-    // mirrored UVs across the centreline prints the lettering on the filler.
-    for(let i=0;i<uv.count;i+=3){
-     const z=(positions[i*3+2]+positions[i*3+5]+positions[i*3+8])/(3*mm)
-     for(let j=i;j<i+3;j++){
-      if(z<0)uv.setX(j,1-uv.getX(j))
-      uv.setY(j,Math.abs(z)<28?0:.60+(positions[j*3+1]/mm-385)/198)
-     }
-    }
-    mat.map=decal('TRIUMPH',true)
-   }
-   if(id==='ramAir'||id==='headlight')continue
-   add(id,id==='seat'||id==='passenger'?'tail':'frame',id==='seat'?riderPad(geo,mat):new T.Mesh(geo,mat))
+   mat.map=decal('TRIUMPH',true)
   }
+  if(id==='ramAir'||id==='headlight')continue
+  add(id,id==='seat'||id==='passenger'?'tail':'frame',id==='seat'?riderPad(geo,mat):new T.Mesh(geo,mat))
  }
  add('screenC','screen',shield())
  for(const s of [1,-1]){

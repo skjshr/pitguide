@@ -10,8 +10,8 @@ const root=process.cwd()
 const temp=path.join(root,'.local/qa/infill-geometry')
 await mkdir(temp,{recursive:true})
 const bundle=path.join(temp,'current.mjs')
-await build({stdin:{resolveDir:root,sourcefile:'infill-geometry-entry.ts',contents:`import {infill} from './src/infill.ts'; import {anchors,vehicle} from './src/catalog/vehicle.ts'; export {infill,anchors,vehicle}`},outfile:bundle,bundle:true,platform:'node',format:'esm',logLevel:'silent'})
-const {infill,anchors,vehicle}=await import(pathToFileURL(bundle).href+'?v='+Date.now())
+await build({stdin:{resolveDir:root,sourcefile:'infill-geometry-entry.ts',contents:`export {infill,upperInfills} from './src/infill.ts'; export {anchors,vehicle} from './src/catalog/vehicle.ts'`},outfile:bundle,bundle:true,platform:'node',format:'esm',logLevel:'silent'})
+const {infill,upperInfills,anchors,vehicle}=await import(pathToFileURL(bundle).href+'?v='+Date.now())
 const mm=vehicle.wheelbase/(vehicle.registration.front[0]-vehicle.registration.rear[0])
 const [rearX,rearH]=vehicle.registration.rear
 const position=(x,h,d)=>new T.Vector3((x-rearX)*mm,-(h-rearH)*mm,d*mm)
@@ -44,9 +44,11 @@ function fingerprint(root){
  }
  return{meshes:meshes.length,vertices,triangles,sha256:hash.digest('hex')}
 }
+const pair=upperInfills(position)
+assert.notEqual(pair.R.geometry,pair.L.geometry)
 for(const [key,expectedValue]of Object.entries(expected)){
  const [id,side]=key.split('/')
- const actual=fingerprint(infill(id,side,position))
+ const actual=fingerprint(id==='radUpper'?pair[side]:infill(id,side,position))
  assert.deepEqual(actual,expectedValue,`${key}: geometry must match historical fingerprint`)
  console.log(`PASS ${key}: ${actual.vertices} vertices / ${actual.triangles} triangles SHA-256 ${actual.sha256}`)
 }
@@ -56,3 +58,6 @@ for(const [key,positionExpected]of Object.entries(pinExpected)){
  assert.deepEqual(anchor.position,positionExpected,`${key} datum position unchanged`)
 }
 console.log(`PASS ${Object.keys(pinExpected).length} radiator pin datum positions unchanged (upper R/L and lower R/L)`)
+const shifted=(x,y,d)=>position(x+(d<0?2:0),y,d)
+assert.deepEqual(fingerprint(upperInfills(shifted).L),fingerprint(infill('radUpper','L',shifted)),
+ 'asymmetric registration must generate the LH panel independently')

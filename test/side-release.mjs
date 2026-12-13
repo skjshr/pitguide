@@ -35,6 +35,16 @@ const modules=['chunk','studio'].map(label=>{
 })
 assert.ok(entry.includes('import("./'+modules[1]+'")'),'3D is loaded on demand')
 expected.push(...modules)
+const workers=Object.keys(files).filter(f=>/^frame-[a-f0-9]{16}\.js$/.test(f))
+assert.equal(workers.length,1)
+const [frameWorker]=workers
+const workerCode=await readFile(out+frameWorker)
+assert.equal(frameWorker,'frame-'+createHash('sha256').update(workerCode).digest('hex').slice(0,16)+'.js')
+assert.equal(files[frameWorker].type,'text/javascript')
+assert.ok(offline.includes('"./'+frameWorker+'"'))
+assert.ok((await readFile(out+modules[1],'utf8')).includes('./'+frameWorker))
+assert.ok(!page.includes(frameWorker)&&!entry.includes(frameWorker),'direct films should not preload the worker')
+expected.push(frameWorker)
 for (const dir of extras){
   expected.push(dir+'off.mp4',dir+'on.mp4',dir+'preview.webp')
   assert.ok(offline.includes(dir+'preview.webp'))

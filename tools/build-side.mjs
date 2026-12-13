@@ -94,14 +94,23 @@ for(const k of Object.keys(collection)){
   offline.push(dir+'preview.webp')
   for(const file of ['off.mp4','on.mp4','preview.webp'])extras[dir+file]=file.endsWith('.mp4')?'video/mp4':'image/webp'
 }
+// This small classic worker runs geometry math without a WebGL context.
+// Build in memory so the entry can reference its exact offline revision.
+const frame=await build({entryPoints:['src/frame-worker.ts'],bundle:true,write:false,target:'es2020',minify:true})
+const script=frame.outputFiles[0].contents
+const frameName='frame-'+createHash('sha256').update(script).digest('hex').slice(0,16)+'.js'
+offline.push(frameName)
+extras[frameName]='text/javascript'
 const [bundle]=await Promise.all([
   build({entryPoints:['src/bench.ts'],outdir:out,bundle:true,format:'esm',target:'es2020',minify:true,legalComments:'inline',
+    define:{FRAME_WORKER:JSON.stringify('./'+frameName)},
     splitting:true,chunkNames:'[name]-[hash]',metafile:true,
     plugins:[{name:'only-approved-steps',setup(b){
       b.onLoad({filter:/[\\/]vehicle\.json$/},()=>({contents:JSON.stringify(vehicle),loader:'json'}))
       b.onLoad({filter:/[\\/]preparation\.json$/},()=>({contents:JSON.stringify(preparation),loader:'json'}))
       b.onLoad({filter:/[\\/]procedures\.json$/},()=>({contents:JSON.stringify({courses,steps}),loader:'json'}))
     }}]}),
+  writeFile(path.join(out,frameName),script),
   ...base.map(f=>copyFile('public/'+f,path.join(out,f))),
   ...media.map(f=>copyFile('out/'+f,path.join(out,f))),
   ...Object.keys(collection).map(async k=>{

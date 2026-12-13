@@ -1,5 +1,6 @@
 import {vehicle} from './catalog/vehicle'
 import {restoreCad} from './cad-stream'
+import type {Section} from './chassis'
 
 async function read(path:string,signal?:AbortSignal){
  // Let the small body pattern, frame and 3D runtime lead the larger skins.
@@ -7,7 +8,6 @@ async function read(path:string,signal?:AbortSignal){
  if(!r.ok)throw new Error(path+' '+r.status)
  return r
 }
-type Section={id:string,start:number,end:number}
 type Body={id:string,side:string,g:string,n:number,t:number}
 async function binary(path:string,signal?:AbortSignal,gzip=path.endsWith('.gz')){
  const response=await read(path,signal)

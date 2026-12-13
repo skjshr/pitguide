@@ -16,12 +16,16 @@ function column(rows:number[][],k:number){
   const a=slope(i-1),b=slope(i)
   return a*b<=0?0:2*a*b/(a+b)
  })
+ // Surface rows share the same station through the depth of a patch.
+ let station=NaN,value=0
  return (u:number)=>{
+  if(u===station)return value
+  station=u
   const last=rows.length-1
-  if(u>=rows[last][0])return rows[last][k]
+  if(u>=rows[last][0])return value=rows[last][k]
   const i=Math.max(0,rows.findIndex(r=>r[0]>=u)-1)
   const a=rows[i],b=rows[i+1],d=b[0]-a[0],t=Math.max(0,(u-a[0])/d)
-  return lerp(a[k],b[k],t*t*(3-2*t))+d*t*(1-t)*((1-t)*m[i]-t*m[i+1])
+  return value=lerp(a[k],b[k],t*t*(3-2*t))+d*t*(1-t)*((1-t)*m[i]-t*m[i+1])
  }
 }
 const [brow,foot,trim,lip]=[1,2,3,4].map(k=>column(trace.face,k))

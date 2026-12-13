@@ -98,6 +98,33 @@ function bend(path:UV[],u:number,v:number){
  return .88*(d<4?d*d/8:d-2)
 }
 
+// Both upper mouldings currently use one trace. Mirror the finished sheet
+// and collars only while their mounting datums also agree. Preserve winding
+// as in panel(): reflecting Z changes the X and Y signs of the cross product.
+export function upperInfills(position:(...xyz:Point)=>T.Vector3){
+ const R=infill('radUpper','R',position)
+ const mounts=(side:string)=>anchors.filter(a=>a.motion==='high'&&a.side===side)
+ const right=mounts('R'),left=mounts('L')
+ const symmetric=right.length===2&&left.length===2&&right.every((a,i)=>{
+  const b=left[i]
+  const r=position(...a.position),l=position(...b.position)
+  return r.x===l.x&&r.y===l.y&&r.z===-l.z&&
+   a.axis[0]===b.axis[0]&&a.axis[1]===b.axis[1]&&a.axis[2]===-b.axis[2]
+ })
+ if(!symmetric)return {R,L:infill('radUpper','L',position)}
+ const L=R.clone()
+ L.traverse(mesh=>{
+  if(!(mesh instanceof T.Mesh))return
+  const g=mesh.geometry=mesh.geometry.clone()
+  const {position:p,normal:n}=g.attributes
+  for(let i=0;i<p.count;i++){
+   p.setZ(i,-p.getZ(i))
+   n.setXY(i,-n.getX(i),-n.getY(i))
+  }
+ })
+ return {R,L}
+}
+
 export function infill(id:string,side:string,position:(...xyz:Point)=>T.Vector3){
  const sign=side==='L'?-1:1
  const upper=id==='radUpper'

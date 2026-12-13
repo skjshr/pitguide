@@ -11,8 +11,9 @@ import { build } from 'esbuild'
 const root=process.cwd(),out=path.join(root,'.local/qa/crease')
 await mkdir(out,{recursive:true})
 const bundle=path.join(out,'crease.mjs')
-await build({entryPoints:['src/crease.ts'],outfile:bundle,bundle:true,format:'esm',platform:'node'})
-const {crease}=await import(pathToFileURL(bundle).href+'?v='+Date.now())
+await build({stdin:{contents:"export * from './src/crease'; export * from './src/chassis'",resolveDir:root},
+ outfile:bundle,bundle:true,format:'esm',platform:'node'})
+const {crease,chassisSections}=await import(pathToFileURL(bundle).href+'?v='+Date.now())
 const [rawBuffer,ranges,vehicle]=await Promise.all([
  readFile('public/cad/chassis.bin').then(b=>{const u=gunzipSync(b);return u.buffer.slice(u.byteOffset,u.byteOffset+u.byteLength)}),
  readFile('public/cad/chassis-groups.json','utf8').then(JSON.parse),
@@ -23,10 +24,15 @@ const raw=new Int16Array(rawBuffer,4,triangleCount*9)
 const [rearX,rearH]=vehicle.registration.rear,[frontX]=vehicle.registration.front
 const mm=vehicle.wheelbase/(frontX-rearX)
 const check=[]
+const colourBytes=new Uint8Array(rawBuffer,4+triangleCount*18,triangleCount*3)
+const srgb=Float32Array.from({length:256},(_,i)=>new T.Color().setRGB(i/255,0,0,T.SRGBColorSpace).r)
+const meshes=chassisSections({frame:rawBuffer,rows:ranges.sections.base,rearX,rearH,mm,srgb})
 
 // Validate small adversarial shapes too: shared coordinates, exact-threshold
 // edges, degenerate triangles, and duplicate faces.
 const samples=[
+ // Distinct coordinates, identical initial hash slots.
+ [0,0,0,32,0,0,0,32,0, 0,0,0,0,32,0,0,0,64],
  [0,0,0,1,0,0,0,1,0, 0,0,0,0,1,0,0,0,1],
  [0,0,0,1,0,0,2,0,0, 0,0,0,2,0,0,3,0,0],
  [0,0,0,1,0,0,0,1,0, 0,0,0,1,0,0,0,1,0],
@@ -40,7 +46,7 @@ for(const section of Object.keys(ranges.sections))for(const row of ranges.sectio
  for(let i=row.start;i<row.end;i++)for(let j=0;j<9;j+=3){
   const k=i*9+j
   positions[p++]=(raw[k]/20-rearX)*mm
-  positions[p++]=(rearH-raw[k+1]/20)*mm
+  positions[p++]=-(raw[k+1]/20-rearH)*mm
   positions[p++]=raw[k+2]/20*mm
  }
  const source=new Float32Array(positions)
@@ -51,6 +57,17 @@ for(const section of Object.keys(ranges.sections))for(const row of ranges.sectio
  const optimizedNormals=crease(optimized,.66).attributes.normal.array
  const mismatch=firstMismatch(referenceNormals,optimizedNormals)
  assert.equal(mismatch,-1,`${section}/${row.id}: normals differ at float ${mismatch}`)
+ const actual=meshes.next().value
+ assert.equal(actual.id,row.id)
+ assert.equal(firstMismatch(actual.positions,source),-1,row.id+' positions')
+ assert.equal(firstMismatch(actual.normals,referenceNormals),-1,row.id+' frame normals')
+ const rgb=new Float32Array(positions.length),colour=new T.Color()
+ for(let i=row.start;i<row.end;i++){
+  const j=i*3
+  colour.setRGB(colourBytes[j]/255,colourBytes[j+1]/255,colourBytes[j+2]/255,T.SRGBColorSpace)
+  for(let vertex=0;vertex<3;vertex++)colour.toArray(rgb,(i-row.start)*9+vertex*3)
+ }
+ assert.equal(firstMismatch(actual.rgb,rgb),-1,row.id+' linear colours')
  let degenerateTriangles=0
  for(let i=row.start;i<row.end;i++){
   const a=(i-row.start)*9,b=a+3,c=a+6
