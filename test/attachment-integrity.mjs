@@ -27,8 +27,11 @@ function signature(root) {
     vertices += position?.count ?? 0
     indices += object.geometry?.index?.count ?? 0
   })
+  const bounds = new T.Box3().setFromObject(root)
+  const size = bounds.getSize(new T.Vector3()), center = bounds.getCenter(new T.Vector3())
   return { name: root.name, type: root.type, nodes, meshes, vertices, indices,
-    matrix: root.matrixWorld.elements }
+    matrix: root.matrixWorld.elements, bounds: { min: bounds.min.toArray(), max: bounds.max.toArray(),
+      size: size.toArray(), center: center.toArray() } }
 }
 
 export async function inspect() {
@@ -46,7 +49,7 @@ export async function inspect() {
   for (const piece of model.pieces) piece.mesh.traverse(object => actual.push(signature(object)))
 
   const used = new Set()
-  const missing = []
+  const missing = [], outOfEnvelope = []
   const maxMatrixError = expected.map(want => {
     let best = -1, bestError = Infinity
     for (let i=0; i<actual.length; i++) {
@@ -60,10 +63,18 @@ export async function inspect() {
     }
     if (best < 0) { missing.push(want.name || '(unnamed)'); return null }
     used.add(best)
+    const got = actual[best], { size, center } = got.bounds
+    // This is an internal model-scale envelope, not an OEM dimension or
+    // tolerance. The assembled wheelbase is about 1.375 m; a single detail
+    // child over 3 m, or centered over 5 m from the rear-axle origin, points
+    // to a unit/transform regression such as an unscaled annulus radius.
+    if (Math.max(...size) > 3000 || Math.hypot(...center) > 5000)
+      outOfEnvelope.push({ name: got.name || '(unnamed)', size, center })
     return bestError
   })
   return { expectedCount: expected.length, expectedMeshes: expected.reduce((n,x)=>n+x.meshes,0),
-    matched: used.size, missing, maxMatrixError: Math.max(0,...maxMatrixError.filter(Number.isFinite)) }
+    matched: used.size, missing, outOfEnvelope,
+    maxMatrixError: Math.max(0,...maxMatrixError.filter(Number.isFinite)) }
 }
 `
 
@@ -92,6 +103,7 @@ try {
   assert.deepEqual(result.missing, [], `unattached or altered detail.glb children: ${result.missing.join(', ')}`)
   assert.equal(result.matched, result.expectedCount, 'every detail.glb root child must appear under an assembled piece')
   assert.ok(result.maxMatrixError < 1e-3, `detail child world matrix changed by ${result.maxMatrixError}`)
+  assert.deepEqual(result.outOfEnvelope, [], `detail child bounds exceed the model-scale envelope: ${JSON.stringify(result.outOfEnvelope)}`)
   console.log(`PASS detail.glb attachment: ${result.matched}/${result.expectedCount} root children, ${result.expectedMeshes} meshes, max world-matrix error ${result.maxMatrixError}`)
 } finally {
   await browser.close()

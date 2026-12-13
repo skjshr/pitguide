@@ -108,6 +108,9 @@ def _cylinder_y(name,collection,x,h,y0,y1,r,material,n=24,r2=None):
 
 
 def _annulus_y(name,collection,x,h,y0,y1,outer,inner,material,n=96):
+    # Ring centres and radii use the registered side photograph. Convert the
+    # radii once to metres, just like the adjacent sprocket tooth profiles.
+    outer,inner=outer*SCALE,inner*SCALE
     c=_p(x,h,0);verts=[]
     # near/far outer and inner loops
     for y,r in ((y0,outer),(y1,outer),(y0,inner),(y1,inner)):
