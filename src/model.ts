@@ -245,6 +245,20 @@ export async function assemble(scene:T.Scene,includeDetail=true,signal?:AbortSig
   if(o.id==='tailTongue')geo.translate(0,0,(o.side==='R'?-1:1)*23)
   add(o.id+o.side,o.g,obj)
  }
+ // Prepare independent surfaces while the chassis and panel files stream.
+ // Attach them in the same order as the catalog once the frame is ready.
+ const maskPatterns=new Map<string,T.BufferGeometry>()
+ const screen=shield()
+ const sides=[]
+ for(const s of [1,-1]){
+  if(performance.now()>deadline)await pause()
+  const side=s===1?'R':'L'
+  const rear=tail(s),mirrorUnit=mirror(s)
+  if(performance.now()>deadline)await pause()
+  const arch=returnPanel(s),wing=mask(s,maskPatterns)
+  if(performance.now()>deadline)await pause()
+  sides.push({s,side,rear,mirrorUnit,arch,wing,loom:frameHarness(s),wire:noseLoom(s,pos),lead:harness(s)})
+ }
  const sections=await frameModel
  await pause()
  for(const {id,positions,rgb,normals} of sections){
@@ -273,20 +287,15 @@ export async function assemble(scene:T.Scene,includeDetail=true,signal?:AbortSig
   if(id==='ramAir'||id==='headlight')continue
   add(id,id==='seat'||id==='passenger'?'tail':'frame',id==='seat'?riderPad(geo,mat):new T.Mesh(geo,mat))
  }
- add('screenC','screen',shield())
- const maskPatterns=new Map<string,T.BufferGeometry>()
- for(const s of [1,-1]){
-  await pause()
-  const side=s===1?'R':'L'
-  add('tail'+side,'tail',tail(s))
-  add('mirror'+side,'screen',mirror(s))
-  if(performance.now()>deadline)await pause()
-  add('arch'+side,'nose',returnPanel(s))
-  add('noseWing'+side,'nose',mask(s,maskPatterns))
-  if(performance.now()>deadline)await pause()
-  add('loom'+side,'frame',frameHarness(s))
-  add('noseWire'+side,'frame',noseLoom(s,pos)).visible=false
-  add('harness'+side,'side',harness(s))
+ add('screenC','screen',screen)
+ for(const {s,side,rear,mirrorUnit,arch,wing,loom,wire,lead} of sides){
+  add('tail'+side,'tail',rear)
+  add('mirror'+side,'screen',mirrorUnit)
+  add('arch'+side,'nose',arch)
+  add('noseWing'+side,'nose',wing)
+  add('loom'+side,'frame',loom)
+  add('noseWire'+side,'frame',wire).visible=false
+  add('harness'+side,'side',lead)
   if(performance.now()>deadline)await pause()
   const panels=await panelModel
   await whenVisible?.()
