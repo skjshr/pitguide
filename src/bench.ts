@@ -631,20 +631,24 @@ async function init(){
   $('loading').hidden=true
   if(captureMode){Object.assign(window,{capture:runtime.capture(v,gl,ink)});return}
   $('map').hidden=!work
-  new ResizeObserver(()=>{if(v.resize())render()}).observe(gl)
   // The user's first tap also counts while the CAD streams are in flight.
   // Start at the chosen pose. Do not charge loading time to the first step.
   const start=playWhenReady&&work&&!document.hidden&&!modal.open
   playWhenReady=false
   if(start)v.playback(true)
   render()
+  new ResizeObserver(()=>{if(v.resize())render()}).observe(gl)
   if(start)togglePlay()
  }catch(e){
   controller.abort()
-  playWhenReady=false
+  // The first WebGL submission can fail even after studio creation.
+  // Discard the failed viewer without asking it to draw a paused frame.
+  stage=undefined
+  $('loading').hidden=false
+  $('map').hidden=true
   document.body.classList.remove('preparing')
   document.body.classList.add('text-only')
-  sync()
+  stop()
   updatePreview()
   $('loading').textContent='3Dを読み込めません。手順と注意点は文章で確認できます。'
   gl.tabIndex=-1
