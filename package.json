@@ -1,0 +1,16 @@
+{
+  "name": "pitguide",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/viewer.js --bundle --format=iife --target=es2020 --minify --legal-comments=inline --outfile=out/studio.js && python tools/manifest.py",
+    "test": "node test/content.mjs && node test/worker.mjs",
+    "preview": "python tools/preview.py"
+  },
+  "dependencies": {
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12"
+  }
+}

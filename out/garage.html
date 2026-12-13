@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#12151b">
+<meta name="description" content="Triumph Daytona 675R の外装整備ガイド。カウルの取り外しと取り付けを、部位別の図、動画、3D分解図で確認。">
+<title>車種を選ぶ ｜ SKJSHR Pit Guide</title>
+<link rel="icon" href="/triumph/daytona-675r/2014/mark.svg">
+<link rel="preload" as="image" href="/triumph/daytona-675r/2014/hero.webp">
+<style>
+:root {
+  color-scheme:dark;
+  --red:#ff472f;
+  --line:#ffffff20;
+  --mono:ui-monospace,"SFMono-Regular",Consolas,monospace;
+  --gutter:clamp(18px,5vw,88px);
+  font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,"Hiragino Sans","Noto Sans CJK JP",sans-serif;
+  background:#101217;color:#fafafa
+}
+* {box-sizing:border-box}
+body,h1,h2,p,figure {margin:0}
+body {min-height:100svh;background:linear-gradient(160deg,#171a20 0,#0e1014 66%)}
+a {text-decoration:none;color:inherit;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+a:focus-visible {outline:3px solid #84cdff;outline-offset:4px}
+svg {display:block;flex:none}
+.wrap {max-width:1560px;margin:auto;padding-inline:var(--gutter)}
+header {background:#12151b;border-bottom:1px solid var(--line)}
+.bar,.brand,.headline,.index,.make,.series,.actions,.action,.spec,footer,.signature {display:flex;align-items:center}
+.bar,.headline,footer {justify-content:space-between}
+.bar {height:74px}
+.brand {gap:10px;font:italic 900 23px/1 Arial,sans-serif;letter-spacing:-.6px}
+.brand img {width:36px;height:auto}
+.bar small {color:#bfc2c8;font-weight:650;letter-spacing:.08em;font-size:.84rem}
+.headline {padding:clamp(28px,6vh,70px) 0 21px;gap:18px}
+h1 {font-size:clamp(1.25rem,2vw,1.72rem);letter-spacing:-.04em;font-weight:750}
+.index {gap:16px;color:#a9b0be;font:600 13px/1 var(--mono);letter-spacing:.08em}
+.index b {color:white}
+.ticks {height:13px;width:104px;transform:skewX(-22deg);background:repeating-linear-gradient(90deg,currentColor 0 4px,transparent 4px 8px);color:#404651}
+.ticks::after {content:"";display:block;height:100%;width:24px;margin-left:auto;background:inherit;color:var(--red)}
+.vehicle {
+  isolation:isolate;position:relative;overflow:hidden;
+  display:grid;grid-template-columns:38% minmax(0,1fr);
+  grid-template-areas:"title photo" "details photo";align-items:center;
+  padding:clamp(40px,5.8vw,92px) 0;
+  border-radius:20px;border:1px solid #ffffff26;
+  background:
+    radial-gradient(ellipse 54% 74% at 73% 50%,#59626d 0,#343b45 38%,#22272e 68%,transparent 100%),
+    linear-gradient(115deg,#1e222a 0,#14171d 45%,#171b21 100%);
+  box-shadow:0 30px 70px -40px #000c
+}
+.vehicle::before {
+  content:"";position:absolute;inset:0;z-index:-1;
+  background:
+    radial-gradient(ellipse 39% 21% at 74% 86%,#909ca533,transparent),
+    linear-gradient(to right,#16191f 0,transparent 56%),
+    linear-gradient(transparent 68%,#14161a52 79%,#0005);
+  pointer-events:none
+}
+.vehicle::after {
+  content:"";position:absolute;right:4%;top:0;z-index:-2;height:100%;width:15%;transform:skewX(-20deg);
+  border-left:1px solid #ffffff0e;border-right:1px solid #ffffff0e;
+  background:linear-gradient(#ffffff06,transparent 78%);box-shadow:12px 0 #ffffff04
+}
+.title,.details {padding-left:clamp(32px,4.3vw,72px);position:relative;z-index:1}
+.title {grid-area:title;align-self:end}
+.make {gap:14px;margin-bottom:clamp(15px,1.6vw,28px);font:700 .91rem/1 var(--mono);letter-spacing:.14em;color:#c7cbd3}
+.make strong {color:#f5f6f7;letter-spacing:.19em;font:800 .95rem/1 Arial,sans-serif}
+.make i {display:block;height:15px;width:2px;transform:skewX(-22deg);background:var(--red)}
+.sr {position:absolute;width:1px;height:1px;overflow:hidden;white-space:nowrap;clip-path:inset(50%)}
+h2 {width:100%;display:flex;flex-direction:column;gap:clamp(8px,.8vw,14px)}
+h2 svg {width:100%;height:auto;fill:currentColor}
+h2 .series {width:68%}
+.details {grid-area:details;align-self:start}
+.spec {gap:10px;flex-wrap:wrap;margin:clamp(16px,2.2vw,32px) 0 0;color:#d6dae0;font-size:.93rem;font-weight:600}
+.spec span {width:3px;height:3px;border-radius:50%;background:#89929d}
+.actions {gap:10px;margin-top:clamp(24px,2.8vw,44px)}
+.action {
+  flex:1;justify-content:center;gap:9px;border:1px solid #868e9c;
+  min-height:56px;font-weight:720;font-size:clamp(.9rem,1.18vw,1.08rem);
+  white-space:nowrap;border-radius:9px;background:#171b22c7;isolation:isolate;overflow:hidden;position:relative;
+  transition:transform .18s ease,border-color .2s,background .2s
+}
+.action svg {height:20px;width:20px}
+.action:first-child {background:var(--red);border-color:var(--red);color:#101217}
+.action::after {
+  position:absolute;inset:0;content:"";background:linear-gradient(110deg,transparent 36%,#ffffff30,transparent 66%);
+  transform:translateX(-105%);pointer-events:none;z-index:-1
+}
+.action:active {transform:scale(.96)}
+.photo {grid-area:photo;position:relative;display:block;width:103%;margin-left:-3%;align-self:center}
+.photo img {display:block;width:100%;height:auto;position:relative;transform-origin:50% 94%}
+.floor,.floor::before,.floor::after {position:absolute;pointer-events:none}
+.floor {inset:0;background:radial-gradient(ellipse 49% 6% at 51% 94%,#000b 5%,transparent 100%)}
+.floor::before,.floor::after {
+  content:"";width:33%;height:6%;left:5%;top:89.5%;
+  background:radial-gradient(ellipse closest-side,#000 9%,#0009 53%,transparent)
+}
+.floor::after {left:64%;top:93.3%}
+.vin {
+  position:absolute;right:34px;bottom:22px;display:flex;align-items:center;gap:12px;
+  font:600 .76rem/1.25 var(--mono);color:#bac2cd;letter-spacing:.1em
+}
+.vin::before {content:"";width:38px;height:12px;background:repeating-linear-gradient(90deg,#a8acb6 0 1px,transparent 1px 3px,#a8acb6 3px 5px,transparent 5px 8px);opacity:.48}
+footer {gap:40px;color:#a7aeb8;padding:24px 0 max(30px,env(safe-area-inset-bottom))}
+footer p {display:flex;align-items:flex-start;gap:10px;line-height:1.75;font-size:.85rem}
+footer svg {width:17px;height:17px;margin-top:3px}
+.signature {white-space:nowrap;font:600 .76rem/1 var(--mono);color:#858e99;letter-spacing:.14em;gap:10px}
+.signature::before {content:"";height:1px;width:30px;background:#464c54}
+@media(min-width:831px) and (max-width:1080px) {
+  .vehicle {grid-template-columns:39% 61%;padding-block:52px}
+  .actions {width:calc(100% + 28px)}
+  .spec {font-size:.83rem;gap:7px}
+  .action {gap:5px;min-height:52px}
+  .action svg {width:18px;height:18px}
+  .vin {right:26px;bottom:17px}
+}
+@media(max-width:830px) {
+  :root {--gutter:clamp(14px,4.2vw,34px)}
+  .wrap {max-width:660px}
+  .bar {height:60px}
+  .brand {font-size:1.12rem;gap:7px}
+  .brand img {width:28px}
+  .bar small {font-size:.74rem;letter-spacing:.04em}
+  .headline {padding:clamp(20px,3.8svh,35px) 1px 15px}
+  .index {font-size:12px;gap:12px}
+  .ticks {height:10px;width:64px}
+  .vehicle {
+    grid-template-columns:minmax(0,1fr);grid-template-areas:"title" "photo" "details";
+    padding:clamp(22px,3.3svh,32px) 0 0;border-radius:15px;
+    background:radial-gradient(ellipse 96% 51% at 55% 45%,#505a69,#2d333e 50%,transparent 88%),linear-gradient(130deg,#252b35,#15191f 65%);
+    --pad:clamp(14px,5vw,28px)
+  }
+  .vehicle::before {background:linear-gradient(transparent 50%,#13161d91 80%,#111419)}
+  .vehicle::after {right:13%;width:22%;height:75%}
+  .title,.details {padding:0 var(--pad)}
+  .make {gap:10px;margin-bottom:14px;font-size:.77rem}
+  .make strong {font-size:.8rem}
+  .make i {height:12px}
+  h2 {flex-direction:row;align-items:center;gap:3%}
+  h2 svg {width:62%}
+  h2 .series {width:35%}
+  .photo {width:106%;margin:clamp(23px,4svh,38px) 0 clamp(20px,3svh,36px) -3%}
+  .spec {margin:0;gap:9px;font-size:.84rem}
+  .details {padding-bottom:var(--pad)}
+  .actions {gap:10px;margin-top:18px}
+  .action {gap:7px;font-size:.93rem;min-height:54px}
+  .action svg {width:19px;height:19px}
+  .vin {right:var(--pad);top:clamp(22px,3.3svh,32px);bottom:auto;font-size:.68rem;letter-spacing:.025em}
+  .vin::before,.signature {display:none}
+  footer {padding-top:18px}
+  footer p {font-size:.78rem;gap:8px;line-height:1.68}
+  footer svg {width:15px;height:15px}
+}
+@media(min-width:366px) and (max-width:580px) and (min-height:760px) {
+  .headline {padding-top:5svh;padding-bottom:20px}
+  .photo {margin-top:5svh;margin-bottom:4.5svh}
+  .make {margin-bottom:18px}
+  .details {padding-bottom:25px}
+  .actions {margin-top:24px}
+  .action {min-height:58px;font-size:1rem}
+  .spec {font-size:.9rem}
+  footer {padding-top:24px}
+  footer p {font-size:.84rem}
+}
+@media(max-width:365px) {
+  .action {font-size:.86rem;gap:5px;min-height:50px}
+  .action svg {width:16px;height:16px}
+  .spec {font-size:.78rem}
+  .vin {font-size:.625rem}
+}
+@media(hover:hover) {
+  .action:hover {background:#303640;border-color:#afb5be;transform:translateY(-2px)}
+  .action:first-child:hover {background:#ff624f;border-color:#ff624f}
+  .action:hover::after {animation:pass .6s ease-out}
+  .photo img {transition:transform .68s cubic-bezier(.22,.7,.24,1)}
+  .photo:hover img {transform:scale(1.025)}
+}
+@media(prefers-reduced-motion:no-preference) {
+  .photo {animation:ignite .77s cubic-bezier(.19,.76,.34,1)}
+  .title,.details {animation:focus .56s ease-out}
+  .ticks {animation:load .55s cubic-bezier(.25,.6,.3,1)}
+}
+@media(prefers-reduced-motion:reduce) {
+  *,*::before,*::after {transition:none!important;animation:none!important}
+  .action:active,.action:hover,.photo:hover img {transform:none}
+}
+@keyframes ignite {from {opacity:0;transform:translateX(-2.5%);filter:brightness(.6)} to {opacity:1;transform:none;filter:brightness(1)}}
+@keyframes focus {from {opacity:0;transform:translateY(8px)} to {opacity:1;transform:none}}
+@keyframes load {from {clip-path:inset(0 100% 0 0)} to {clip-path:inset(0)}}
+@keyframes pass {to {transform:translateX(105%)}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap bar">
+    <div class="brand"><img src="/triumph/daytona-675r/2014/mark.svg" width="36" height="29" alt=""> PIT GUIDE</div>
+    <small>車種別整備ガイド</small>
+  </div>
+</header>
+<main class="wrap">
+  <div class="headline">
+    <h1>車種を選ぶ</h1>
+    <div class="index" aria-label="1車種"><i class="ticks" aria-hidden="true"></i><span><b>01</b> / 01</span></div>
+  </div>
+  <article class="vehicle">
+    <div class="title">
+      <div class="make"><strong>TRIUMPH</strong><i></i>2014</div>
+      <h2>
+        <span class="sr">Daytona 675R</span>
+        <svg aria-hidden="true" viewBox="0 0 368 48" fill-rule="evenodd">
+          <g transform="translate(10 1) skewX(-12)">
+            <path d="M0 0H37L46 9V37L37 46H0ZM13 10V36H29L33 32V14L29 10Z"/>
+            <path d="M48 46L64 0H85L101 46H87L84 37H64L61 46ZM67 27H81L74 8Z"/>
+            <path d="M91 0H106L118 18L131 0H146L124 29V46H111V29Z"/>
+            <path d="M146 0H193V11H176V46H163V11H146Z"/>
+            <path d="M206 0H237L245 8V38L237 46H206L198 38V8ZM211 13V33L214 36H229L232 33V13L229 10H214Z"/>
+            <path d="M251 0H266L287 27V0H299V46H284L263 19V46H251Z"/>
+            <path d="M302 46L318 0H339L355 46H341L338 37H318L315 46ZM321 27H335L328 8Z"/>
+          </g>
+        </svg>
+        <svg aria-hidden="true" class="series" viewBox="0 0 207 48" fill-rule="evenodd">
+          <g transform="translate(10 1) skewX(-12)">
+            <path d="M9 0H43V10H16L13 13V18H38L45 25V39L38 46H8L0 38V9ZM13 27V34L15 36H30L32 34V29L30 27Z"/>
+            <path d="M49 0H95V10L74 46H59L81 11H49Z"/>
+            <path d="M100 0H143V10H113V17H136L144 25V38L136 46H100V36H128L131 33V29L128 26H100Z"/>
+            <path fill="#ff472f" d="M150 0H187L195 8V23L188 30L199 46H184L174 31H163V46H150ZM163 10V21H179L182 18V13L179 10Z"/>
+          </g>
+        </svg>
+      </h2>
+    </div>
+    <a class="photo" href="/triumph/daytona-675r/2014/" aria-label="Daytona 675R の整備ガイドを開く">
+      <div class="floor"></div>
+      <img src="/triumph/daytona-675r/2014/hero.webp" width="2000" height="1100" fetchpriority="high" alt="Triumph Daytona 675R の右側面">
+    </a>
+    <div class="details">
+      <p class="spec">純正外装 10部位<span></span>整備動画 4本</p>
+      <div class="actions">
+        <a class="action" href="/triumph/daytona-675r/2014/">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.2 10a6 6 0 0 1 7.6-7.6L14 6.2l3.8 3.8 3.8-3.8a6 6 0 0 1-7.6 7.6l-7.5 7.5a2.7 2.7 0 0 1-3.8-3.8Z"/></svg>
+          整備手順
+        </a>
+        <a class="action" href="/triumph/daytona-675r/2014/cad.html">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="m12 2 10 5v10l-10 5-10-5V7Zm0 20V12L2 7m10 5 10-5M7 4.5l10 5"/></svg>
+          3D分解図
+        </a>
+      </div>
+    </div>
+    <span class="vin">VIN 564948〜</span>
+  </article>
+  <footer>
+    <p><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.3"/></svg>作業前に年式・車台番号と純正外装の一致を確認。3Dは位置の目安で、製作や穴あけには使えない。</p>
+    <span class="signature">SKJSHR</span>
+  </footer>
+</main>
+</body>
+</html>
