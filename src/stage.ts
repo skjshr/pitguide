@@ -747,7 +747,10 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
    inspectionFill.position.set(-.69,.55,1).applyQuaternion(cam.quaternion)
   }
   const workTarget=a??(r?.k==='both'?r.list.find(row=>r.bolt(row).u>0&&r.bolt(row).u<1):undefined)
-  workLight.visible=!!(workTarget&&r&&!fixed)
+  // Switching the number of lights invalidates every lit material. Keep
+  // the same program on both sides of each fastener's time window.
+  workLight.visible=!!(r&&!fixed&&(workTarget||interactive&&r.k==='both'))
+  workLight.intensity=0
   if(workTarget&&r&&workLight.visible){
    const p=marker(workTarget,r,model)
    const length=T.MathUtils.clamp((cam.top-cam.bottom)/cam.zoom,110,320)
@@ -781,12 +784,19 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
   else renderer.render(scene,displayCamera)
   // Queue the work-light shaders after the first usable frame. Activating
   // the lamp on a moving fastener would otherwise link them mid-animation.
-  if(interactive&&r&&!lampQueued){
+  if(interactive&&r&&!playing&&!lampQueued){
    lampQueued=true
    const prepareLamp=()=>{
-    if(workLight.visible||ground.visible||inspectionFill.visible)return
+    if(workLight.visible)return
+    if(ground.visible||inspectionFill.visible||playing){lampQueued=false;return}
+    // Compile on independent materials so the idle pass can't overwrite
+    // the live materials' current unlit-workshop program bindings.
+    const warm=new T.Group()
+    for(const sample of programs.children){
+     if(sample instanceof T.Mesh)warm.add(new T.Mesh(sample.geometry,sample.material.clone()))
+    }
     workLight.visible=true
-    try{renderer.compile(programs,cam,scene)}finally{workLight.visible=false}
+    try{renderer.compile(warm,cam,scene)}finally{workLight.visible=false}
    }
    if('requestIdleCallback' in window)requestIdleCallback(prepareLamp)
    else setTimeout(prepareLamp,100)
