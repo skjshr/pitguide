@@ -61,6 +61,7 @@ python tools/preview.py --side
 - `node test/mobile-startup.mjs` で、回線とCPUを制限したスマホ幅の初回アクセスを3回計測します。通常はメニューの開始ボタン生成を、URLに `?guide=side` を付けた場合は最初の工程見出しの生成を記録します。3Dの読み込み表示が消えるまでの時間も別に計測します。
 - `node test/playback-perf.mjs`  は、`PITGUIDE_URL` が未設定なら本番サイトを開きます。シート、左右フック、左レギュレーターの接写をスマホ幅とPC幅で再生します。CPUを4倍低速にする場合はPowerShellで先に `$env:PITGUIDE_CPU_RATE='4'` を指定します。結果の `draw` はWebGLの描画があったフレーム間の時間です。ディスプレイの実測表示間隔は取得できません。
 - `node test/connector-zoom.mjs` は左右ウインカーの脱着で、1タップ時の再描画回数、拡大解除時の再生位置、手動シークの優先を検証します。ローカルで測定する場合は、両コマンドともPowerShellで先に `$env:PITGUIDE_URL='http://127.0.0.1:8033/triumph/daytona-675r/2014/side/'` を指定します。
+- `node test/seat-camera.mjs` はローカル8033の第1工程でWebGLの投影行列を読み、シートが再生直後に縮小しないことと一時停止・シーク・再開時の拡大率を確認します。`PITGUIDE_URL` で検証先を変更できます。
 - `node test/side-offline.mjs` は使い捨てのブラウザー環境で進捗保存、オフライン再開、通信復帰後の動画、削除されたキャッシュを読み取りで作り直さないことを確認します。
 - `node test/step-pixels.mjs` は通常のローカルプレビュー専用です。`PITGUIDE_URL` に `http://127.0.0.1:8000/triumph/daytona-675r/2014/` を指定し、全描画での見た目と、画面外を省いて順送り・逆送りした見た目を全39工程の各3地点で照合します。検査用のコードはメモリ上で組み立てます。
 
