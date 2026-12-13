@@ -45,6 +45,12 @@ python tools/preview.py --side
 
 `node test/initial-access.mjs` はローカル8033でCADの転送を保留し、準備、工程送り、動画、転送再開後の工程保持を検証します。`node test/performance.mjs` はChromeで起動と操作を計測します。接続先は `PITGUIDE_URL` に末尾の `/side/` を含むURLで指定します。`PITGUIDE_KBPS=10000` で下り10Mbps、遅延80ms相当を指定できます。再生中とドラッグ中のフレーム間隔は別々に確認してください。ドラッグしない時間にもアニメーションフレームの通知が届くため、通知回数は3D実描画数と異なります。
 
+### 初回表示と再生中の描画を分けて測る
+
+- `node test/mobile-startup.mjs` で、回線とCPUを制限したスマホ相当の表示を3回計測します。メニューが操作できる時点と、3Dの準備が済む時点を区別します。
+- `node test/playback-perf.mjs` で、シート、右フック、左レギュレーターの接写をスマホ幅とPC幅で再生します。CPUを4倍低速にする場合はPowerShellで先に `$env:PITGUIDE_CPU_RATE='4'` を指定します。結果の `draw` はWebGLの描画があったフレーム間の時間です。ディスプレイの実測表示間隔は取得できません。
+- `node test/step-pixels.mjs` は通常のローカルプレビュー専用です。`PITGUIDE_URL` に `http://127.0.0.1:8000/triumph/daytona-675r/2014/` を指定し、全描画での見た目と、画面外を省いて順送り・逆送りした見た目を全39工程の各3地点で照合します。検査用のコードはメモリ上で組み立てます。
+
 通常プレビューの車種ディレクトリ（既定ポート8000）で `node test/attachment-integrity.mjs` を実行すると、詳細GLBに含まれる子ノードの構造と車体への取り付け後の変換を照合できます。`node tools/locator.mjs` は同じ通常プレビューを使い、工程の位置表示を `.local/locator.webp` に書き出します。画像を確認してから `public/locator.webp` を更新します。
 
 先行版の配信時には、元のGLBと車体バイナリを保持して転送用のgzipを生成します。隣接する座標データをバイトごとの差分に変換し、置き換え済みの旧外装だけを転送用コピーで省きます。`test/side-release.mjs` は復元後のGLB・車体・使用中の外装を元データとバイト単位で照合します。ファイル名のダイジェストが変わればブラウザーは新しいデータを取得します。MP4の範囲取得とオフライン対象は別管理です。
