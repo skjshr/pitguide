@@ -76,8 +76,24 @@ export function workshopView(scene:T.Scene,cam:T.OrthographicCamera,interactive=
   const version=position instanceof T.BufferAttribute?position.version:position.data.version
   let bounds=cache.get(geometry)
   if(!bounds||version!==bounds.version){
-   geometry.computeBoundingBox()
+   // Static GLB assets already carry checked accessor bounds. For a new
+   // procedural mesh use a single packed scan. Deriving the culling
+   // sphere from the box avoids two more full walks on first render.
+   if(bounds||!geometry.boundingBox){
+    if(position instanceof T.BufferAttribute&&position.itemSize===3&&
+      !position.normalized&&position.array instanceof Float32Array){
+     const a=position.array
+     let x0=Infinity,y0=Infinity,z0=Infinity,x1=-Infinity,y1=-Infinity,z1=-Infinity
+     for(let i=0;i<a.length;i+=3){
+      const x=a[i],y=a[i+1],z=a[i+2]
+      x0=Math.min(x0,x);y0=Math.min(y0,y);z0=Math.min(z0,z)
+      x1=Math.max(x1,x);y1=Math.max(y1,y);z1=Math.max(z1,z)
+     }
+     geometry.boundingBox=new T.Box3(new T.Vector3(x0,y0,z0),new T.Vector3(x1,y1,z1))
+    }else geometry.computeBoundingBox()
+   }
    const box=geometry.boundingBox!
+   if(!geometry.boundingSphere||bounds)geometry.boundingSphere=box.getBoundingSphere(new T.Sphere())
    bounds={center:box.getCenter(new T.Vector3()),half:box.getSize(new T.Vector3()).multiplyScalar(.5),version}
    cache.set(geometry,bounds)
   }
