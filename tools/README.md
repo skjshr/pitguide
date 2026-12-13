@@ -6,6 +6,12 @@
 
 初回は次節の環境準備を済ませます。通常は `npm run reconstruct` でマスターを作り、`npm run reconstruct -- --target photos` で撮影します。全工程と差分指定の例は [再現手順](../docs/reconstruction.md) にあります。Python 3.11 以上を使用します。Blender を自動検出できない場合は `$env:BLENDER` に実行ファイルのフルパスを設定してください。
 
+## 手順画面の3D読み込みを検証する
+
+`npm run build` のあと、動画がそろった環境で `node tools/build-side.mjs` を実行します。公開用ビルドは `public/cad` のカウルと詳細部品を Three.js の標準ローダーと専用の読み込み処理で開き、階層・配置・頂点・法線・UV・面・材質・境界を比較します。両方が一致したときだけ `CAD reader static` と表示されます。頂点の配列は展開済みの元バッファを直接参照します。未対応の形式や比較の不一致があると `CAD reader general` を選びます。撮影とマスターの制作には標準ローダーを使います。
+
+`node test/static-scenes.mjs` は現行の2ファイルと未対応形式の切り替えを検査します。通常のプレビューを起動して `node test/step-pixels.mjs` を実行すると、標準ローダーの全描画と公開用の描画を、カウル39工程の3地点ずつで往復比較できます。`node test/playback-boundaries.mjs` は手順版のプレビューを使います。最終点検の左右点滅と停止時の解像度を確認します。
+
 ## 高密度モデルと軽量モデルを個別に作る
 
 Windows PowerShell、Blender 4.4.3、Node 24、FFmpeg と ffprobe、Python 3 の例です。Blender のインストール先が異なる環境では変数を変更します。GPU は Cycles HIP で使用可能なデバイスを確認します。CPU を指定する場合は studio.py の引数に `--cpu` を追加します。

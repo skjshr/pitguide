@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { staticScene } from './static-scene'
 import { crease } from './crease'
 import {chassisSections,prepareChassis} from './chassis'
 import {loadCad} from './load-cad'
@@ -20,6 +21,7 @@ import { screw,driver,connector,fairingMount,mirrorNut,mirrorSocket,mirrorCap } 
 import { anchors,vehicle,studPosition } from './catalog/vehicle'
 import type {Point} from './types'
 
+declare const STATIC_GLB:boolean
 const { rear:[rearX,rearH], front:[frontX] }=vehicle.registration
 export const mm=vehicle.wheelbase/(frontX-rearX)
 export const delta=(x:number,h:number,d:number)=>new T.Vector3(x,-h,d).multiplyScalar(mm)
@@ -168,7 +170,7 @@ export async function assemble(scene:T.Scene,includeDetail=true,signal?:AbortSig
  async function glb(data:Promise<ArrayBuffer>){
   const bytes=await data
   await whenVisible?.()
-  return new GLTFLoader().parseAsync(bytes,'')
+  return typeof STATIC_GLB!=='undefined'&&STATIC_GLB?staticScene(bytes):new GLTFLoader().parseAsync(bytes,'')
  }
  const panelModel=glb(skin),detailModel=extra?glb(extra):null
  const frameModel=chassis.then(async ([frame,ranges])=>{

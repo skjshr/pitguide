@@ -35,7 +35,7 @@ const bypass={name:'full-render',setup(b){
 try{
   for(const full of [true,false]){
     const bundle=await build({stdin:{contents:source+hook,loader:'ts',resolveDir:path.join(root,'src')},
-      bundle:true,minify:true,write:false,target:'es2020',plugins:full?[bypass]:[]})
+      define:{STATIC_GLB:String(!full)},bundle:true,minify:true,write:false,target:'es2020',plugins:full?[bypass]:[]})
     const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:2,isMobile:true,
       hasTouch:true,serviceWorkers:'block'})
     const errors=[]

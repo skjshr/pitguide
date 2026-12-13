@@ -8,6 +8,7 @@ import path from 'node:path'
 import {build} from 'esbuild'
 import {writeOfflineWorker} from './offline.mjs'
 import {guideMedia} from './guide-media.mjs'
+import {checkStaticScenes} from './static-scenes.mjs'
 import {generatePreviews} from './previews.mjs'
 
 const out='.local/side-release'
@@ -62,10 +63,11 @@ function pack(input,stride,prefix=0){
 }
 const shellParts=await json('public/'+vehicle.assets.index)
 await Promise.all(['cad','media'].map(f=>mkdir(path.join(out,f),{recursive:true})))
-const packed=[]
+const packed=[],scenes=[]
 for(const key of ['shell','panels','detail','frame']){
   const file=vehicle.assets[key]
   const input=await readFile('public/'+file)
+  if(key==='panels'||key==='detail')scenes.push(input)
   // Keep the original catalog offsets but omit all legacy shell meshes
   // superseded by GLB or procedural geometry. Only the transfer copy changes.
   if(key==='shell'){
@@ -101,9 +103,11 @@ const script=frame.outputFiles[0].contents
 const frameName='frame-'+createHash('sha256').update(script).digest('hex').slice(0,16)+'.js'
 offline.push(frameName)
 extras[frameName]='text/javascript'
+const staticGLB=await checkStaticScenes(scenes)
+console.log('CAD reader',staticGLB?'static':'general')
 const [bundle]=await Promise.all([
   build({entryPoints:['src/bench.ts'],outdir:out,bundle:true,format:'esm',target:'es2020',minify:true,legalComments:'inline',
-    define:{FRAME_WORKER:JSON.stringify('./'+frameName)},
+    define:{FRAME_WORKER:JSON.stringify('./'+frameName),STATIC_GLB:String(staticGLB)},
     splitting:true,chunkNames:'[name]-[hash]',metafile:true,
     plugins:[{name:'only-approved-steps',setup(b){
       b.onLoad({filter:/[\\/]vehicle\.json$/},()=>({contents:JSON.stringify(vehicle),loader:'json'}))
