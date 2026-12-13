@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { crease } from './crease'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { harness, batteryHarness, frameHarness } from './harness'
 import { frontGuard, guardEar, guardCaps } from './mudguard'
@@ -68,7 +68,7 @@ function riderPad(geo:T.BufferGeometry,mat:T.Material){
  geo.morphAttributes.position=edges
  geo.morphAttributes.normal=edges.map(edge=>{
   const lifted=new T.BufferGeometry().setAttribute('position',edge)
-  return toCreasedNormals(lifted,.75).attributes.normal
+  return crease(lifted,.75).attributes.normal
  })
  const cushion=new T.Mesh(geo,mat)
  for(const a of anchors.filter(a=>a.motion==='seat')){
@@ -214,7 +214,7 @@ export async function assemble(scene:T.Scene,includeDetail=true){
    pos(x,h,p[j*3+2]/20).toArray(positions,i*3)
    if(i&&i%24000===0&&performance.now()>deadline)await pause()
   }
-  const geo=toCreasedNormals(new T.BufferGeometry().setAttribute('position',new T.BufferAttribute(positions,3)),.74)
+  const geo=crease(new T.BufferGeometry().setAttribute('position',new T.BufferAttribute(positions,3)),.74)
   const white=['noseWing','arch','tail','tailTop'].includes(o.id)
   const mat=white?paint(0xf5f6f7,.26,.18):paint(0x292c33,.38,.34)
   if(['screen','lens'].includes(o.id)){
@@ -250,7 +250,7 @@ export async function assemble(scene:T.Scene,includeDetail=true){
     }
     if(i>start&&(i-start)%12000===0&&performance.now()>deadline)await pause()
    }
-   const geo=toCreasedNormals(new T.BufferGeometry().setAttribute('position',new T.BufferAttribute(positions,3)),.66)
+   const geo=crease(new T.BufferGeometry().setAttribute('position',new T.BufferAttribute(positions,3)),.66)
    geo.setAttribute('color',new T.BufferAttribute(rgb,3))
    const rubber=/seat|passenger|Wheel/.test(id)
    const mat=paint(0xffffff,rubber?.67:id==='tank'?.26:.38,rubber?.09:id==='tank'?.12:.43)
