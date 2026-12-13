@@ -16,7 +16,7 @@ const browser = await chromium.launch({
   channel: 'chromium',
   headless: true,
   args: process.env.PITGUIDE_SOFTWARE === '1'
-    ? ['--disable-gpu', '--disable-gpu-compositing', '--use-gl=angle', '--use-angle=swiftshader']
+    ? ['--disable-gpu', '--disable-gpu-compositing', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
     : [],
 })
 
@@ -25,6 +25,7 @@ try {
     viewport: { width: 390, height: 844 },
     deviceScaleFactor: 1,
     reducedMotion: 'reduce',
+    serviceWorkers: 'block',
   })
   const page = await context.newPage()
   page.setDefaultTimeout(60_000)
@@ -49,6 +50,26 @@ try {
     assert.equal(await pressed(side).getAttribute('aria-pressed'), 'true', `${side} should be selected`)
     assert.equal(await pressed(side === 'R' ? 'L' : 'R').getAttribute('aria-pressed'), 'false',
       `only ${side} should be selected`)
+
+    const movie = page.locator('#views [data-action="movie"]')
+    if (side === 'R') {
+      await movie.waitFor({ state: 'visible' })
+      await movie.click()
+      const video = page.locator('#sheet video')
+      await video.waitFor({ state: 'visible' })
+      assert.ok(new URL(await video.getAttribute('src'), url).pathname.endsWith('/media/guides/indicator/off.mp4'),
+        'the right-side selection should use the indicator removal movie')
+      assert.equal(await page.locator('#sheet select[aria-label="動画の工程"]').inputValue(), '19',
+        'the movie should open on the selected front-lamp step')
+      assert.match(await page.locator('#sheet .film-action').innerText(), /外したカウル/)
+      await page.locator('#sheet [data-action="close"]').click()
+      assert.equal(await page.locator('#sheet').evaluate(dialog => dialog.open), false)
+    } else {
+      assert.equal(await movie.count(), 0,
+        'the right-side movie must not be available after selecting the left lamp')
+      assert.equal(await page.locator('#sheet').evaluate(dialog => dialog.open), false,
+        'changing to the left side must not leave the right-side video dialog open')
+    }
 
     for (const value of [0, 500, 1000]) {
       await time.evaluate((input, v) => {
