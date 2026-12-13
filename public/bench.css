@@ -12,6 +12,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) clamp(388px,32vw,532px);he
 #stage{position:relative;flex:1;min-height:0;overflow:hidden;isolation:isolate;background:linear-gradient(#c5cace 0%,#e9ebed 59%,#d6d9dc 100%);color:#191b20}
 #gl,#overlay{position:absolute;width:100%;height:100%;inset:0;display:block;touch-action:none}#gl{cursor:grab}#gl:active{cursor:grabbing}#overlay{pointer-events:none}
 #status{position:absolute;pointer-events:none;left:var(--gap);top:var(--gap);color:#15181c}
+#gl.free-look~#status{visibility:hidden}
 #status strong{font:700 12px Consolas,monospace;letter-spacing:.19em}h1{font:italic 800 clamp(34px,3.5vw,68px)/1.1 Arial;letter-spacing:-.055em}
 #views{position:absolute;top:16px;right:16px;display:flex;gap:5px}.glass,.plate{background:#fffffff2;border:1px solid #171a2021;color:#171a1f;box-shadow:0 2px 6px #14171c0c}.glass{padding:0}.glass:hover{background:white}.plate{display:block;padding:8px 11px;font-size:12px;font-weight:750;border-radius:4px}
 #loading{position:absolute;inset:0;background:#e6e8ea;display:grid;place-content:center;text-align:center;font-size:14px;font-weight:650;padding:20px;z-index:3}

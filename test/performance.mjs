@@ -19,8 +19,8 @@ try {
   if (kbps > 0) {
     await cdp.send('Network.enable')
     await cdp.send('Network.emulateNetworkConditions', {
-      offline: false, latency: 80, downloadThroughput: kbps * 1024,
-      uploadThroughput: Math.min(kbps * 512, 250_000), connectionType: 'cellular3g',
+      offline: false, latency: 80, downloadThroughput: kbps * 125,
+      uploadThroughput: Math.min(kbps * 62.5, 250_000), connectionType: 'cellular3g',
     })
   }
 
@@ -98,7 +98,7 @@ try {
     await page.locator('[data-action="start"]').click()
     await page.locator('#gl').waitFor({ state: 'visible' })
     await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
-    const procedureStartToWorkMs = Math.round((await page.evaluate(() => performance.now())) - procedureStart)
+    const startToTwoAnimationFramesMs = Math.round((await page.evaluate(() => performance.now())) - procedureStart)
 
     // Drag the assembled view with real pointer input.
     await page.evaluate(name => window.__pitPerfStart(name), `cpu${rate}-drag`)
@@ -146,7 +146,7 @@ try {
       frames: Object.fromEntries(Object.entries(window.__pitPerf.frames).filter(([name]) => name.startsWith(prefix))),
       longTasks: window.__pitPerf.longTasks,
     }), `cpu${rate}-`)
-    results.push({ cpuThrottleRate: rate, procedureStartToWorkMs, couplerFocused, segments: summarize(snapshot.frames), longTasks: snapshot.longTasks })
+    results.push({ cpuThrottleRate: rate, startToTwoAnimationFramesMs, couplerFocused, segments: summarize(snapshot.frames), longTasks: snapshot.longTasks })
   }
 
   console.log(JSON.stringify({ url, networkLimitKbps: kbps || null, startup, runs: results }, null, 2))
@@ -181,7 +181,9 @@ function summarize(frames) {
       rafHz: intervals.length ? Math.round(intervals.length * 1000 / intervals.reduce((a, b) => a + b, 0) * 10) / 10 : 0,
       frameMs: { median: at(.5), p95: at(.95), max: intervals.length ? Math.round(intervals.at(-1) * 10) / 10 : null },
       stallsOver50ms: intervals.filter(ms => ms > 50).length,
-      drawsPerFrame: rows.length ? Math.round(sum('draws') / rows.length * 10) / 10 : 0,
+      // An idle animation frame reports no GL draw. Count those callbacks
+      // in the RAF sampling above but not in the render-cost denominator.
+      drawsPerActiveFrame: Math.round(sum('draws') / Math.max(1,rows.filter(row=>row.draws>0).length) * 10) / 10,
       drawCallCpuMsPerFrame: rows.length ? Math.round(sum('drawMs') / rows.length * 100) / 100 : 0,
     }]
   }))

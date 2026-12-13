@@ -3,10 +3,11 @@ import inspections from '../vehicles/daytona-675r-2014/inspection.json'
 import {slotView,hookGuide,jointTags,underAngle} from './joint-view'
 import {drawSupport} from './support'
 import {studioLight,drawingScale,reflectionCards} from './rendering'
+import {overviewBatches} from './overview'
 import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js'
 import {RoomEnvironment} from 'three/examples/jsm/environments/RoomEnvironment.js'
 import {assemble,pos,vec,mm} from './model'
-import {upperInfillAxis} from './catalog/vehicle'
+import {upperInfillAxis,vehicle} from './catalog/vehicle'
 import {mirrorMount} from './exterior'
 import {lockTiming} from './seat-lock'
 import {pose,marker,ease,couplerMoving,whole,focus,infillTravel,type Shot,type State} from './motion'
@@ -35,6 +36,7 @@ export async function studio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chan
  renderer.localClippingEnabled=true
  const cam=new T.OrthographicCamera(-1,1,1,-1,1,12000)
  const portrait=new T.PerspectiveCamera(30,1,10,12000)
+ const upInView=new T.Vector3()
  let displayCamera:T.Camera=cam
  const control=new OrbitControls(cam,canvas)
  control.minZoom=.5;control.maxZoom=9;control.enableDamping=false;control.screenSpacePanning=true
@@ -119,6 +121,8 @@ export async function studio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chan
  const ctx=()=>({w,h,selected,flip,ghost,cut,mode,overview:fixed===whole})
  const hits:{x:number,y:number,index:number}[]=[]
  let playing=false,introShot=false,orbiting=false,orbitFrame=0,settle=0,dragging=false
+ let overviewDraw:ReturnType<typeof overviewBatches>|undefined,scheduled=false
+ const assembled=()=>interactive&&!frame&&!inspection&&!mode&&!fixed&&!cut&&!ghost
  let pixelRatio=0
  function resize(width=canvas.clientWidth,height=canvas.clientHeight,dpr=drawingScale(width,height,samples,playing||orbiting)){
   if(!width||!height||width===w&&height===h&&dpr===pixelRatio)return false
@@ -651,7 +655,13 @@ export async function studio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chan
    portrait.position.copy(cam.position).sub(control.target).setLength(distance).add(control.target)
    portrait.quaternion.copy(cam.quaternion)
    portrait.aspect=w/h
-   portrait.fov=T.MathUtils.radToDeg(2*Math.atan(cam.top/(cam.zoom*distance)))
+   // The long axis can rotate into the short screen dimension as the
+   // observer moves overhead. Compensate for that projection while keeping
+   // any deliberate pinch zoom and any pan relative to the user's target.
+   const longitudinal=Math.abs(upInView.set(0,1,0).applyQuaternion(cam.quaternion).x)
+   const fit=vehicle.wheelbase*(.88*longitudinal+.29*Math.sqrt(Math.max(0,1-longitudinal**2)))
+   const halfHeight=interactive&&manual?Math.max(cam.top,fit):cam.top
+   portrait.fov=T.MathUtils.radToDeg(2*Math.atan(halfHeight/(cam.zoom*distance)))
    portrait.updateProjectionMatrix()
    displayCamera=portrait
   }
@@ -673,7 +683,20 @@ export async function studio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chan
    workLight.target.position.copy(p)
    workLight.position.set(-.75,.54,1).applyQuaternion(cam.quaternion).multiplyScalar(length).add(p)
   }
-  renderer.render(scene,displayCamera)
+  if(interactive)canvas.classList.toggle('free-look',!r&&manual)
+  if(overviewDraw&&assembled()){
+   overviewDraw(true)
+   try{renderer.render(scene,displayCamera)}finally{overviewDraw(false)}
+  }else renderer.render(scene,displayCamera)
+  if(!scheduled&&!overviewDraw&&assembled()){
+   scheduled=true
+   const prepare=()=>{
+    scheduled=false
+    if(assembled()&&!dragging)overviewDraw=overviewBatches(scene)
+   }
+   if('requestIdleCallback' in window)requestIdleCallback(prepare)
+   else setTimeout(prepare,90)
+  }
   c.clearRect(0,0,w,h);hits.length=0
   if(r&&labels)annotate(r)
  }
