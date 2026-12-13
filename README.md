@@ -47,6 +47,8 @@ python tools/preview.py --side
 
 ### 初回表示と再生中の描画を分けて測る
 
+- `node test/infill-geometry.mjs` で内板3点の形状・法線と固定点を従来の形状と照合します。実車の採寸精度を示す検査ではありません。
+- `node test/workshop-view.mjs` で視野外の判定と、動く部品や変更した材質をまとめ描画から除外できるか確認します。描画後に元の選択対象を復元するところまで検査します。
 - `node test/mobile-startup.mjs` で、回線とCPUを制限したスマホ相当の表示を3回計測します。メニューが操作できる時点と、3Dの準備が済む時点を区別します。
 - `node test/playback-perf.mjs` で、シート、右フック、左レギュレーターの接写をスマホ幅とPC幅で再生します。CPUを4倍低速にする場合はPowerShellで先に `$env:PITGUIDE_CPU_RATE='4'` を指定します。結果の `draw` はWebGLの描画があったフレーム間の時間です。ディスプレイの実測表示間隔は取得できません。
 - `node test/step-pixels.mjs` は通常のローカルプレビュー専用です。`PITGUIDE_URL` に `http://127.0.0.1:8000/triumph/daytona-675r/2014/` を指定し、全描画での見た目と、画面外を省いて順送り・逆送りした見た目を全39工程の各3地点で照合します。検査用のコードはメモリ上で組み立てます。
