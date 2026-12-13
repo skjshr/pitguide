@@ -4,6 +4,7 @@ import {slotView,hookGuide,jointTags,underAngle} from './joint-view'
 import {drawSupport} from './support'
 import {studioLight,drawingScale,reflectionCards} from './rendering'
 import {overviewBatches} from './overview'
+import {workshopView} from './workshop-view'
 import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js'
 import {RoomEnvironment} from 'three/examples/jsm/environments/RoomEnvironment.js'
 import {assemble,pos,vec,mm} from './model'
@@ -47,6 +48,7 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
  const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'high-performance',preserveDrawingBuffer:false})
  renderer.localClippingEnabled=true
  const cam=new T.OrthographicCamera(-1,1,1,-1,1,12000)
+ const renderWork=workshopView(scene,cam)
  const portrait=new T.PerspectiveCamera(30,1,10,12000)
  const upInView=new T.Vector3()
  let displayCamera:T.Camera=cam
@@ -618,7 +620,11 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
     const contextFade=inside&&transparent&&!ghost&&!flip
     const faded=tailFade?T.MathUtils.lerp(m.userData.opacity,.028,tailFade):behindMirror?T.MathUtils.lerp(m.userData.opacity,group==='nose'||id==='screenC'?.055:.012,mirrorFocus):obstruction?(upperJoint&&group==='nose'?.15:.065):infill&&id==='radiator'?.32:.17
     m.opacity=contextFade?T.MathUtils.lerp(depthOpacity,handoff&&obstruction?faded:m.userData.opacity,reveal):transparent?faded:m.userData.opacity
-    m.transparent=!!transparent||m.userData.transparent;m.depthWrite=transparent?false:m.userData.depthWrite
+    // The opaque shader forces fragment alpha to one. Re-select the
+    // program at each transition, even if the mesh was off screen before.
+    const alpha=!!transparent||m.userData.transparent
+    if(m.transparent!==alpha){m.transparent=alpha;m.needsUpdate=true}
+    m.depthWrite=transparent?false:m.userData.depthWrite
     m.clippingPlanes=cut?[clip]:null
     if(lampFocus&&id==='tailLoomC'&&m.emissive){
      const mobile=o.parent?.name.includes('panel-side-half')
@@ -712,7 +718,8 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
   if(overviewDraw&&assembled()){
    overviewDraw(true)
    try{renderer.render(scene,displayCamera)}finally{overviewDraw(false)}
-  }else renderer.render(scene,displayCamera)
+  }else if(interactive&&r&&displayCamera===cam&&!ground.visible)renderWork(renderer)
+  else renderer.render(scene,displayCamera)
   if(!scheduled&&!overviewDraw&&assembled()){
    scheduled=true
    const prepare=()=>{

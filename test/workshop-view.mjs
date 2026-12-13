@@ -1,0 +1,102 @@
+import assert from 'node:assert/strict'
+import { mkdir } from 'node:fs/promises'
+import path from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { build } from 'esbuild'
+import * as T from 'three'
+
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..')
+const out=path.join(root,'.local/qa/workshop-view')
+await mkdir(out,{recursive:true})
+const bundle=path.join(out,'workshop-view.mjs')
+await build({entryPoints:[path.join(root,'src/workshop-view.ts')],outfile:bundle,bundle:true,format:'esm',platform:'node',external:['three']})
+const {workshopView}=await import(pathToFileURL(bundle).href+'?v='+Date.now())
+
+function cameraAt(position=new T.Vector3(0,0,10),target=new T.Vector3()){
+ const camera=new T.OrthographicCamera(-1,1,1,-1,.1,100)
+ camera.position.copy(position);camera.up.set(0,1,0);camera.lookAt(target)
+ camera.updateProjectionMatrix();camera.updateMatrixWorld(true);camera.matrixWorldInverse.copy(camera.matrixWorld).invert()
+ return camera
+}
+function denseBox(width=.4,height=.4,depth=.4){return new T.BoxGeometry(width,height,depth,3,3,12)}
+function testRenderer({throwAfter=false}={}){
+ return {seen:null,render(scene,camera){
+  scene.updateMatrixWorld(true);camera.updateMatrixWorld(true);camera.matrixWorldInverse.copy(camera.matrixWorld).invert()
+  scene.onBeforeRender?.(this,scene,camera,null,null)
+  this.seen=[];scene.traverse(o=>this.seen.push({object:o,visible:o.visible}))
+  if(throwAfter)throw new Error('sentinel renderer failure')
+ }}
+}
+function addMesh(scene,geometry,position=new T.Vector3(),quaternion=new T.Quaternion(),scale=new T.Vector3(1,1,1)){
+ const mesh=new T.Mesh(geometry,new T.MeshBasicMaterial())
+ mesh.position.copy(position);mesh.quaternion.copy(quaternion);mesh.scale.copy(scale);scene.add(mesh)
+ return mesh
+}
+function render(scene,camera){const renderer=testRenderer();workshopView(scene,camera)(renderer);return renderer}
+function cameraRight(camera){return new T.Vector3().setFromMatrixColumn(camera.matrixWorld,0).normalize()}
+
+// Orthographic view aligned to a rotated camera: long depth inflates the
+// sphere, but the projected half-axis test still rejects a panel off-screen.
+{
+ const scene=new T.Scene(),camera=cameraAt(new T.Vector3(10,0,10)),right=cameraRight(camera)
+ const mesh=addMesh(scene,denseBox(.4,.4,6),right.clone().multiplyScalar(1.5),camera.quaternion)
+ const renderer=render(scene,camera)
+ assert.equal(renderer.seen.find(x=>x.object===mesh)?.visible,false,'rotated orthographic camera must cull by screen axes')
+ assert.equal(mesh.visible,true,'culled mesh visibility must be restored after render')
+}
+
+// Rotated and negatively scaled geometry uses absolute projected half axes.
+{
+ const scene=new T.Scene(),camera=cameraAt(new T.Vector3(10,0,10)),right=cameraRight(camera)
+ const rotation=camera.quaternion.clone().multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),Math.PI/4))
+ const mesh=addMesh(scene,denseBox(.4,.4,5),right.clone().multiplyScalar(1.48),rotation,new T.Vector3(-1,1,1))
+ const renderer=render(scene,camera)
+ assert.equal(renderer.seen.find(x=>x.object===mesh)?.visible,false,'rotated negative-scale mesh outside viewport should be hidden')
+}
+
+// An object touching the viewport remains visible; parent groups are never hidden.
+{
+ const scene=new T.Scene(),camera=cameraAt(),right=cameraRight(camera)
+ const group=new T.Group();group.position.copy(right.clone().multiplyScalar(1.15));scene.add(group)
+ const child=addMesh(group,denseBox(.4,.4,.4))
+ const renderer=render(scene,camera)
+ assert.equal(renderer.seen.find(x=>x.object===group)?.visible,true,'group parent must remain visible')
+ assert.equal(renderer.seen.find(x=>x.object===child)?.visible,true,'geometry overlapping viewport edge must remain visible')
+}
+
+// Position-attribute version changes must invalidate cached local bounds.
+{
+ const scene=new T.Scene(),camera=cameraAt(),geometry=denseBox(),position=geometry.getAttribute('position')
+ const mesh=addMesh(scene,geometry)
+ render(scene,camera)
+ for(let i=0;i<position.count;i++)position.setX(i,position.getX(i)+5)
+ position.needsUpdate=true
+ assert.equal(render(scene,camera).seen.find(x=>x.object===mesh)?.visible,false,'updated position bounds must be recached')
+ for(let i=0;i<position.count;i++)position.setX(i,position.getX(i)-5)
+ position.needsUpdate=true
+ assert.equal(render(scene,camera).seen.find(x=>x.object===mesh)?.visible,true,'mesh must reappear after geometry moves back into view')
+}
+
+// Deforming morph targets are excluded from static-bounds culling.
+{
+ const scene=new T.Scene(),camera=cameraAt(),geometry=denseBox()
+ const target=geometry.getAttribute('position').clone()
+ for(let i=0;i<target.count;i++)target.setX(i,target.getX(i)+8)
+ geometry.morphAttributes.position=[target]
+ const mesh=addMesh(scene,geometry,new T.Vector3(5,0,0));mesh.updateMorphTargets()
+ assert.ok(mesh.morphTargetInfluences)
+ assert.equal(render(scene,camera).seen.find(x=>x.object===mesh)?.visible,true,'morphable mesh must not be culled from static bounds')
+}
+
+// The wrapper restores scene hooks and visibility even if render throws.
+{
+ const scene=new T.Scene(),camera=cameraAt(),mesh=addMesh(scene,denseBox(),new T.Vector3(5,0,0))
+ const prior=()=>{}
+ scene.onBeforeRender=prior
+ const renderer=testRenderer({throwAfter:true}),wrapped=workshopView(scene,camera)
+ assert.throws(()=>wrapped(renderer),/sentinel renderer failure/)
+ assert.equal(scene.onBeforeRender,prior,'original scene callback must be restored after renderer error')
+ assert.equal(mesh.visible,true,'temporarily hidden meshes must be restored after renderer error')
+}
+
+console.log('PASS workshop-view: orthographic axes, transformed bounds, edge overlap, parent/morph safety, dynamic bounds, exception restoration')
