@@ -115,7 +115,8 @@ function filmLinks(){
   positionPreview(thumbnail,n)
   return '<button data-action="film-at" data-value="'+id+'">'+thumbnail.outerHTML+'<b>'+pad(n+1)+'</b><span>'+label+'</span>'+icon('play')+'</button>'
  }).join('')
- return '<section class="film-links" aria-label="動画で予習"><h3>動画で予習<span>全'+guide[phase].length+'工程</span></h3>'+buttons+'</section>'
+ return '<section class="film-links" aria-label="動画で予習"><h3>動画で予習<span>全'+guide[phase].length+'工程</span></h3>'+
+  '<p class="film-safety">形状や動きは推定。現車と違えば中止</p>'+buttons+'</section>'
 }
 function guideRows(){
  return guides.map((g,i)=>'<button class="menurow" data-action="select" data-value="'+i+'" aria-pressed="'+(g===guide)+'"><b>'+pad(i+1)+'</b><span>'+g.name+'</span><small>'+g[phase].length+'工程</small>'+icon('next')+'</button>').join('')

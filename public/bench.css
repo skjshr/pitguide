@@ -175,6 +175,7 @@ dialog:has(video){width:min(94vw,1050px)}dialog video{display:block;width:100%;m
 .film-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 7px}
 .film-links h3{font-size:13px;line-height:17px;margin:8px 0 0;grid-column:1/-1}
 .film-links h3 span{float:right;color:#515966;font-weight:500}
+.film-safety{display:none}
 .course-picker{font-size:clamp(16px,4.7vw,20px);font-weight:750;gap:7px;line-height:1.25;padding:0;text-align:left}
 .course-picker svg{background:#edf0f4;color:#141a23;border-radius:50%;width:26px;height:26px;padding:3px}
 .course-picker~.plain{white-space:nowrap;gap:4px}
@@ -289,7 +290,8 @@ dialog:has(video){width:min(94vw,1050px)}dialog video{display:block;width:100%;m
 @media(max-width:420px) and (orientation:portrait) and (max-height:660px){
  body:has(.film-links) #workshop:not(:fullscreen):not(.expanded){height:clamp(220px,calc(100dvh - 342px),284px)}
  aside:has(.film-links) .bottom small{display:none}
- aside:has(.film-links) .film-links h3{margin-top:4px}
+ .film-links h3{display:none}
+ .film-safety{display:block;grid-column:1/-1;margin:4px 0 0;font-size:13px;line-height:17px;font-weight:700;color:#9b1426}
  aside:has(.film-links) .film-links button{scroll-margin-bottom:74px}
 }
 @media (orientation: landscape) and (min-width: 700px) and (max-width: 1000px) and (max-height: 450px) {
