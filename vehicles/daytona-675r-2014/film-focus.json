@@ -1,0 +1,14 @@
+{
+  "off": [
+    ["fairing-join-two-off", "底の連結ねじ"],
+    ["fairing-hook-off-r", "右のフック"],
+    ["fairing-hook-off-l", "左のフック"],
+    ["regulator-off-l", "左の配線"]
+  ],
+  "on": [
+    ["fairing-hookin-r", "右のフック"],
+    ["regulator-on-l", "左の配線"],
+    ["fairing-hookin-l", "左のフック"],
+    ["fairing-join-two-on", "底の連結ねじ"]
+  ]
+}

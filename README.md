@@ -8,11 +8,15 @@
 
 [再現手順と差分ビルド](docs/reconstruction.md) に資料の集め方、部品ごとの推定と検証、映像の書き出しをまとめました。[他の外装の検証状況](docs/exterior-coverage.md) は先行版と分けて管理しています。
 
+「動画で予習」から各方向4か所を直接開けます。例えば [底の連結ねじを外す](https://pitguide.skjshr.com/triumph/daytona-675r/2014/side/?film=fairing-join-two-off)、[右のフックを外す](https://pitguide.skjshr.com/triumph/daytona-675r/2014/side/?film=fairing-hook-off-r)、[左の配線を戻す](https://pitguide.skjshr.com/triumph/daytona-675r/2014/side/?film=regulator-on-l) に移れます。実作業は先頭から進めてください。
+
 ### カウル先行版の再生成
 
 通常ビルドで動画2本、章情報とプレビューが `out/media/` に揃ったら `node tools/build-side.mjs` と `node test/side-release.mjs` を実行します。従来の車種選択の生成には履歴の `b547cdd` が必要です。配信する18ファイルは `.local/side-release/files.json` が示すものに限ります。テスト用ファイル、マニフェスト、未確認のコースは配信しません。
 
 `cloudflare/side-entry.mjs` はルートとカウルのURLを新しい `side.mjs` に振り分けます。他のURLは切り替え直前の本番コードを `original.mjs` として保持して処理します。テスト専用の代替モジュールは使用しません。KVの全ブロックを読み戻して比較し、バージョンを切り替えます。旧版のコードとKVキーは復旧用に残します。
+
+公開後は Playwright Chromium で `node test/side-browser.mjs` と `node test/side-offline.mjs` を実行します。前者はトップからの導線、動画8か所のシークと3Dの表示、後者は保存後に通信を切った状態の復元と再接続を調べます。既定の検査対象は本番で、環境変数 `PITGUIDE_URL` で接続先を変更できます。検査には新しいブラウザコンテキストを使い、結果は `.local/qa/` に保存します。
 
 製作者向けに [写真のトレースツール](tools/trace/index.html)、[サイドカウルの確認手順](docs/field-check.md)、[固定具10か所を記録するA4現車確認票](tools/field-check/index.html) を用意しています。記録票の位置記号はパーツトレーの表示と対応します。ツールはダウンロードしたリポジトリの HTML を直接開いて使用します。
 

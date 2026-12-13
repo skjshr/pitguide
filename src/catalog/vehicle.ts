@@ -5,6 +5,7 @@ import { exteriorAnchors } from '../exterior'
 import cockpit from '../../vehicles/daytona-675r-2014/cockpit.json'
 import tray from '../../vehicles/daytona-675r-2014/undertray.json'
 import vehicle from '../../vehicles/daytona-675r-2014/vehicle.json'
+export {default as filmFocus} from '../../vehicles/daytona-675r-2014/film-focus.json'
 import marks from '../../vehicles/daytona-675r-2014/field-check.json'
 export const fieldMarks: ReadonlyMap<string,string> = new Map(Object.entries(marks))
 export { vehicle }

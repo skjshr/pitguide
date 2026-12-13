@@ -153,7 +153,21 @@ dialog p{line-height:1.7;margin:12px 0}.steprow{border-bottom:1px solid var(--ed
 #local-views button{border:1px solid var(--edge)}
 .cad-options button{min-width:36px;padding:0 3px}.bottom #how{width:100%}
 dialog:has(video){width:min(94vw,1050px)}dialog video{display:block;width:100%;max-height:58dvh;background:#16191e}
-.preview-note{font-size:14px;line-height:1.6;margin:14px 0}
+.preview-note{font-size:13px;line-height:1.55;margin:9px 0;color:#474c54}
+.film-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 7px}
+.film-links h3{font-size:13px;line-height:17px;margin:8px 0 0;grid-column:1/-1}
+.film-links button{display:grid;grid-template-columns:auto 1fr 14px;justify-items:start;gap:7px;min-height:44px;text-align:left;padding:0 9px;border:1px solid #d2d6db;border-radius:5px;font-size:14px}
+.film-links button b{font:600 12px Consolas,monospace;color:#a70920}
+.film-links button svg{width:14px;height:14px}
+@media(max-width:355px){.film-links button{font-size:13px;gap:4px;padding:0 6px}}
+/* On shorter phones, a nested scroll region can be only one button tall.
+   Let the whole course page scroll, keeping the start control in reach. */
+@media(max-width:650px) and (orientation:portrait) and (max-height:790px){
+ body:has(.film-links) main{height:auto;min-height:calc(100dvh - 54px)}
+ aside:has(.film-links){overflow:visible;flex:1 0 auto}
+ .menus:has(.film-links){overflow:visible;flex:1 0 auto}
+ aside:has(.film-links) .bottom{position:sticky;bottom:0;z-index:2}
+}
 .film section{min-width:0;line-height:1.6}
 .film select{margin:10px 0 8px;width:100%;height:46px;font:inherit;font-weight:700;white-space:nowrap;text-overflow:ellipsis;color:#15181c;background:#f4f5f6;border:1px solid #a5a9af;border-radius:6px;padding:0 8px}
 .film-alert{display:block;color:#ab1424;font-size:16px}
@@ -230,6 +244,9 @@ dialog:has(video){width:min(94vw,1050px)}dialog video{display:block;width:100%;m
 
 /* Keep location selectors above the fixed next button on short screens. */
 @media (orientation: landscape) and (min-width: 700px) and (max-width: 1000px) and (max-height: 450px) {
+  /* Keep the safety note above the start button in the single-course view. */
+  .menus:has(.film-links) .menurow { display: none; }
+  .menus:has(.film-links) .preview-note { margin-block: 6px 0; }
   #detail > .top { margin-block: 2px 0; }
   #detail .text { padding: 5px 16px 4px; font-size: 14px; line-height: 1.45; }
   #detail .text h2 { font-size: 17px; line-height: 1.2; }

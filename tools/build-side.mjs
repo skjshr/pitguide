@@ -17,9 +17,15 @@ const ids=new Set([...course.off,...course.on])
 const steps=master.steps.filter(row=>ids.has(row.id))
 const delivered=await json('out/files.json')
 const movie=await json('out/media/chapters.json')
+const shortcuts=await json('vehicles/daytona-675r-2014/film-focus.json')
+const seen=new Set()
 for(const phase of ['off','on']){
   const chapters=movie.phases[phase].chapters
   assert.deepEqual(chapters.map(c=>c.id),course[phase])
+  for(const [id,label] of shortcuts[phase]){
+    assert.ok(course[phase].includes(id) && !seen.has(id) && label.trim(), 'Invalid film shortcut: '+id)
+    seen.add(id)
+  }
   for(const c of chapters)assert.equal(c.title,steps.find(row=>row.id===c.id).title)
 }
 assert.equal(steps.length,39)

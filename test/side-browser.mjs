@@ -55,6 +55,34 @@ try {
   await page.screenshot({ path: path.join(out, 'side-guide.png'), fullPage: true })
   report.screenshots.push('side-guide.png')
 
+  // A preview must seek to its own chapter without checking off any work.
+  const saved = await page.evaluate(() => JSON.stringify(localStorage))
+  report.checks.previews = []
+  for (const phase of ['off', 'on']) {
+    await page.locator(`[data-action="phase"][data-value="${phase}"]`).click()
+    const links = page.locator('[data-action="film-at"]')
+    assert.equal(await links.count(), 4)
+    for (const link of await links.all()) {
+      const id = await link.getAttribute('data-value')
+      const expected = await page.evaluate(({ phase, id }) => {
+        const { phases, fps } = window.pitMovies
+        const chapters = phases[phase].chapters
+        const index = chapters.findIndex(c => c.id === id)
+        return { index, start: chapters[index].startFrame / fps }
+      }, { phase, id })
+      await link.click()
+      await page.waitForFunction(start => {
+        const v = document.querySelector('dialog video')
+        return v && v.readyState >= 2 && !v.seeking && Math.abs(v.currentTime - start) < 2
+      }, expected.start)
+      assert.equal(await page.locator('.film select').inputValue(), String(expected.index))
+      await page.locator('[data-action="close"]').click()
+      assert.equal(await page.evaluate(() => JSON.stringify(localStorage)), saved)
+      report.checks.previews.push({ phase, id, ...expected })
+    }
+  }
+  await page.locator('[data-action="phase"][data-value="off"]').click()
+
   // Preview MP4: confirm actual playback and a seek into its middle section.
   await page.locator('[data-action="film-start"]').click()
   const video = page.locator('video').first()

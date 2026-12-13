@@ -5,7 +5,7 @@ import {parts} from './catalog/parts'
 import {capture} from './capture'
 import {progress} from './progress'
 import {duration,state,focus} from './motion'
-import {vehicle,catalog,targets,sideText,phaseText,anchors,fieldMarks} from './catalog/vehicle'
+import {vehicle,catalog,targets,sideText,phaseText,anchors,fieldMarks,filmFocus} from './catalog/vehicle'
 import {icon,button as btn} from './icons'
 import type {Phase, Step} from './types'
 
@@ -89,6 +89,15 @@ function syncReadingCue(){
  if(body&&cue)cue.hidden=body.scrollHeight-body.clientHeight-body.scrollTop<=2
 }
 const textSize=new ResizeObserver(syncReadingCue)
+function filmLinks(){
+ if(!preview||!clip())return ''
+ const buttons=filmFocus[phase].map(([id,label])=>{
+  const n=guide[phase].findIndex(s=>s.id===id)
+  if(n<0)return ''
+  return '<button data-action="film-at" data-value="'+id+'"><b>'+pad(n+1)+'</b><span>'+label+'</span>'+icon('play')+'</button>'
+ }).join('')
+ return '<section class="film-links" aria-label="動画で予習"><h3>動画で予習</h3>'+buttons+'</section>'
+}
 function hero(){
  textSize.disconnect()
  stop();clearRecentCompletion();work=false;document.body.classList.remove('working','reading')
@@ -108,7 +117,7 @@ function hero(){
  detail.innerHTML='<div class="top"><h2>'+(preview?'カウル脱着・先行版':'外装整備')+'</h2>'+btn('oem','品番検索','search','plain')+'</div>'+
   '<div class="switch">'+(['off','on'] as const).map(p=>'<button data-action="phase" data-value="'+p+'" aria-pressed="'+(phase===p)+'">'+phaseText[p]+'</button>').join('')+'</div>'+
   (prev&&prevStep?btn('resume','再開　'+prev.name+' / '+phaseText[last!.phase]+' '+pad(prevIndex+1)+' '+prevStep.title,'rewind','resume'):'')+
-  '<div class="menus">'+menu+(preview?'<p class="preview-note">形状・工具の向き・動作量は推定です。現車と異なる場合は作業を止め、整備書で確認してください。</p>':'')+'</div><div class="bottom"><small>VIN '+vehicle.vin+'以降　/　'+vehicle.trim+'</small>'+
+  '<div class="menus">'+menu+filmLinks()+(preview?'<p class="preview-note">実作業は最初の工程から。形状・工具の向き・動作量は推定です。現車と違えば作業を止めてください。</p>':'')+'</div><div class="bottom"><small>VIN '+vehicle.vin+'以降　/　'+vehicle.trim+'</small>'+
   btn('start',guide.name+'の'+phaseText[phase]+'へ','arrow','primary')+'</div>'
  if(picked>3)action('start')?.closest('aside')?.querySelector('[aria-pressed=true].menurow')?.scrollIntoView({block:'nearest'})
  render()
@@ -299,7 +308,12 @@ document.addEventListener('click',async e=>{
   const selected=guides.find(g=>g.key===v)
   if(selected){modal.close();chooseGuide(selected)}
  }
- if(a==='movie'||a==='film-start'){
+ if(a==='movie'||a==='film-start'||a==='film-at'){
+  if(a==='film-at'){
+   const chapter=guide[phase].findIndex(s=>s.id===v)
+   if(work||chapter<0)return
+   index=chapter
+  }
   if(a==='film-start')index=0
   const video=clip()
   if(!video)return
@@ -413,8 +427,12 @@ function init(){
  document.title=vehicle.name+' ｜ PIT GUIDE'
  $('bike').innerHTML=vehicle.name+' '+icon('down')
  $('utilities').innerHTML=btn('tray','トレー','tray')+btn('wake','スリープ防止','wake')+btn('source','資料','book')
+ const requested=preview&&!captureMode?params.get('film'):null
+ const watch=requested&&(['off','on'] as const).find(p=>filmFocus[p].some(([id])=>id===requested))
+ if(watch)phase=watch
  hero()
- if(params.has('guide'))go(0)
+ if(watch)detail.querySelectorAll<HTMLButtonElement>('[data-action=film-at]').forEach(b=>{if(b.dataset.value===requested)b.click()})
+ else if(params.has('guide'))go(0)
  if(!captureMode&&'serviceWorker' in navigator){
   navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{document.body.dataset.offline='ready'}).catch(()=>toast('オフライン保存を利用できません'))
  }
