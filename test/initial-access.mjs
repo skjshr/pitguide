@@ -315,11 +315,16 @@ try {
         return select && select.selectedIndex === index && element && element.readyState >= 1 &&
           Math.abs(element.currentTime - time) < 1.5
       }, expectedChapter)
-      await page.waitForFunction(() => {
+      // Setting currentTime jumps the clock to the chapter before the first
+      // frame is decoded. Measure that wait separately from playback.
+      await page.waitForFunction(start => {
         const element = document.querySelector('#sheet video')
-        return element && !element.paused && element.currentTime > 1
-      }, null, { timeout: 30_000 })
-      const playingAt = await video.evaluate(element => element.currentTime)
+        return element && !element.paused && !element.seeking &&
+          element.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA && element.currentTime > start
+      }, expectedChapter.time, { timeout: 30_000 })
+      const { playingAt, startedMs } = await video.evaluate(element =>
+        ({ playingAt:element.currentTime, startedMs:Math.round(performance.now()) }))
+      console.log('Direct chapter playback observed at', startedMs, 'ms from navigation')
       await page.waitForTimeout(600)
       assert.ok(await video.evaluate(element => element.currentTime) > playingAt,
         `${directUrl.href}: direct video should advance before CAD starts`)
