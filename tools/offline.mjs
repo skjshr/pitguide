@@ -12,7 +12,8 @@ export async function writeOfflineWorker(preview = false, options = {}) {
     if(e.code!=='ENOENT')throw e
     return 'null'
   })
-  await writeFile(path.join(out,'media.js'),'window.pitMovies='+JSON.stringify(JSON.parse(media))+';\n')
+  const collection=options.collection?'window.pitCollection='+JSON.stringify(options.collection)+';\n':''
+  await writeFile(path.join(out,'media.js'),'window.pitMovies='+JSON.stringify(JSON.parse(media))+';\n'+collection)
   if (preview) files.push('./media/preview.webp')
   const hash = createHash('sha256')
   for (const url of files) {

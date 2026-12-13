@@ -105,7 +105,7 @@ try {
   assert.notEqual(await page.locator('.text h2').innerText(), stepBeforeQuickUndo,
     'completion should advance before the quick undo is offered')
   assert.match(await page.locator('.readout').innerText(), /完了 1/)
-  await page.locator('.bottom [data-action="undo-last"]').click()
+  await page.getByRole('button',{name:'直前の工程の完了を取り消す'}).click()
   assert.equal(await page.locator('.text h2').innerText(), stepBeforeQuickUndo,
     'quick undo should return to the step just completed')
   assert.match(await page.locator('.readout').innerText(), /完了 0/)

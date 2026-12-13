@@ -44,6 +44,15 @@ aside{background:#fff;min-width:0;display:flex;flex-direction:column;overflow:hi
 small{display:block;color:#616974;font-size:12px;line-height:1.6}
 .bottom{flex:none;padding:14px var(--gap) max(16px,env(safe-area-inset-bottom));border-top:1px solid var(--edge);background:white}.bottom small{margin-bottom:8px}
 .undo-completion{width:100%;min-height:44px;justify-content:flex-start;margin-bottom:7px;border:1px solid #d8bb75;background:#fff8e6;color:#5f4707;font-size:14px}
+.undo-inline{padding:0;white-space:nowrap;font:inherit;color:#424953;gap:4px}
+.undo-inline b{padding:5px 6px;background:#fff3d8;color:#754600;font:700 12px/1.35 system-ui,sans-serif;border-radius:4px}
+.preparation{line-height:1.65;font-size:15px}
+.preparation h3{margin:18px 0 7px}
+.preparation ul{margin:6px 0;padding-left:1.25em}
+.preparation li{margin-bottom:6px}
+.torque-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 10px;padding:12px 0;border-top:1px solid var(--edge);font-weight:650}
+.torque-row strong{font-variant-numeric:tabular-nums;color:#a70920;white-space:nowrap}
+.torque-row small{grid-column:1/-1;color:#4d535b;font-size:13px;font-weight:500}
 .primary{font-size:16px;min-height:54px;width:100%;letter-spacing:.01em}
 .bottom>.primary{flex-direction:row-reverse;justify-content:space-between;padding:0 18px}
 .readout,.segments{margin:0 var(--gap)}.segments{display:flex;gap:3px;margin-top:9px;margin-bottom:8px}
@@ -156,9 +165,34 @@ dialog:has(video){width:min(94vw,1050px)}dialog video{display:block;width:100%;m
 .preview-note{font-size:13px;line-height:1.55;margin:9px 0;color:#474c54}
 .film-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 7px}
 .film-links h3{font-size:13px;line-height:17px;margin:8px 0 0;grid-column:1/-1}
+.film-links h3 span{float:right;color:#515966;font-weight:500}
+.course-picker{font-size:clamp(16px,4.7vw,20px);font-weight:750;gap:7px;line-height:1.25;padding:0;text-align:left}
+.course-picker svg{background:#edf0f4;color:#141a23;border-radius:50%;width:26px;height:26px;padding:3px}
+.course-picker~.plain{white-space:nowrap;gap:4px}
+.course-picker+[data-action=prepare]{margin-left:auto;margin-right:6px}
+@media(max-width:395px),(orientation:landscape) and (max-height:450px){
+ .top:has(.course-picker){gap:6px}
+ .course-picker{font-size:clamp(14px,4.3vw,17px);gap:4px}
+ .course-picker~.plain{font-size:13px;gap:3px}
+ .course-picker~.plain svg{width:17px}
+}
+@media(max-width:360px){.course-picker+[data-action=prepare]{margin-right:0}.course-picker~[data-action=oem] svg{display:none}}
 .film-links button{display:grid;grid-template-columns:auto 1fr 14px;justify-items:start;gap:7px;min-height:44px;text-align:left;padding:0 9px;border:1px solid #d2d6db;border-radius:5px;font-size:14px}
 .film-links button b{font:600 12px Consolas,monospace;color:#a70920}
 .film-links button svg{width:14px;height:14px}
+.film-links button i{display:none}
+@media(min-width:821px) and (min-height:680px),(min-width:600px) and (min-height:960px){
+ .film-links{gap:10px 12px}
+ .film-links button{padding:0 0 10px;gap:10px 6px;grid-template-columns:auto 1fr 22px;overflow:hidden}
+ .film-links button i{display:block;aspect-ratio:720/294;grid-column:1/-1;width:100%;background-repeat:no-repeat}
+ .film-links button b{padding-left:9px}
+ .film-links button span{text-align:left}
+ .film-links button:hover{border-color:#8f939b}
+}
+@media(min-width:600px) and (max-width:820px) and (min-height:960px){
+ .film-links:has(button:nth-of-type(4)){grid-template-columns:repeat(4,minmax(0,1fr))}
+ .film-links button{gap:7px 4px}
+}
 @media(max-width:355px){.film-links button{font-size:13px;gap:4px;padding:0 6px}}
 /* On shorter phones, a nested scroll region can be only one button tall.
    Let the whole course page scroll, keeping the start control in reach. */
@@ -243,9 +277,13 @@ dialog:has(video){width:min(94vw,1050px)}dialog video{display:block;width:100%;m
 }
 
 /* Keep location selectors above the fixed next button on short screens. */
+@media(max-width:420px) and (orientation:portrait) and (max-height:660px){
+ body:has(.film-links) #workshop:not(:fullscreen):not(.expanded){height:clamp(220px,calc(100dvh - 342px),284px)}
+ aside:has(.film-links) .bottom small{display:none}
+ aside:has(.film-links) .film-links h3{margin-top:4px}
+ aside:has(.film-links) .film-links button{scroll-margin-bottom:74px}
+}
 @media (orientation: landscape) and (min-width: 700px) and (max-width: 1000px) and (max-height: 450px) {
-  /* Keep the safety note above the start button in the single-course view. */
-  .menus:has(.film-links) .menurow { display: none; }
   .menus:has(.film-links) .preview-note { margin-block: 6px 0; }
   #detail > .top { margin-block: 2px 0; }
   #detail .text { padding: 5px 16px 4px; font-size: 14px; line-height: 1.45; }

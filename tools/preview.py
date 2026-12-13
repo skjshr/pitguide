@@ -129,6 +129,9 @@ class Handler(SimpleHTTPRequestHandler):
 
 
 if __name__ == '__main__':
+    if '--side' in sys.argv:
+        OUT = Path('.local/side-release').resolve()
+        prefix += 'side/'
     if '--films' in sys.argv:
         Handler.review_keys = frozenset(json.loads((FILM_REVIEW / 'keys.json').read_text(encoding='utf-8')))
     port = int(os.environ.get('PITGUIDE_PORT', '8031' if Handler.review_keys else '8000'))

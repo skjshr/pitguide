@@ -6,42 +6,62 @@ import {mkdir, readFile, copyFile, writeFile} from 'node:fs/promises'
 import path from 'node:path'
 import {build} from 'esbuild'
 import {writeOfflineWorker} from './offline.mjs'
+import {guideMedia} from './guide-media.mjs'
+import {generatePreviews} from './previews.mjs'
 
 const out='.local/side-release'
 const json=async file=>JSON.parse(await readFile(file,'utf8'))
 const vehicle=await json('vehicles/daytona-675r-2014/vehicle.json')
 const scope=vehicle.route+'side/'
 const master=await json('vehicles/daytona-675r-2014/procedures.json')
-const course=master.courses.find(g=>g.key==='side')
-const ids=new Set([...course.off,...course.on])
+const keys=await json('vehicles/daytona-675r-2014/guides.json')
+assert.equal(keys[0],'side')
+assert.equal(new Set(keys).size,keys.length)
+const courses=keys.map(k=>master.courses.find(g=>g.key===k))
+const ids=new Set(courses.flatMap(g=>[...g.off,...g.on]))
 const steps=master.steps.filter(row=>ids.has(row.id))
 const delivered=await json('out/files.json')
-const movie=await json('out/media/chapters.json')
+const mainMovie=await json('out/media/chapters.json')
+const collection=Object.fromEntries(await Promise.all(keys.slice(1).map(async k=>[k,await guideMedia(k)])))
 const shortcuts=await json('vehicles/daytona-675r-2014/film-focus.json')
 const seen=new Set()
-for(const phase of ['off','on']){
+for(const course of courses)for(const phase of ['off','on']){
+  const movie=course.key==='side'?mainMovie:collection[course.key]
   const chapters=movie.phases[phase].chapters
   assert.deepEqual(chapters.map(c=>c.id),course[phase])
-  for(const [id,label] of shortcuts[phase]){
+  for(const [id,label] of shortcuts[course.key][phase]){
     assert.ok(course[phase].includes(id) && !seen.has(id) && label.trim(), 'Invalid film shortcut: '+id)
     seen.add(id)
   }
   for(const c of chapters)assert.equal(c.title,steps.find(row=>row.id===c.id).title)
 }
-assert.equal(steps.length,39)
+assert.equal(steps.length,ids.size)
 const base=['bench.css','hero.webp','mark.svg','index.html',...Object.values(vehicle.assets)]
 const offline=[...base,'bench.js','media.js']
 const media=['media/off.mp4','media/on.mp4','media/chapters.json','media/preview.webp']
+const extras={}
+for(const k of Object.keys(collection)){
+  const dir='media/guides/'+k+'/'
+  offline.push(dir+'preview.webp')
+  for(const file of ['off.mp4','on.mp4','preview.webp'])extras[dir+file]=file.endsWith('.mp4')?'video/mp4':'image/webp'
+}
 await Promise.all(['cad','media'].map(f=>mkdir(path.join(out,f),{recursive:true})))
 await Promise.all([
   ...base.map(f=>copyFile('public/'+f,path.join(out,f))),
   ...media.map(f=>copyFile('out/'+f,path.join(out,f))),
+  ...Object.keys(collection).map(async k=>{
+    const dir='render/guides/'+k
+    const dest=path.join(out,'media/guides',k)
+    await mkdir(dest,{recursive:true})
+    await Promise.all(['off.mp4','on.mp4'].map(f=>copyFile(path.join(dir,f),path.join(dest,f))))
+    assert.ok(await generatePreviews({dir,output:path.join(dest,'preview.webp')}))
+  }),
   build({entryPoints:['src/bench.ts'],outdir:out,bundle:true,format:'iife',target:'es2020',minify:true,legalComments:'inline',
     plugins:[{name:'only-approved-steps',setup(b){
-      b.onLoad({filter:/[\\/]procedures\.json$/},()=>({contents:JSON.stringify({courses:[course],steps}),loader:'json'}))
+      b.onLoad({filter:/[\\/]procedures\.json$/},()=>({contents:JSON.stringify({courses,steps}),loader:'json'}))
     }}]})
 ])
-await writeOfflineWorker(true,{out,scope,assets:offline,cachePrefix:'pitguide-side-2014-'})
+await writeOfflineWorker(true,{out,scope,assets:offline,collection,cachePrefix:'pitguide-side-2014-'})
 // Retain the current garage and both legacy URLs. Change only the primary CTA.
 const garage=execFileSync('git',['show','b547cdd:out/garage.html'],{encoding:'utf8'})
 const cta='<a class="action" href="'+vehicle.route+'">'
@@ -67,12 +87,13 @@ const home=garage.replace(cta,'<a class="action" href="'+scope+'">').replace('�
 assert.ok(home.includes('カウル脱着'))
 await writeFile(path.join(out,'garage.html'),home)
 const files={}
-for(const file of [...offline,...media,'sw.js','garage.html'].sort()){
+for(const file of [...new Set([...offline,...media,...Object.keys(extras),'sw.js','garage.html'])].sort()){
   const bytes=await readFile(path.join(out,file))
-  assert.ok(bytes.length && delivered[file]?.type)
+  const type=extras[file]??delivered[file]?.type
+  assert.ok(bytes.length && type)
   const sha=createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex')
   if(media.includes(file))assert.equal(sha,delivered[file].sha)
-  files[file]={s:bytes.length,type:delivered[file].type,sha,prefix:'bench-'+sha.slice(0,12)+'/'}
+  files[file]={s:bytes.length,type,sha,prefix:'bench-'+sha.slice(0,12)+'/'}
 }
 await writeFile(path.join(out,'files.json'),JSON.stringify(files,null,2)+'\n')
 const worker=await readFile('cloudflare/worker.mjs','utf8')

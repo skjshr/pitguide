@@ -6,8 +6,6 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { spawn } from 'node:child_process'
 
-const VIDEO_FILES = ['out/media/chapters.json', 'out/media/off.mp4', 'out/media/on.mp4']
-const OUTFILE = 'out/media/preview.webp'
 const TILE_W = 720
 const TILE_H = 294
 const VERSION = 'chapter-atlas-v1;5x8;720x294;crop-10.8-16.8;off1=.15;other=.5;webp-q82'
@@ -23,9 +21,9 @@ function run(command, args) {
   })
 }
 
-async function hashInputs(chaptersBytes) {
+async function hashInputs(chaptersBytes, videos) {
   const hash = createHash('sha256').update(VERSION).update(chaptersBytes)
-  for (const file of VIDEO_FILES.slice(1)) {
+  for (const file of videos) {
     const info = await stat(file)
     hash.update(file).update(String(info.size))
     await new Promise((resolve, reject) => {
@@ -58,15 +56,16 @@ export async function extractPreviewTile({ ffmpeg = 'ffmpeg', phaseFile, frame, 
   ])
 }
 
-export async function generatePreviews({ ffmpeg = 'ffmpeg' } = {}) {
-  const present = await Promise.all(VIDEO_FILES.map(async file => {
+export async function generatePreviews({ ffmpeg = 'ffmpeg', dir='out/media', output=path.join(dir,'preview.webp') } = {}) {
+  const files=['chapters.json','off.mp4','on.mp4'].map(file => path.join(dir,file))
+  const present = await Promise.all(files.map(async file => {
     try { return (await stat(file)).isFile() }
     catch (error) { if (error.code === 'ENOENT') return false; throw error }
   }))
-  if (present.some(Boolean) && !present.every(Boolean)) throw new Error('Stage both videos and chapters.json together under out/media')
+  if (present.some(Boolean) && !present.every(Boolean)) throw new Error('Stage both videos and chapters.json together under '+dir)
   if (!present.every(Boolean)) return false
 
-  const chapterBytes = await readFile(VIDEO_FILES[0])
+  const chapterBytes = await readFile(files[0])
   const metadata = JSON.parse(chapterBytes.toString('utf8'))
   if (!Number.isFinite(metadata.fps) || metadata.fps <= 0 || !Number.isInteger(metadata.width) || !Number.isInteger(metadata.height)) {
     throw new Error('Invalid dimensions or frame rate in out/media/chapters.json')
@@ -77,17 +76,20 @@ export async function generatePreviews({ ffmpeg = 'ffmpeg' } = {}) {
     if (!Array.isArray(list)) throw new Error(`Missing ${phase} chapter list in out/media/chapters.json`)
     return list.map((chapter, index) => ({ phase, chapter, frame: expectedFrame(chapter, phase === 'off' && index === 0 ? 0.15 : 0.5) }))
   })
-  if (metadata.phases.off.chapters.length !== 19 || metadata.phases.on.chapters.length !== 20 || chapters.length !== 39) {
+  if (dir==='out/media' && (metadata.phases.off.chapters.length !== 19 || metadata.phases.on.chapters.length !== 20)) {
     throw new Error(`Expected 19 off and 20 on chapters; found ${metadata.phases.off.chapters.length} and ${metadata.phases.on.chapters.length}`)
   }
 
-  const digest = await hashInputs(chapterBytes)
+  const rows=Math.ceil(chapters.length/5)
+  if (!rows || rows*TILE_H>16383) throw new Error('Chapter count exceeds preview atlas limits: '+dir)
+  await mkdir(path.dirname(output), { recursive: true })
+  const digest = await hashInputs(chapterBytes, files.slice(1))
   const cacheDir = path.join('.local', 'cache', 'previews')
   const cachedAtlas = path.join(cacheDir, `${digest}.webp`)
   await mkdir(cacheDir, { recursive: true })
   try {
     await stat(cachedAtlas)
-    await copyFile(cachedAtlas, OUTFILE)
+    await copyFile(cachedAtlas, output)
     return true
   } catch (error) { if (error.code !== 'ENOENT') throw error }
 
@@ -97,7 +99,7 @@ export async function generatePreviews({ ffmpeg = 'ffmpeg' } = {}) {
       const item = chapters[i]
       const tile = path.join(workDir, `tile-${String(i).padStart(2, '0')}.png`)
       await extractPreviewTile({
-        ffmpeg, phaseFile: path.join('out/media', item.phase+'.mp4'), frame: item.frame,
+        ffmpeg, phaseFile: path.join(dir, item.phase+'.mp4'), frame: item.frame,
         fps: metadata.fps, width: metadata.width, height: metadata.height, output: tile,
       })
     }
@@ -105,13 +107,12 @@ export async function generatePreviews({ ffmpeg = 'ffmpeg' } = {}) {
     await run(ffmpeg, [
       '-hide_banner', '-loglevel', 'error', '-y', '-framerate', '1',
       '-start_number', '0', '-i', path.join(workDir, 'tile-%02d.png'), '-frames:v', '1',
-      '-vf', 'tile=5x8:nb_frames=39:padding=0:margin=0:color=black',
+      '-vf', `tile=5x${rows}:nb_frames=${chapters.length}:padding=0:margin=0:color=black`,
       '-c:v', 'libwebp', '-quality', '82', '-compression_level', '6', atlasTemp,
     ])
-    await mkdir(path.dirname(OUTFILE), { recursive: true })
     await mkdir(path.dirname(cachedAtlas), { recursive: true })
     await rename(atlasTemp, cachedAtlas)
-    await copyFile(cachedAtlas, OUTFILE)
+    await copyFile(cachedAtlas, output)
     return true
   } finally {
     await rm(workDir, { recursive: true, force: true })

@@ -12,7 +12,15 @@ const blocks=new Map()
 const expected=['bench.css','bench.js','cad/body.bin','cad/chassis-groups.json','cad/chassis.bin',
   'cad/detail.glb','cad/fairing.glb','cad/index.json','garage.html','hero.webp','index.html',
   'mark.svg','media.js','media/chapters.json','media/off.mp4','media/on.mp4','media/preview.webp','sw.js']
-assert.deepEqual(Object.keys(files),expected)
+const guides=JSON.parse(await readFile('vehicles/daytona-675r-2014/guides.json','utf8'))
+const extras=guides.slice(1).map(k=>'media/guides/'+k+'/')
+const offline=await readFile(out+'sw.js','utf8')
+for (const dir of extras){
+  expected.push(dir+'off.mp4',dir+'on.mp4',dir+'preview.webp')
+  assert.ok(offline.includes(dir+'preview.webp'))
+}
+assert.ok(!offline.includes('.mp4'))
+assert.deepEqual(Object.keys(files),expected.sort())
 for(const [file,entry] of Object.entries(files)){
   const bytes=await readFile(out+file)
   assert.equal(entry.s,bytes.length)
@@ -51,8 +59,8 @@ globalThis.FixedLengthStream=class extends TransformStream {
     })
   }
 }
-for(const phase of ['off','on']){
-  const path='media/'+phase+'.mp4'
+for(const dir of ['media/',...extras])for(const phase of ['off','on']){
+  const path=dir+phase+'.mp4'
   const probe=await request(side+path,{headers:{Range:'bytes=0-1'}})
   assert.equal(probe.status,206)
   assert.equal((await probe.arrayBuffer()).byteLength,2)
@@ -61,5 +69,5 @@ for(const phase of ['off','on']){
   assert.equal(r.headers.get('content-type'),'video/mp4')
   assert.deepEqual(Buffer.from(await r.arrayBuffer()),(await readFile(out+path)).subarray(689974,690114))
 }
-assert.deepEqual(lengths,[2,140,2,140])
+assert.deepEqual(lengths,guides.flatMap(()=>[2,140,2,140]))
 console.log('PASS side routing, movie ranges, legacy URLs, allowlist and hashes:',blocks.size,'KV blocks')
