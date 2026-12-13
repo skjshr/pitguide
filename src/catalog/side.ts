@@ -16,8 +16,8 @@ function resolve(id: string) {
   if (!step) throw Error('Unknown step ' + id)
   return step
 }
-export const guides: Guide[] = source.courses.map(({key,name,off,on}) => ({
-  key, name, off: off.map(resolve), on: on.map(resolve),
+export const guides: Guide[] = source.courses.map(({key,name,off,on,benchAfter,highlightGroup}) => ({
+  key, name, benchAfter, highlightGroup, off: off.map(resolve), on: on.map(resolve),
 }))
 const primary = guides.find(guide => guide.key === 'side')
 if (!primary) throw Error('Side fairing course missing')

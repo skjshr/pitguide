@@ -112,6 +112,11 @@ export function hookGuide(c:CanvasRenderingContext2D,project:(p:T.Vector3)=>numb
 // fasteners. Looking straight up at this joint would collapse the screw axes.
 export const underAngle:Point=[0,-1,.45]
 export function jointCue(r:State){
+ if(r.k==='indy'){
+  const left=r.step.side==='L'
+  if(r.on)return r.t<.3?'配線を元の経路へ':r.t<.7?(left?'金具を受け突起へ':'挟み込みを確認'):r.t<.96?'根元の1本を締める':'固定を確認'
+  return r.t<.09?(left?'裏の金具も支える':'配線経路を記録'):r.t<.33?'根元の1本を外す':r.t<.88?'電線を引かない':'灯体を保護する'
+ }
  if(r.k==='tail-08'){
   if(r.on)return r.t<.26?'② インナー先端をレバーへ':r.t<.45?'溝に通して向きを戻す':r.t<.7?'① 外筒を受けに戻す':'ツメを合わせる'
   return r.t<.35?'① 外筒を受けから外す':r.t<.56?'溝にワイヤーを合わせる':r.t<.78?'② インナー先端を外す':'パネルを支える'

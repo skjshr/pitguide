@@ -43,9 +43,35 @@ assert.deepEqual(motions(side.on), [
 // side-guide expansion and per-side installation breakdown.
 const expectedCounts = {
   side: [19, 20], nose: [26, 26], tail: [12, 12], screen: [2, 2], trim: [4, 5], rad: [7, 7],
-  indicator: [20, 21], front: [2, 1], rear: [2, 1], chain: [2, 1], all: [36, 35],
+  lamp: [2, 2], indicator: [20, 21], front: [2, 1], rear: [2, 1], chain: [2, 1], all: [36, 35],
 }
 assert.deepEqual(Object.fromEntries(guides.map(g => [g.key, [g.off.length, g.on.length]])), expectedCounts)
+
+// The independent lamp course handles one turn-signal body per side. Keep the
+// order and mounting cautions explicit so the two sides cannot collapse into
+// an ambiguous combined action.
+const lamp = byKey.get('lamp')
+assert.deepEqual(lamp.off.map(step => step.id), ['lamp-off-r', 'lamp-off-l'])
+assert.deepEqual(lamp.on.map(step => step.id), ['lamp-on-r', 'lamp-on-l'])
+assert.deepEqual(motions(lamp.off), ['indy/R', 'indy/L'])
+assert.deepEqual(motions(lamp.on), ['indy/R', 'indy/L'])
+for (const [step, partNo] of [
+  [lamp.off[0], 'T2701036'], [lamp.off[1], 'T2701037'],
+  [lamp.on[0], 'T2701036'], [lamp.on[1], 'T2701037'],
+]) {
+  assert.equal(step.partNo, partNo)
+  assert.match(`${step.body} ${step.check}`, /固定具1本/)
+}
+for (const step of lamp.on) {
+  assert.equal(step.torque, '3 N·m')
+  assert.match(step.check, /3 N·m/)
+}
+for (const step of [lamp.off[1], lamp.on[1]]) {
+  assert.match(`${step.body} ${step.note}`, /レギュレーター.*共締め/)
+}
+const leftLampInstall = `${lamp.on[1].body} ${lamp.on[1].check} ${lamp.on[1].note}`
+assert.match(leftLampInstall, /受け/)
+assert.match(leftLampInstall, /座り|着座|収ま/)
 
 // The standalone front-fender course must not imply a rideable state while
 // the wheel/calipers are still removed by its documented fork-service setup.

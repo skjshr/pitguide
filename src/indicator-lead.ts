@@ -1,8 +1,10 @@
 import * as T from 'three'
 
 // Lamp-local millimetres. The wire passes the oblong opening near (1016,336).
-// Only its routing is illustrated. The free end, slack, thread length and
-// clearance are estimates, and the connector shape is unknown.
+// Only its routing is illustrated. The wire jacket color is kept neutral:
+// the available service manual does not identify the factory wire colors.
+// The free end, slack, thread length and clearance are estimates, and the
+// connector shape is unknown.
 export function mountIndicatorLead(lamp:T.Group){
   const wire=new T.Mesh(new T.BufferGeometry(),new T.MeshStandardMaterial({color:0x17191c,roughness:.8,metalness:.02}))
   wire.name='indicator-lead-wire'

@@ -11,7 +11,7 @@ const project = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const procedurePath = path.join(project, 'vehicles/daytona-675r-2014/procedures.json')
 const procedures = JSON.parse(await readFile(procedurePath, 'utf8'))
 const courses = procedures.courses
-assert.equal(courses.length, 11, 'expected all eleven exterior guides')
+assert.equal(courses.length, 12, 'expected all twelve exterior guides')
 
 const pageUrl = new URL(process.env.PITGUIDE_URL ?? 'http://127.0.0.1:8000/triumph/daytona-675r/2014/')
 assert.ok(['localhost', '127.0.0.1', '[::1]'].includes(pageUrl.hostname), 'guide capture URL must be local')

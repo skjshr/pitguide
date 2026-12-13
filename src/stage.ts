@@ -204,6 +204,47 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
  function annotate(r:State){
   hits.length=0
   if(r.k==='tail-09'&&selected<0&&(r.on?r.t<.27:r.t>.8))return
+  if(r.k==='indy'&&!manual&&!fixed&&!flip&&!cut){
+   const lamp=model.pieces.find(p=>p.id==='blinker'+r.step.side)?.mesh
+   const head=lamp?.getObjectByName('indicator-fixing')
+   if(!head||!lamp)return
+   const sign=r.step.side==='L'?-1:1
+   const screw=r.on?r.t>.66:r.t<.34
+   const origin=pos(1013,336,149*sign)
+   const [x,y]=project(screw?head.getWorldPosition(new T.Vector3()):lamp.position)
+   const ring=Math.max(9,Math.min(w,h)*.044)
+   const scale=Math.max(1,w/765)
+   c.save()
+   c.lineWidth=4*scale;c.strokeStyle='#fff'
+   c.beginPath();c.arc(x,y,ring,0,Math.PI*2);c.stroke()
+   c.lineWidth=2*scale;c.strokeStyle='#d3122c';c.stroke()
+   const [ax,ay]=project(origin),[bx,by]=project(origin.clone().add(new T.Vector3(0,0,sign*36)))
+   const angle=Math.atan2(by-ay,bx-ax)+(r.on?Math.PI:0)
+   const parked=r.on?r.t<.69:r.t>.33
+   if(parked){
+    const [u,v]=project(head.getWorldPosition(new T.Vector3()))
+    const size=Math.max(10,Math.min(28,w/32)),label=r.on?'固定具 1本':'外した 1本'
+    c.font='bold '+size+'px "Noto Sans JP",sans-serif'
+    const width=c.measureText(label).width+size
+    const tx=T.MathUtils.clamp(u-width*.5,5,w-width-5),ty=Math.max(5,v-size*3.4)
+    if(v>size*2.1&&(!interactive||tx>w*.36&&tx+width<w-93||ty>72)){
+     c.beginPath();c.moveTo(tx+width/2,ty+size*1.6);c.lineTo(u,v-3)
+     c.lineWidth=scale*1.6;c.strokeStyle='#262a30';c.stroke()
+     c.fillStyle='#252932';c.beginPath();c.roundRect(tx,ty,width,size*1.6,3*scale);c.fill()
+     c.fillStyle='#fff';c.textAlign='center';c.textBaseline='middle';c.fillText(label,tx+width/2,ty+size*.82)
+    }
+   }
+   const advancing=r.on?r.t<.66||r.t>.76:r.t<.24||r.t>.34&&r.t<.88
+   if(r.t>.05&&r.t<.94&&advancing){
+    c.translate(x,y);c.rotate(angle)
+    const len=ring+Math.min(w*.104,48*scale)
+    c.beginPath();c.moveTo(ring+2,0);c.lineTo(len,0);c.moveTo(len-7*scale,-5*scale);c.lineTo(len,0);c.lineTo(len-7*scale,5*scale)
+    c.lineWidth=4.5*scale;c.strokeStyle='#fff';c.stroke()
+    c.lineWidth=2.2*scale;c.strokeStyle='#d3122c';c.stroke()
+   }
+   c.restore()
+   return
+  }
   const radius=w<500?11:Math.min(24,Math.max(14,w/87))
   const movingPanel=(r.k==='high'||r.k==='low')&&(r.on?r.t<.36:r.t>.68)
   if(fixed&&fixed.span===1040&&['hook','indicator','stud','reg'].includes(r.k)){
@@ -542,6 +583,15 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
      shot.span=T.MathUtils.lerp(463,210-38*tongue,zoom)
     }
    }
+   if(r?.k==='indy'){
+    const s=r.step.side==='L'?-1:1
+    const pull=r.on?1-ease(r.t,.12,.69):ease(r.t,.33,.88)
+    const close=(!intro||r.on?1:ease(r.t,0,.15))
+    const zoom=r.on?ease(r.t,.55,.76):1-ease(r.t,.22,.4)
+    const distance=T.MathUtils.lerp(225,151,zoom)
+    shot={center:[T.MathUtils.lerp(940,1008,close),T.MathUtils.lerp(368,332,close),s*(151+27*pull+10*(1-zoom))],
+     dir:[-1.42,.39+.18*pull,1.08*s],span:T.MathUtils.lerp(505,distance,close)*Math.max(1,w/h/2.6)}
+   }
    if(r&&intro&&!a&&(r.k==='hook'||handoff))shot=slotView(r,shot,undefined,interactive)
    if(r?.k==='hook'&&a)shot=slotView(r,shot,selected)
    if(upperJoint&&w<=420&&h<200){
@@ -702,6 +752,12 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
     if(o.name==='indicator-lens'){
      m.color.setHex(lamp?0x401b00:0xf3f3ef)
      if(lamp&&!transparent)m.opacity=.72
+    }
+    if(r?.k==='indy'&&(group==='indicator'||fixedSupport)){
+     // Keep the factory lens and radiator fins legible. Only the selected
+     // fixing takes the accent colour on the detached panel.
+     if(m.emissive)m.emissive.setHex(o.parent?.name==='indicator-fixing'?0x8a1808:0)
+     return
     }
     if(lamp&&['indicator-lens','indicator-amber','indicator-reflector'].includes(o.name)){
      if(o.name==='indicator-amber')m.emissive.setRGB(3.2,.98,.03)

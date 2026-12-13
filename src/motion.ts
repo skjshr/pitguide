@@ -13,7 +13,7 @@ import {setTailLoom} from './tail-loom'
 import {poseSeatLock} from './seat-lock'
 
 export const ease=(t:number,a=0,b=1)=>T.MathUtils.smoothstep(t,a,b)
-export const duration=(s:Step,p:Phase)=>s.motion==='mirror'?24:s.motion==='tail-08'?12:s.motion==='rad'?8:Math.max(s.motion==='indicator'?8:6,3+2.25*targets(s,p).length)
+export const duration=(s:Step,p:Phase)=>s.motion==='indy'?10:s.motion==='mirror'?24:s.motion==='tail-08'?12:s.motion==='rad'?8:Math.max(s.motion==='indicator'?8:6,3+2.25*targets(s,p).length)
 // Most fixings are stationary during a step. Share their endpoint
 // records, keeping fractional sibling motions on the regular path.
 type BoltPose=Readonly<{active:boolean,u:number,n:number,hand:boolean,turn?:number,cover?:number}>
@@ -252,11 +252,19 @@ export function pose(model:Model,r:State|null,mode:string,part:string){
   }
   const lamp=id.startsWith('blinker')
   if(r?.k==='indy'){
+   const regulatorSupport=id==='regL'||id==='regulatorBracketL'
    mesh.visible=side===r.step.side&&(lamp||(group==='side'&&!id.startsWith('harness')))
+    ||r.step.side==='L'&&regulatorSupport
    if(!mesh.visible)continue
+   // The lamp fastener shares the left regulator bracket's mounting point.
+   // Keep both support parts fixed at their assembled model transforms.
+   if(regulatorSupport){active.add(id);continue}
    const rest=mesh.userData.panelRest??=mesh.quaternion.clone()
    mesh.quaternion.copy(rest)
    if(lamp){
+    // In the 10 s lamp-only guide, withdraw the screw in 0.4–3.2 s,
+    // pull the lamp and lead in 3.3–8.8 s; install reverses that order:
+    // seat the lamp by 6.9 s, then tighten from 7.0–9.6 s.
     const travel=r.on?1-ease(r.t,.12,.69):ease(r.t,.33,.88)
     const pull=delta(0,0,s*72*travel)
     mesh.position.add(pull)

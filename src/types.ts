@@ -19,4 +19,4 @@ export interface Step {
   motion: string
   side: Side
 }
-export type Guide = Record<Phase, Step[]> & {key:string, name:string}
+export type Guide = Record<Phase, Step[]> & {key:string, name:string, benchAfter?:string, highlightGroup?:string}

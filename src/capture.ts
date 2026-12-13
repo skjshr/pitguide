@@ -84,6 +84,20 @@ export function capture(stage:Awaited<ReturnType<typeof studio>>,gl:HTMLCanvasEl
    text('2　後ろもカウルと一緒に動く',48,642,26,355)
    c.restore()
   }
+  if(!locked&&r.k==='indy'){
+   // Show the wire and shared bracket from the inner face at the same
+   // time as the outer fixing. This inset follows the same animated pose.
+   const left=r.step.side==='L',sign=left?-1:1
+   stage.lock({center:[left?965:1013,343,119*sign],dir:[.28,.24,-sign],span:left?306:206})
+   stage.draw(r,false,false)
+   stage.reset()
+   const x=left?1390:30
+   c.fillStyle='#20242a';c.fillRect(x,144,500,338)
+   c.fillStyle='#e8ecee';c.fillRect(x+3,147,494,270)
+   const sw=gl.height*494/270
+   c.drawImage(gl,(gl.width-sw)/2,0,sw,gl.height,x+3,147,494,270)
+   text(left?'左裏　共締め金具を支える':'右裏　配線を通す位置の例',x+19,461,28,464)
+  }
   // Keep the three header columns disjoint even with fallback CJK fonts.
   text('PIT GUIDE  /  '+vehicle.name+'  /  '+(guide===side?'':guide.name+'  /  ')+phaseText[phase],54,76,37,638)
   text('乗車基準  '+sideText[r.step.side]+'      '+String(index+1).padStart(2,'0')+'  /  '+guide[phase].length,1470,76,36,400)
@@ -92,7 +106,9 @@ export function capture(stage:Awaited<ReturnType<typeof studio>>,gl:HTMLCanvasEl
    c.fillStyle='#ffbd83';c.fillRect(718,39,5,44)
    text('カウルを手で支える　／　配線を張らない',747,75,33,683,'#ffdbb8')
   }
-  if(guide!==side&&!behind&&r.k!=='two'&&!(r.on&&r.k==='three')){
+  if(r.k==='indy'){
+   text('カウル取り外し後　／　'+(r.step.side==='L'?'裏の金具も支える':'電線を引かない'),745,75,32,678,'#ffdbb8')
+  }else if(guide!==side&&!behind&&r.k!=='two'&&!(r.on&&r.k==='three')){
    text('検証用　／　'+(r.step.alert||'現車で適合と作業位置を確認'),745,75,32,678,'#ffdbb8')
   }
   if(!locked&&(behind||(r.list.length>1&&t>.145&&t<.96))){
@@ -124,9 +140,9 @@ export function capture(stage:Awaited<ReturnType<typeof studio>>,gl:HTMLCanvasEl
    :r.k==='lift'?(!head?'左右は片側ずつ。前端の受け位置を現物で確認':sideText[head.side]+'側　'+(r.on?(r.amount('lift',head.side)>.45?'ツメを受けに合わせる。抵抗があれば中止':'前端のはまりを確認して後端を下ろす'):(r.amount('lift',head.side)<.36?'後端だけを持ち上げる。前端はこじらない':'後方へ引き、前端のツメをゴム受けから外す')))
    :r.k==='hook'?(r.on?'前後のフック（図の赤）を受け（図の青）の入口に合わせる':'前後のフック（図の赤）を受け（図の青）から車体後方へ抜く')
    :r.step.alert&&hint===r.step.loc?hint+'　／　'+r.step.alert:hint
-  const prompt=r.k==='both'&&head?jointCue(r)+'　／　'+cue:cue
+  const prompt=r.k==='indy'?jointCue(r)+'　／　'+(r.step.side==='L'?'金具と灯体は共締め。レギュレーター本体のねじには触れない':'通し方が不明な場合や抵抗があれば止める'):r.k==='both'&&head?jointCue(r)+'　／　'+cue:cue
   text(t>(r.k==='both'?.94:.86)?r.step.check:prompt,55,1042,32,1290,'#dfe2e7')
-  const caption=r.k==='reg'||r.k==='indicator'
+  const caption=r.k==='indy'?'形状は推定・配線端子は省略':r.k==='reg'||r.k==='indicator'
    ? !r.on&&head&&couplerMoving(r,head)?'矢印は外殻の動きの例':r.k==='reg'?'金具・配線・ロック形状は推定':'配線経路・ロック形状は推定'
    : '形状・工具・動作量は推定'
   text(caption,1460,1041,29,398,'#bec4cb')
