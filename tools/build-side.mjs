@@ -137,7 +137,8 @@ for(const [file,meta] of modules){
   offline.push(name)
   if(!meta.entryPoint)preload.push('<link rel="modulepreload" href="'+name+'">')
 }
-const page=await readFile(path.join(out,'index.html'),'utf8')
+// Keep the HTML digest and offline cache key identical on LF and CRLF checkouts.
+const page=(await readFile(path.join(out,'index.html'),'utf8')).replaceAll('\r\n','\n')
 assert.ok(page.includes('<script src="bench.js">'))
 await writeFile(path.join(out,'index.html'),page.replace('</head>',preload.join('')+'</head>')
   .replace('<script src="bench.js">','<script type="module" src="bench.js">'))
