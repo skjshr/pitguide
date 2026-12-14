@@ -51,7 +51,12 @@ try {
     await select.selectOption(String(neighbor))
     await seeked(neighbor)
     await page.locator('dialog [data-action="close"]').click()
-    assert.ok(await film.evaluate(v => v.paused && !v.hasAttribute('src')))
+    // HTMLDialogElement queues its close event. The click can resolve before
+    // that task releases the media source, especially during WebGL startup.
+    await page.waitForFunction(() => {
+      const v = document.querySelector('dialog video')
+      return v?.paused && !v.hasAttribute('src')
+    }, null, { timeout: 3000 })
     // Closing a direct movie link starts the deferred renderer. Exercise
     // that transition fully before replacing the document for the next film.
     await page.waitForFunction(() => document.querySelector('#loading')?.hidden ||
