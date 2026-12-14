@@ -109,7 +109,7 @@ export function capture(stage:Awaited<ReturnType<typeof studio>>,gl:HTMLCanvasEl
   }
   // Keep the three header columns disjoint even with fallback CJK fonts.
   text('PIT GUIDE  /  '+vehicle.name+'  /  '+(guide===side?'':guide.name+'  /  ')+phaseText[phase],54,76,37,638)
-  text((guide.key==='rear'?'後輪上  ハガー':'乗車基準  '+sideText[lugs?workingSide:r.step.side])+'      '+String(index+1).padStart(2,'0')+'  /  '+guide[phase].length,1470,76,36,400)
+  text((guide.key==='rear'?'後輪上  ハガー':'乗車基準  '+(r.k==='loomr'||r.k==='looml'&&r.on||r.k==='nose'?'左右':sideText[lugs?workingSide:r.step.side]))+'      '+String(index+1).padStart(2,'0')+'  /  '+guide[phase].length,1470,76,36,400)
   const behind=['indicator','reg','stud','hook'].includes(r.k)
   if(behind||r.k==='two'||(r.on&&r.k==='three')){
    c.fillStyle='#ffbd83';c.fillRect(718,39,5,44)
@@ -131,13 +131,18 @@ export function capture(stage:Awaited<ReturnType<typeof studio>>,gl:HTMLCanvasEl
   const tailWiring=r.k==='tail-09'&&(r.on?t<.27:t>.8)
   const turnPlug=r.k==='tail-02'&&!r.on||r.k==='tail-03'&&r.on&&t>=.71
   const lampCheck=r.k==='tail-02'&&r.on
-  const tool=r.k==='fend-chain'&&r.on&&r.step.clip?.parked===undefined&&!r.step.torque?'手で2本を仮掛け':r.k==='fend-front'&&r.on&&r.step.clip?.parked===undefined&&!r.step.torque?'4本を手で仮掛け':turnPlug?'配線を引かない':lampCheck?'点灯を現車で確認':r.k==='tail-03'&&r.on?'固定ねじ4本　'+r.step.torque:tailWiring?'配線を挟まない':r.k==='fend-rear'&&r.step.clip?.parked===undefined&&!r.step.torque?(r.on?'手で掛ける':'適合工具・現物確認'):r.k==='tail-08'||r.k==='tail-10'?'手作業・現物確認':r.step.torque||r.step.tool
+  const tool=r.k==='sensor'?'本体を手で保持':r.k==='nose'?(r.on&&r.t>.5?r.step.torque||'指定値を確認':r.on?'手で仮掛け':'現物に合う工具'):r.k==='rubber'?'補助者・保護布':r.k==='loomr'||r.k==='looml'?(r.on?'経路記録・新品バンド':'撮影・結束位置の記録'):r.k==='fend-chain'&&r.on&&r.step.clip?.parked===undefined&&!r.step.torque?'手で2本を仮掛け':r.k==='fend-front'&&r.on&&r.step.clip?.parked===undefined&&!r.step.torque?'4本を手で仮掛け':turnPlug?'配線を引かない':lampCheck?'点灯を現車で確認':r.k==='tail-03'&&r.on?'固定ねじ4本　'+r.step.torque:tailWiring?'配線を挟まない':r.k==='fend-rear'&&r.step.clip?.parked===undefined&&!r.step.torque?(r.on?'手で掛ける':'適合工具・現物確認'):r.k==='tail-08'||r.k==='tail-10'?'手作業・現物確認':r.step.torque||r.step.tool
   text(tool,1395,975,36,470,'#ffccc1')
   const head=r.list.find(a=>r.bolt(a).u>0&&r.bolt(a).u<1)
   const live=head&&r.k!=='rad'&&head.kind!=='point'?'【'+(r.list.indexOf(head)+1)+'】 '+sideText[head.side]+' ／ '+head.label+'    '+(head.kind==='nut'?(r.bolt(head).hand?(r.on?'キャップを戻す':'キャップを外す'):r.on?(r.bolt(head).u<.45?'手で掛ける':'規定値で締める'):'ミラーを支えて外す'):r.on&&head.kind==='screw'?(r.bolt(head).u<.72?'手でねじを掛ける':'締め付けを確認'):''):null
   const warning:Record<string,string>={reg:'カウルを支え、配線経路を記録。電線を引かない',indicator:'ロックの向きは現物確認。両方の樹脂ボディを持つ',stud:'ゴム受けを確認。抵抗があれば止める',hook:'上下を一緒に支え、配線が張る前に止める',rad:'ねじ式リベット T3701170 の現物確認。異なる場合は中止',low:'ねじ式のみ。フィンやリベットをこじらない',high:'片側2個ずつ。内板を手で支える',guard:'純正品装着時のみ。エンジンマウントは緩めない',both:'横から底面を確認。車体の下に入らない',two:'フレームねじは上下各1本。パネルを支え続ける'}
   const hint=live&&head?.kind==='rivet'?live+'　／　'+(warning[r.k]||r.step.alert||r.step.loc):r.k==='final'?(t<.5?'右ウインカーの点灯と取り付けを確認':'左ウインカーを確認。ハンドルを切って配線の張りも点検'):r.on?live||r.step.loc:warning[r.k]||live||r.step.loc
-  const cue=turnPlug?jointCue(r)+'　／　ロックの位置と向きは現物で確認。樹脂の本体を持つ'
+  const cue=r.k==='cockpit-check'?jointCue(r)+'　／　光は目印。実際の作動は現車で確認'
+   :r.k==='sensor'?jointCue(r)+'　／　ロックの形は一例。電線を引かない'
+   :r.k==='looml'||r.k==='loomr'?jointCue(r)+'　／　'+(r.k==='loomr'&&r.t<.7?'橙は結束バンドの例。配線を傷つけない':r.k==='looml'&&r.on&&r.t>.51?'元の経路で左右に各1本。締め過ぎない':'接続と保持の区別がつかなければ中止')
+   :r.k==='rubber'?jointCue(r)+'　／　'+(r.on&&r.t<.205?'左右のミラー用ゴムの位置を現車で確認':(r.on?r.t>.32&&r.t<.91:r.t>.1&&r.t<.61)?'赤はライトの突起・青は車体側の受け（位置推定）':'ライトを付けたまま。配線が張る前に止める')
+   :r.k==='nose'?jointCue(r)+'　／　'+(r.on&&r.t<.5?'両側のねじを先に手で掛ける。無理に引き寄せない':'2人でカウルとライトを支える。軸と位置は推定')
+   :turnPlug?jointCue(r)+'　／　ロックの位置と向きは現物で確認。樹脂の本体を持つ'
    :lampCheck?jointCue(r)
    :r.k==='tail-06'||r.k==='tail-07'?jointCue(r)+'　　ツメの形と移動量は模式'
    :r.k==='tail-08'?'左パネル裏　／　'+jointCue(r)+'　　形と角度は模式'
@@ -165,9 +170,9 @@ export function capture(stage:Awaited<ReturnType<typeof studio>>,gl:HTMLCanvasEl
    :r.k==='hook'?(r.on?'前後のフック（図の赤）を受け（図の青）の入口に合わせる':'前後のフック（図の赤）を受け（図の青）から車体後方へ抜く')
    :r.step.alert&&hint===r.step.loc?hint+'　／　'+r.step.alert:hint
   const prompt=r.k==='indy'?jointCue(r)+'　／　'+(r.step.side==='L'?'金具と灯体は共締め。レギュレーター本体のねじには触れない':'通し方が不明な場合や抵抗があれば止める'):r.k==='both'&&head?jointCue(r)+'　／　'+cue:cue
-  const checkAt=r.k==='fend-chain'?.957:turnPlug||lampCheck?.98:r.k==='fend-rear'?.94:r.k==='fend-front'?.962:r.k==='both'?.94:.86
+  const checkAt=r.k==='nose'?.96:r.k==='sensor'||r.k==='looml'||r.k==='rubber'?.947:r.k==='fend-chain'?.957:turnPlug||lampCheck?.98:r.k==='fend-rear'?.94:r.k==='fend-front'?.962:r.k==='both'?.94:.86
   text(t>checkAt?r.step.check:prompt,55,1042,32,1290,'#dfe2e7')
-  const caption=guide.key==='chain'?'位置・向き・経路は推定':guide.key==='rear'?'位置・方向・形状は推定':r.k==='fend-hose'?'継手は接続中・両端は表示省略':turnPlug?'色・ロック・動きは模式':lampCheck?'点灯は例・番号灯は現車確認':r.k==='tail-03'?'外装透過・取付板と位置は推定':r.k==='indy'?'形状は推定・配線端子は省略':r.k==='reg'||r.k==='indicator'
+  const caption=r.k==='sensor'?'色・順・向きは例示':r.k==='loomr'||r.k==='looml'?'位置は推定・配線の先は省略':r.k==='rubber'?'支持の印・手の位置は未指定':guide.key==='chain'?'位置・向き・経路は推定':guide.key==='rear'?'位置・方向・形状は推定':r.k==='fend-hose'?'継手は接続中・両端は表示省略':turnPlug?'色・ロック・動きは模式':lampCheck?'点灯は例・番号灯は現車確認':r.k==='tail-03'?'外装透過・取付板と位置は推定':r.k==='indy'?'形状は推定・配線端子は省略':r.k==='reg'||r.k==='indicator'
    ? !r.on&&head&&couplerMoving(r,head)?'矢印は外殻の動きの例':r.k==='reg'?'金具・配線・ロック形状は推定':'配線経路・ロック形状は推定'
    : '形状・工具・動作量は推定'
   text(caption,1460,1041,29,398,'#bec4cb')

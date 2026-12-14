@@ -28,6 +28,7 @@ const shots:Record<string,Shot>={
  front:{center:[1060,426,0],dir:[.42,.24,1],span:680},
  rear:{center:[379,404,0],dir:[-.35,.39,-1],span:707},
  indy:{center:[1013,336,187],dir:[-1.48,.46,1],span:215},
+ 'cockpit-check':{center:[1110,229,0],dir:[1,.1,.04],span:598},
  final:{center:[1012,339,0],dir:[1,.09,.06],span:627}
 }
 export function focus(s:Step):Shot{

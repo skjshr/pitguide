@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {hoseRelease,setBrakeLink} from './front-hose'
 import {setNoseLoom} from './nose-loom'
+import {tieState} from './nose-retainer'
 import {indicatorLead} from './indicator-lead'
 import {trimPose} from './trim-motion'
 import {setHarnessLeadEnd} from './harness'
@@ -14,7 +15,7 @@ import {setTailLoom} from './tail-loom'
 import {poseSeatLock} from './seat-lock'
 
 export const ease=(t:number,a=0,b=1)=>T.MathUtils.smoothstep(t,a,b)
-export const duration=(s:Step,p:Phase)=>s.clip?s.clip.seconds:alias(s.motion)==='fend-front'?(p==='on'?26:20):s.motion==='fend-hose'?11:alias(s.motion)==='fend-chain'?(p==='on'?21:17):s.motion==='chain-check'?7:s.motion==='indy'?10:s.motion==='mirror'?24:s.motion==='tail-08'?14:s.motion==='tail-07'&&p==='off'?13:s.motion==='rad'?8:Math.max(s.motion==='indicator'?8:6,3+2.25*targets(s,p).length)
+export const duration=(s:Step,p:Phase)=>s.clip?s.clip.seconds:alias(s.motion)==='fend-front'?(p==='on'?26:20):s.motion==='nose'?(p==='on'?19:14):s.motion==='sensor'?14:s.motion==='loomr'||s.motion==='looml'&&p==='on'?16:s.motion==='looml'||s.motion==='rubber'?10:s.motion==='fend-hose'?11:alias(s.motion)==='fend-chain'?(p==='on'?21:17):s.motion==='chain-check'?7:s.motion==='indy'?10:s.motion==='mirror'?24:s.motion==='tail-08'?14:s.motion==='tail-07'&&p==='off'?13:s.motion==='rad'?8:Math.max(s.motion==='indicator'?8:6,3+2.25*targets(s,p).length)
 // Most fixings are stationary during a step. Share their endpoint
 // records, keeping fractional sibling motions on the regular path.
 type BoltPose=Readonly<{active:boolean,u:number,n:number,hand:boolean,turn?:number,cover?:number}>
@@ -94,6 +95,12 @@ export function state(steps:Step[],phase:Phase,i:number,t:number){
    [{from:.13,to:.35},{from:.35,to:.74}][index]
   if(list[index].kind==='point')return
   if(k==='mirror')return mirrorSlot(on,index,false)
+  if(k==='nose'){
+   // Cross the bike while the camera is wide. After both threads catch,
+   // start the torque pass from the side we are already looking at.
+   const from=on?(t<.50?.06+.25*index:.52+.25*(1-index)):.105+.463*index
+   return {from,to:from+(on?.164:.318)}
+  }
   if(hanger){
    if(list[index].kind==='coupler')return {from:.82,to:.99}
    const width=(.71-start)/(list.length-1)
@@ -158,6 +165,10 @@ export function state(steps:Step[],phase:Phase,i:number,t:number){
    if(m==='tail-08')n=on?stroke(.025,.43):ease(t,.82,.98)
    if(m==='fend-chain')n=on?ease(t,.035,.294):ease(t,.665,.96)
    if(m==='fend-front'&&on)n=ease(t,.05,.257)
+   // Pause clear of the seats. Check the leads before carrying away and
+   // allow time to line up the four locators on the way back in.
+   if(m==='rubber')n=on?.83*ease(t,.08,.46)+.17*ease(t,.65,.90)
+                      :.17*ease(t,.16,.39)+.83*ease(t,.55,.91)
    if(m==='mirror'){
     const local=t-mirrorStart(side)
     n=on?ease(local,.012,.085):ease(local,.406,.469)
@@ -209,6 +220,14 @@ export function state(steps:Step[],phase:Phase,i:number,t:number){
    const turn=on?1-ease(nut,.55,.85):ease(nut,.16,.48)
    const n=turn*.18+.82*(on?1-ease(nut,.07,.38):ease(nut,.54,.88))
    return {active,u:hand?cap:nut,n,hand,turn,cover}
+  }
+  if(active&&k==='nose'){
+   const {from,to}=segment(serial(a))!
+   const u=T.MathUtils.clamp((t-from)/(to-from),0,1)
+   const hand=on&&t<.5
+   const n=on?hand?1-.88*ease(u,.07,.9):.12*(1-ease(u,.19,.79)):
+    .31*ease(u,.18,.65)+.69*ease(u,.65,.91)
+   return {active,u,n,hand}
   }
   if(active&&k==='fend-chain'){
    const {from,to}=segment(serial(a))!
@@ -308,6 +327,10 @@ export function chainTravel(n:number,on:boolean){
  const out=ease(n,on?.78:.72,1)
  return delta(-187*slide-26*clear,-111*clear,-72*out)
 }
+export function cockpitTravel(n:number){
+ // The short axial stroke seats the lamp. Carry height is illustrative.
+ return delta(210*n,-15*ease(n,.32,.96),0)
+}
 export function frontTravel(n:number){
  // Model-space clearance illustration with wheel already out. Travel is
  // not a measured extraction vector. The movement eases off the mounts
@@ -324,6 +347,21 @@ export function pose(model:Model,r:State|null,mode:string,part:string){
   const side=id.endsWith('L')?'L':'R',s=side==='L'?-1:1
   mesh.position.copy(home)
   mesh.visible=true
+  if(!r&&['nose','lampBack','noseStay'].includes(part)&&(mode==='solo'||mode==='explode')){
+   const exploded=mode==='explode'
+   const stay=['noseStay','lampSeats','mirrorPads'].includes(id)
+   const lamp=id==='lampBack'||id==='lampPins'
+   const fastener=id.startsWith('ex-nose-')&&group==='fastener'
+   if(part==='nose'){
+    mesh.visible=group==='nose'||id==='frontMask'||exploded&&(stay||fastener)
+    if(exploded&&fastener)mesh.position.z+=s*58
+    if(exploded&&stay)mesh.position.add(delta(-89,12,0))
+   }else{
+    mesh.visible=part==='lampBack'?lamp||exploded&&stay:stay||exploded&&lamp
+    if(exploded&&lamp)mesh.position.add(delta(58,0,0))
+   }
+   continue
+  }
   if(!r&&part==='front'&&(mode==='solo'||mode==='explode')){
    const link=hardware.get(id)
    const bolt=link?.motion==='fend-front'&&group==='fastener'
@@ -345,12 +383,10 @@ export function pose(model:Model,r:State|null,mode:string,part:string){
   // On the bench the cowl is already off the bike. Use the same panel
   // geometry at its local origin and keep the frame loom on the vehicle.
   if(id.startsWith('noseWire')){
-   // The installation guide collects both retainers in its left-side step.
-   mesh.visible=!!r&&(['sensor','loomr','looml'].includes(r.k))&&(r.k==='sensor'?s>0:r.on||((r.k==='loomr')===(s>0)))
+   mesh.visible=!!r&&(r.k==='sensor'?s>0:r.k==='loomr'||r.k==='looml'&&(r.on||s<0))
    if(mesh.visible&&r){
-    const both=r.on&&r.k==='looml'
-    const release=both?1-(s<0?ease(r.t,.1,.46):ease(r.t,.48,.85)):am(r.on?'looml':s>0?'loomr':'looml',r.on?'L':side)
-    setNoseLoom(mesh,s,am('sensor'),release)
+    const tie=tieState(r.k,r.on,r.t,s)
+    setNoseLoom(mesh,s,am('sensor'),tie.release,r.k==='sensor'?r:undefined,tie.open)
     active.add(id)
    }
    continue
@@ -464,7 +500,7 @@ export function pose(model:Model,r:State|null,mode:string,part:string){
     const chain=a.motion==='fend-chain'
     const rear=a.motion==='fend-rear'
     const guard=a.motion==='fend-front'
-    const progress=guard?n:chain?Math.min(1,n*22/20):rear?(n<=.08?4.5*n:.36+.64*ease(n,.08,16/47)):r.on&&current&&r.k==='both'?n:r.on?1-.86*ease(u,.06,.67)-.14*ease(u,.75,.94):ease(u,.1,.75)
+    const progress=a.motion==='nose'?Math.min(1,n/.31):guard?n:chain?Math.min(1,n*22/20):rear?(n<=.08?4.5*n:.36+.64*ease(n,.08,16/47)):r.on&&current&&r.k==='both'?n:r.on?1-.86*ease(u,.06,.67)-.14*ease(u,.75,.94):ease(u,.1,.75)
     mesh.quaternion.copy(orientation)
     if(a.kind==='rivet'||a.kind==='terminal'){
      const pin=mesh.getObjectByName('pin')
@@ -480,8 +516,8 @@ export function pose(model:Model,r:State|null,mode:string,part:string){
     if(current&&!hand&&u>0&&u<1&&(a.kind==='screw'||a.kind==='rivet')){
      tool.visible=true
      const rivet=a.kind==='rivet'
-     const approach=r.k==='both'||rear||chain||guard?0:rivet&&r.on?.42:r.on?.48:0
-     const leave=guard&&!r.on?.65:chain&&!r.on?.795:rear&&!r.on?.67:rivet&&!r.on?.36:.87
+     const approach=r.k==='both'||r.k==='nose'||rear||chain||guard?0:rivet&&r.on?.42:r.on?.48:0
+     const leave=r.k==='nose'&&!r.on?.65:guard&&!r.on?.65:chain&&!r.on?.795:rear&&!r.on?.67:rivet&&!r.on?.36:.87
      const away=1-ease(u,approach,approach+.115)+ease(u,leave,leave+.12)
      tool.visible=away<.999
      tool.position.copy(mesh.position).addScaledVector(axis,(chain?3:55)*away+(rivet?3*ease(n,0,.37):0))
@@ -489,6 +525,12 @@ export function pose(model:Model,r:State|null,mode:string,part:string){
      if(rivet)tool.rotateZ(ease(n,0,.37)*Math.PI*3)
     }
     mesh.visible=n<.999||current&&!guard&&!rear&&!chain
+    if(a.motion==='nose'){
+     const visibility=!current?1:!r.on?1-ease(u,.91,.998):hand?ease(u,0,.07):1
+     mesh.visible=mesh.visible&&visibility>0
+     mesh.userData.chainVisibility=visibility
+     if(!mesh.visible)tool.visible=false
+    }
     if(chain){
      // The short axial gap beside the tyre rules out a long outward
      // slide. Fade only after the tip has fully cleared the mounting ear.
@@ -553,7 +595,7 @@ export function pose(model:Model,r:State|null,mode:string,part:string){
      if(track.active)active.add(id)
     }
    }
-   if(group==='nose'||['headlight','ramAir','frontMask'].includes(id)){m='rubber';d=delta(210,-15,0).multiplyScalar(am(m))}
+   if(group==='nose'||['headlight','ramAir','frontMask'].includes(id)){m='rubber';d=cockpitTravel(am(m))}
    if(id==='tailLamp'||id.startsWith('rearSignal')){m='tail-03';d=delta(-78,52,0).multiplyScalar(am(m))}
    if(['front','rear','chain'].includes(group)){
     m='fend-'+group

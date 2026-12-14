@@ -1,3 +1,4 @@
+import {nosePairStroke} from './nose-loom'
 import {rearCheck} from './rear-check'
 import * as T from 'three'
 import {anchors,sideText} from './catalog/vehicle'
@@ -113,6 +114,25 @@ export function hookGuide(c:CanvasRenderingContext2D,project:(p:T.Vector3)=>numb
 // fasteners. Looking straight up at this joint would collapse the screw axes.
 export const underAngle:Point=[0,-1,.45]
 export function jointCue(r:State){
+ if(r.k==='cockpit-check')return r.t<.48?'ライトの作動を確認':r.t<.84?'ホーンの応答を確認':'異常時は走行しない'
+ if(r.k==='sensor'){
+  if(r.t>.93)return r.on?'両方のロックを確認':'2対の分離を確認'
+  const index=r.t<.495?0:1
+  const {u}=nosePairStroke(r.on,r.t,index)
+  const action=r.on?u<.12?'向きを合わせる':u<.8?'差し込む':'ロック確認'
+   :u<.26?'ロック確認':u<.84?'本体を抜く':'分離を確認'
+  return (index?'黄・ライト':'青・気圧')+'　'+action
+ }
+ if(r.k==='loomr')return r.t<.31?'左の結束を外す':r.t<.7?'右の結束を外す':'右・構造不明なら中止'
+ if(r.k==='looml')return r.on?r.t<.26?'左・経路を戻す':r.t<.51?'右・経路を戻す':r.t<.739?'左・新品のバンド':'右・新品のバンド':'左・ホーン線も確認'
+ if(r.k==='rubber')return r.on?
+  (r.t<.14?'左右のゴムを確認':r.t<.55?'2人で支えて合わせる':r.t<.9?'4か所を穴に合わせる':'ねじ固定まで支える'):
+  (r.t<.39?'2人で支えて前方へ':r.t<.55?'4か所と配線を確認':'2人で支持を続ける')
+ if(r.k==='nose'){
+  const i=r.list.findIndex(a=>r.bolt(a).u>0&&r.bolt(a).u<1)
+  if(i<0)return r.t>.94?(r.on?'両側の締結を確認':'2人で保持を続ける'):'2人で支える'
+  return (i===0?'① 右':'② 左')+(r.on?(r.t<.5?' 手で仮掛け':' 規定値で締結'):' ねじを外す')
+ }
  if(r.k==='chain-check')return '赤が対象・青は残す'
  if(r.k==='fend-chain'){
   const i=r.list.findIndex(a=>{const u=r.bolt(a).u;return u>0&&u<1})

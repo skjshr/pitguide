@@ -16,7 +16,7 @@ import {mirrorMount} from './exterior'
 import {lockTiming} from './seat-lock'
 import {hoseCentre,hoseRelease} from './front-hose'
 import {frontShot} from './front-shot'
-import {pose,marker,frontTravel,ease,couplerMoving,whole,focus,infillTravel,chainTravel,huggerTravel,type Shot,type State} from './motion'
+import {pose,marker,cockpitTravel,frontTravel,ease,couplerMoving,whole,focus,infillTravel,chainTravel,huggerTravel,type Shot,type State} from './motion'
 import type {Point} from './types'
 import type {Part} from './catalog/parts'
 
@@ -384,6 +384,41 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
    c.lineCap='round';c.lineJoin='round';c.strokeStyle='#fff';c.lineWidth=7;c.stroke()
    c.strokeStyle='#bb132d';c.lineWidth=3.5;c.stroke();c.restore()
   }
+  if(r.k==='rubber'){
+   const n=r.amount('rubber')
+   if(r.on&&r.t<.215&&!fixed){
+    const size=T.MathUtils.clamp(w*.045,16,51)
+    c.save()
+    c.globalAlpha=1-ease(r.t,.13,.215)
+    for(const sign of [-1,1]){
+     const [mx,my]=project(pos(...mirrorMount(sign).center))
+     c.beginPath();c.arc(mx,my,size,0,Math.PI*2)
+     c.strokeStyle='#fff';c.lineWidth=size*.17;c.stroke()
+     c.strokeStyle='#c72517';c.lineWidth=size*.08;c.stroke()
+    }
+    c.restore()
+   }
+   const [x,y]=project(pos(1062,304,0).add(cockpitTravel(n)))
+   // One shared handling reminder follows the assembly, without marking
+   // speculative contact points on the lens, shell or loom.
+   const s=T.MathUtils.clamp(Math.min(w*.075,h*.13),22,68)
+   if(x>0&&x<w&&y>-s&&y<h+s){
+    c.save()
+    c.translate(T.MathUtils.clamp(x,1.56*s,w-1.56*s),T.MathUtils.clamp(y+.71*s,s,h-.85*s))
+    c.beginPath();c.roundRect(-1.45*s,-s*.48,2.9*s,.96*s,s*.21)
+    c.fillStyle='rgba(20,24,29,.94)';c.fill()
+    c.strokeStyle='#fff';c.lineWidth=Math.max(1,s*.035);c.stroke()
+    drawSupport(c,-.99*s,-.33*s,s,'R')
+    drawSupport(c,.99*s,-.33*s,s,'L')
+    c.textAlign='center';c.textBaseline='middle';c.fillStyle='#fff'
+    c.font='700 '+Math.round(.52*s)+'px system-ui,sans-serif'
+    c.fillText('2人',0,0)
+    c.restore()
+   }
+   const moving=r.on?(r.t>.08&&r.t<.46||r.t>.65&&r.t<.9):(r.t>.16&&r.t<.39||r.t>.55&&r.t<.91)
+   if(moving)travelArrow(pos(1181,228,0),cockpitTravel)
+   return
+  }
   // The panel has its own chapter with no selectable screw targets.
   // Track its movement directly, clear of the supporting-hand reminder.
   if(front&&movingPanel){
@@ -418,6 +453,12 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
     travelArrow(r.k==='low'?pos(910,610,0):pos(1010,360,sign*88),
      time=>infillTravel(r.k,T.MathUtils.clamp(time,0,1),sign))
     return
+   }
+   if(r.k==='nose'){
+    if(selected>=0&&selected!==index)return
+    if(selected<0&&Math.abs(cam.position.z-control.target.z)>1400&&
+      (cam.position.z>control.target.z)!==(a.side==='R'))return
+    if(!r.on&&r.bolt(a).n===1&&selected<0)return
    }
    if(chain){
     if(selected>=0&&index!==selected)return
@@ -677,7 +718,9 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
   const lockFocus=r?.k==='tail-08'&&!fixed?(a?Number(a.motion==='tail-08'):lockTiming(r.t,r.on).focus):0
   const showLugs=r&&(r.k==='tail-06'||r.k==='tail-07'||r.k==='tail-08'&&r.on&&r.t<.54)
   const lugSide=showLugs?(a??r.list.find((_,i)=>r.t<=r.segment(i)!.to)??r.list[r.list.length-1])?.side:undefined
-  const lampFocus=!fixed&&r?(r.k==='tail-10'?1:r.k==='tail-09'?r.on?1-ease(r.t,.145,.27):ease(r.t,.8,1):0):0
+  const locatorFocus=r?.k==='rubber'&&!fixed&&!manual&&intro?
+  r.on?ease(r.t,.29,.465)*(1-ease(r.t,.841,.971)):ease(r.t,.03,.19)*(1-ease(r.t,.5,.665)):0
+ const lampFocus=!fixed&&r?(r.k==='tail-10'?1:r.k==='tail-09'?r.on?1-ease(r.t,.145,.27):ease(r.t,.8,1):0):0
   if(fixed)look(fixed)
   else if(!manual){
    let shot=r?focus(r.step):whole
@@ -762,6 +805,18 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
     const close=new T.Vector3(point.x/mm+260,533-point.y/mm,point.z/mm)
     shot={center:new T.Vector3(...shot.center).lerp(close,zoom).toArray(),span:T.MathUtils.lerp(shot.span,137,zoom),dir:shot.dir}
    }
+   if(r?.k==='nose'&&!a&&intro){
+    const t=r.t
+    const left=r.on?ease(t,.222,.31)*(1-ease(t,.684,.77)):ease(t,.422,.568)
+    const sign=1-2*left
+    const handover=Math.sin(left*Math.PI)
+    const zoom=ease(t,0,.122)*(1-ease(t,.892,1))*(1-.98*handover)
+    const anchor=r.list[left<.5?0:1].position
+    const centre=new T.Vector3(...anchor)
+    centre.z+=sign*9
+    shot={center:new T.Vector3(925,242,0).lerp(centre,zoom).toArray(),
+     span:T.MathUtils.lerp(548,137,zoom),dir:[-.56,.45+.75*handover,sign]}
+   }
    if(r?.k==='mirror'&&!a){
     // Keep both caps and nuts in one underside shot. Pull back for the lift.
     const sign=r.t<.5?1:-1
@@ -774,7 +829,7 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
     shot={center:new T.Vector3(...shot.center).lerp(target,zoom).toArray(),span:T.MathUtils.lerp(shot.span,81,zoom),
      dir:vec(shot.dir).normalize().lerp(view,zoom).add(through).normalize().toArray()}
    }
-   if(r&&intro&&!a&&r.k!=='rad'&&r.k!=='mirror'&&r.k!=='fend-chain'&&r.k!=='fend-front'){
+   if(r&&intro&&!a&&r.k!=='rad'&&r.k!=='nose'&&r.k!=='mirror'&&r.k!=='fend-chain'&&r.k!=='fend-front'){
     // The interactive guide already opens on the seat. Move continuously
     // from that view into the first fixing, including during a paused seek.
     const first=interactive&&r.k==='seat'&&!r.on?r.segment(0):undefined
@@ -841,8 +896,36 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
      shot.span=T.MathUtils.lerp(65,931,detach)
     }
    }
-   if(r?.k==='looml'&&r.on&&!a){
-    shot={center:[1024,254,0],dir:[-.89,1,.08],span:291}
+   if(r?.k==='rubber'&&r.on&&intro){
+    const pad=1-ease(r.t,.128,.29)
+    shot={center:new T.Vector3(...shot.center).lerp(new T.Vector3(1070,148,0),pad).toArray(),
+     dir:vec(shot.dir).lerp(new T.Vector3(.37,1,.07).normalize(),pad).normalize().toArray(),
+     span:T.MathUtils.lerp(shot.span,322,pad)}
+   }
+   if(locatorFocus&&r){
+    const mid=1048+Math.min(27,105*r.amount('rubber'))
+    shot={center:new T.Vector3(...shot.center).lerp(new T.Vector3(mid,224,0),locatorFocus).toArray(),
+     dir:vec(shot.dir).lerp(new T.Vector3(-1,.39,.67).normalize(),locatorFocus).normalize().toArray(),
+     span:T.MathUtils.lerp(shot.span,282,locatorFocus)}
+   }
+   if(r?.k==='sensor'&&intro&&!a){
+    // Keep the paired sockets in view during the handoff between leads.
+    const lamp=ease(r.t,.435,.54)
+    const near=ease(r.t,.025,.125)*(1-ease(r.t,.835,.965))
+    const close=near*(1-.85*Math.sin(lamp*Math.PI))
+    shot={center:[1113+(-9+16*lamp)*close,233+(3-6*lamp)*close,31+(14-28*lamp)*close],
+      dir:[.13,.68,1],span:139-56*close}
+   }
+   if(r?.k==='loomr'&&!a||r?.k==='looml'&&r.on&&!a){
+    const t=r.t
+    const right=r.on?ease(t,.225,.3)*(1-ease(t,.481,.555))+ease(t,.712,.777):ease(t,.30,.426)
+    const spread=Math.sin(right*Math.PI)
+    const zoom=intro?ease(t,.01,.089)*(1-ease(t,.927,1))*(1-spread):0
+    shot={center:[1012-11*zoom,252+6*zoom,zoom*(right*2-1)*89],
+     dir:[-.86,1,.22*(right*2-1)],span:286-211*zoom}
+   }
+   if(r?.k==='looml'&&!r.on&&!a){
+    shot={center:[1016,250,-69],dir:[-.78,1,-.22],span:142}
    }
    if(r?.k==='seat'&&!a){
     // Show the gap above the subframe after withdrawal, keeping both
@@ -963,7 +1046,9 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
     ||loomWork&&!active.has(id)||(r?.k==='three'||r?.k==='trim'||r?.k==='lift'||upperJoint)&&['cockpit','frontSuspension'].includes(mesh.userData.slot||id)
     ||(r?.k==='three'||upperJoint||r?.k==='lift')&&(group==='nose'||id==='frontMask')
     ||(upperJoint||r?.k==='three'||r?.k==='lift')&&/^(upper|backing)/.test(id)
-   const transparent=tailFade>0||!opaque&&(obstruction||ghost||inside&&!localPlug||(flip&&!!r&&group==='frame')||r?.k==='battery'&&group==='tail'||(r&&['low','high','rad'].includes(r.k)&&group==='frame')||r?.k==='seat'&&id==='passenger')
+   const mirrorCheck=r?.k==='rubber'&&r.on&&intro&&!manual&&!fixed&&(group==='nose'||id==='frontMask')?1-ease(r.t,.124,.23):0
+   const showJoint=locatorFocus>0&&!['lampPins','lampSeats','lampBack'].includes(id)
+   const transparent=mirrorCheck>0||showJoint||tailFade>0||!opaque&&(obstruction||ghost||inside&&!localPlug||(flip&&!!r&&group==='frame')||r?.k==='battery'&&group==='tail'||(r&&['low','high','rad'].includes(r.k)&&group==='frame')||r?.k==='seat'&&id==='passenger')
    if(steady){
     if(painted.get(mesh)===focusPiece)continue
     painted.set(mesh,focusPiece)
@@ -985,7 +1070,7 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
     // The opaque shader forces fragment alpha to one. Re-select the
     // program at each transition, even if the mesh was off screen before.
     const archFade=chainWork&&o.name==='chain-arch'&&!manual
-    const screwAlpha=mesh.userData.chainVisibility??1
+    const screwAlpha=(mesh.userData.chainVisibility??1)*(o.userData.tieVisibility??1)
     const alpha=!!transparent||m.userData.transparent||archFade||screwAlpha<1
     m.opacity*=screwAlpha
     if(chainDetail&&transparent&&obstruction&&!ghost){
@@ -999,9 +1084,22 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
      const context=r?.k==='fend-rear'?ease((cam.right-cam.left)/cam.zoom/mm,285,540):1
      m.opacity=group==='chain'?.13:.018*context
     }
+    if(mirrorCheck)m.opacity=T.MathUtils.lerp(m.opacity,.035,mirrorCheck)
+    if(showJoint)m.opacity=T.MathUtils.lerp(m.opacity,id==='noseStay'?.31:.011,locatorFocus)
     if(m.transparent!==alpha){m.transparent=alpha;m.needsUpdate=true}
     m.depthWrite=transparent||archFade?false:m.userData.depthWrite
     m.clippingPlanes=cut?[clip]:null
+    if(id==='mirrorPads'&&m.emissive){
+     const mark=r?.k==='rubber'&&r.on?1-ease(r.t,.126,.23):0
+     m.emissive.setRGB(.88*mark,.21*mark,.01*mark)
+     return
+    }
+    if((id==='lampPins'||id==='lampSeats')&&m.emissive){
+     const active=r?.k==='rubber'
+     m.color.setHex(id==='lampPins'?active?0xff5334:0x33363b:active?0x14aac7:0x17181a)
+     m.emissive.setHex(!active?0:id==='lampPins'?0xaa2208:0x00475e)
+     return
+    }
     if(lugSide&&id==='tailTongue'+lugSide&&m.emissive){
      m.emissive.setHex(o.name.includes('locating tongue')?0xc72906:0x441305)
      return
@@ -1076,8 +1174,14 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
      else m.emissive.setRGB(1,.27,0)
      return
     }
+    if(r?.k==='cockpit-check'&&o.name.startsWith('headlight silvered reflector sector')&&m.emissive){
+     // Inspection cue only. No beam pattern or left/right circuit assigned.
+     const glow=1.34*ease(r.t,.05,.17)*(1-ease(r.t,.37,.47))
+     m.emissive.setRGB(glow,glow*.81,glow*.55)
+     return
+    }
     if(loomWork&&active.has(id)){
-     m.emissive?.setHex(o.name==='nose-loom-estimated-retainer'?0x913106:0)
+     m.emissive?.setHex(o.name.startsWith('nose-loom-strap')?0xb23800:o.name==='horn-lead-schematic'?0xa66000:o.name==='nose-loom-saddle'?0x145963:0)
      return
     }
     if(r?.k==='chain-check'&&o.name.startsWith('rubbing-')&&m.emissive){

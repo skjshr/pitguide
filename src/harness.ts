@@ -61,7 +61,7 @@ function serviceLoop(start:T.Vector3,end:T.Vector3,side:number) {
 // Update an existing TubeGeometry in place. TubeGeometry allocates new
 // vertex/index buffers every time a lead moves; here the topology and UVs are
 // fixed, so only its sampled tube surface changes.
-function updateTube(mesh:T.Mesh,curve:T.CatmullRomCurve3,radius:number,segments=24,radial=7){
+export function updateTube(mesh:T.Mesh,curve:T.CatmullRomCurve3,radius:number,segments=24,radial=7){
  const old=mesh.geometry as T.BufferGeometry
  if(!old.getAttribute('position')||!old.getAttribute('normal')){
   old.dispose()
