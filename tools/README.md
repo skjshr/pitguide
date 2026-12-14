@@ -75,6 +75,19 @@ npm run reconstruct -- --target movies --all-guides --dry-run
 
 サイドの動画は `render/procedure/`、他の動画は `render/guides/<キー>/` に分かれます。工程一覧画像はそれぞれ `.local/qa/movie/` と `.local/qa/guide-films/<キー>/` に保存します。合否は各工程の開始・中間・終了と、接触や切り替えの瞬間を目視で判断します。検証用動画は自動公開されません。
 
+前ウインカーの一連作業（`indicator`）は、乗車姿勢から見た左右で金具の扱いが異なります。`reconstruct -- --target movies --guides indicator` は右と左を順に処理し、`render/guides/indicator/sides/R/` と `sides/L/` に動画と章情報を分けます。灯体単体の `lamp` は左右を個別の章に持つため側の指定は不要です。
+
+個別に出力するときはローカルプレビューの起動後に `--side R` または `--side L` で選びます。次の例はカウルの着脱を再出力せず、灯体を扱う章だけを確認します。
+
+```powershell
+foreach ($side in 'R','L') {
+  foreach ($phase in 'off','on') {
+    node tools/render.mjs --guide indicator --side $side --phase $phase --chapter "indicator-$phase-indy"
+    if ($LASTEXITCODE) { throw "Indicator render failed for $side $phase" }
+  }
+}
+```
+
 `--guide` に [コース表](../docs/exterior-coverage.md) のキーを指定します。出力は `render/guides/<キー>/` に分け、主手順と混ぜません。工程単体はその下の `clips/<off または on>/<工程ID>/` に保存します。補助ガイドの未確認箇所は現車での作業前に照合してください。キーの指定がない場合はサイド・アンダーの脱着を選びます。
 
 ```powershell
