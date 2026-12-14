@@ -8,7 +8,7 @@ const {courses,steps}=JSON.parse(await readFile('vehicles/daytona-675r-2014/proc
 const courseKey=process.env.PITGUIDE_ALERT_GUIDE??'side'
 assert.ok(['side','tail'].includes(courseKey))
 const guide=courses.find(g=>g.key===courseKey)
-if(courseKey==='tail')url.searchParams.set('guide',courseKey)
+if(courseKey==='tail')url.searchParams.set('course',courseKey)
 const out='.local/qa/alerts/'+courseKey
 await mkdir(out,{recursive:true})
 const browser=await chromium.launch({channel:'chromium',headless:true})
