@@ -687,5 +687,27 @@
     "pieces": [],
     "note": "ロック部品図18番。左外筒受けの候補。図の名称だけでは実車の取付位置を特定できません。",
     "source": "https://oem.jcsmotorcycles.com.au/partFinder/fiche/triumph/0/daytona-675r-from-564948/ignition-switch-lockset"
+  },
+  {
+    "number": "T3330727",
+    "name": "チェーンガードの固定ねじ M6×20",
+    "guide": "chain",
+    "side": "L",
+    "pieces": ["ex-fend-chain-L-0","ex-fend-chain-L-1"],
+    "note": "Rear Swingarm図の合計3本のうち、長いガードの2本を表示。残る1本は擦れ止め用です。頭の形と工具の適合は現車で確認してください。",
+    "source": "https://www.adeptpowersports.com/oem-parts/0000-triumph-daytona-675r-from-vin-564948-rear-swingarm-2-assembly.html",
+    "vinFrom": 564948
+  },
+  {
+    "number": "T2050400",
+    "name": "チェーンガード",
+    "guide": "chain",
+    "side": "L",
+    "pieces": [
+      "chainL"
+    ],
+    "note": "2014 Daytona 675R VIN 564948以降のRear Swingarm図 item 7、数量1。2013年675Rから外した中古品の8方向写真を形状照合に使用。前後の脚にねじ各1本。短いチェーン擦れ止め（T2050410）は車体に残す。現物のねじ位置・向きは未確認。",
+    "source": "https://www.adeptpowersports.com/oem-parts/0000-triumph-daytona-675r-from-vin-564948-rear-swingarm-2-assembly.html",
+    "vinFrom": 564948
   }
 ]
