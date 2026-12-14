@@ -139,27 +139,22 @@ try {
     index.sheets.push(await makeContactSheet(group, files, 3, 4))
   }
 
-  if (parsedUrl.searchParams.get('guide') === 'rear') {
-    const group = 'solo-rear'
+  const guardKey = parsedUrl.searchParams.get('guide')
+  const guard = new Map([
+    ['rear', {center:[420,369,0],span:305}],
+    ['chain',{center:[345,447,-75],span:430}],
+    ['front',{center:[1113,409,0],span:389}],
+  ]).get(guardKey)
+  if (guard) {
+    const group = 'solo-'+guardKey
     await mkdir(path.join(out, group), {recursive:true})
     const files = []
-    const camera = {center:[420,369,0],span:305}
-    for (const [key, dir] of [...views, ['outer-face',[.23,1,.28]], ['inner-face',[-.23,-1,-.28]]]) {
-      files.push(await captureView(group, key, dir, 'solo', 'rear', camera))
+    const normal = guardKey==='front'?[.45,1,.51]:[.23,1,.28]
+    for (const [key, dir] of [...views, ['outer-face',normal], ['inner-face',normal.map(x=>-x)]]) {
+      files.push(await captureView(group, key, dir, 'solo', guardKey, guard))
     }
-    files.push(await captureView(group, 'fasteners', [.29,.76,-1], 'explode', 'rear', camera))
-    index.views[group] = files.map(relative)
-    index.sheets.push(await makeContactSheet(group, files, 3, 5))
-  }
-  if (parsedUrl.searchParams.get('guide') === 'chain') {
-    const group = 'solo-chain'
-    await mkdir(path.join(out, group), {recursive:true})
-    const files = []
-    const camera = {center:[345,447,-75],span:430}
-    for (const [key, dir] of [...views, ['outer-face',[.23,1,.28]], ['inner-face',[-.23,-1,-.28]]]) {
-      files.push(await captureView(group, key, dir, 'solo', 'chain', camera))
-    }
-    files.push(await captureView(group, 'fasteners', [.29,.76,-1], 'explode', 'chain', camera))
+    const fasteners = guardKey==='front'?[.82,.51,.77]:[.29,.76,-1]
+    files.push(await captureView(group, 'fasteners', fasteners, 'explode', guardKey, guard))
     index.views[group] = files.map(relative)
     index.sheets.push(await makeContactSheet(group, files, 3, 5))
   }

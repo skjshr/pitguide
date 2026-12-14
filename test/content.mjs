@@ -23,7 +23,8 @@ const fairings=guides.find(g=>g.key==='side')
 const tail=guides.find(g=>g.key==='tail')
 const rear=guides.find(guide=>guide.key==='rear')
 const chain=guides.find(guide=>guide.key==='chain')
-for(const id of [...fairings.off,...fairings.on,...tail.off,...tail.on,...rear.off,...rear.on,...chain.off,...chain.on]){
+const front=guides.find(guide=>guide.key==='front')
+for(const id of [...fairings.off,...fairings.on,...tail.off,...tail.on,...rear.off,...rear.on,...chain.off,...chain.on,...front.off,...front.on]){
   const alert=records.get(id)?.alert
   assert.ok(alert&&alert.length<=12,id+' needs a short first-screen warning')
 }

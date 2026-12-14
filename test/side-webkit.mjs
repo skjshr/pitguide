@@ -19,6 +19,8 @@ try {
     { guide: 'rear', phase: 'on', id: 'rear-on-fend-rear-hole' },
     { guide: 'chain', phase: 'off', id: 'chain-off-clear' },
     { guide: 'chain', phase: 'on', id: 'chain-on-fend-chain-hole' },
+    { guide: 'front', phase: 'off', id: 'front-off-fend-front' },
+    { guide: 'front', phase: 'on', id: 'front-on-fend-front-hole' },
   ]
   for (const { guide, phase, id } of cases) {
     const url = new URL(base)

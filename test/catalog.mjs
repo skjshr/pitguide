@@ -43,7 +43,7 @@ assert.deepEqual(motions(side.on), [
 // side-guide expansion and per-side installation breakdown.
 const expectedCounts = {
   side: [19, 20], nose: [26, 26], tail: [12, 12], screen: [2, 2], trim: [4, 5], rad: [7, 7],
-  lamp: [2, 2], indicator: [20, 21], front: [2, 1], rear: [3, 4], chain: [3, 4], all: [36, 35],
+  lamp: [2, 2], indicator: [20, 21], front: [4, 4], rear: [3, 4], chain: [3, 4], all: [36, 35],
 }
 assert.deepEqual(Object.fromEntries(guides.map(g => [g.key, [g.off.length, g.on.length]])), expectedCounts)
 
@@ -76,6 +76,11 @@ assert.match(leftLampInstall, /座り|着座|収ま/)
 // The standalone front-fender course must not imply a rideable state while
 // the wheel/calipers are still removed by its documented fork-service setup.
 const front = byKey.get('front')
+assert.deepEqual(front.off.map(s => s.motion), ['fend-front-view', 'fend-hose', 'fend-front', 'fend-front'])
+assert.deepEqual(front.on.map(s => s.motion), ['fend-front-hole', 'fend-front-hole', 'fend-front-hole', 'fend-hose'])
+assert.match(front.off[1].note, /ABS.*停止/)
+assert.match(front.off[1].body, /継手.*分解しない/)
+assert.match(front.on.at(-1).check, /走行不可/)
 assert.match(front.off.find(step => step.id === 'front-off-fend-front-view').note,
   /前輪とキャリパーを外した条件にできなければ中止/)
 assert.match(front.on.find(step => step.id === 'front-on-fend-front-hole').note,
