@@ -23,9 +23,14 @@ export function fenderEar(pos:Position,side:number,carbon:T.Material){
  }
  const g=new T.ExtrudeGeometry(shape,{depth:1.55,bevelSize:bevel/ratio,bevelThickness:bevel,bevelSegments:3,curveSegments:26})
  const v=g.getAttribute('position')
+ const [top,bottom]=spec.fixings.map(f=>f.point)
  for(let i=0;i<v.count;i++){
   const x=v.getX(i),h=v.getY(i)
-  const land=53+(h-425)/48
+  // Ease the lower leg out around the disc carrier. The cup centres,
+  // shoulder bolt and receivers all use these same estimated seats.
+  const reach=(h-top[1])/(bottom[1]-top[1])
+  const land=top[2]+reach+
+    (bottom[2]-top[2]-1)*T.MathUtils.smoothstep(h,top[1]+7,bottom[1]-7)
   const z=land+(.78+v.getZ(i))/ratio
   const p=pos(x,h,side*z)
   v.setXYZ(i,p.x,p.y,p.z)
@@ -109,9 +114,9 @@ export function lowerForkMount(pos:Position,sign:number){
  const stay=new T.Shape()
  const dx=lower.x-upper.x,dy=lower.y-upper.y
  stay.moveTo(-7,-4.7)
- stay.bezierCurveTo(-3,-17,dx-14,dy+15,dx-13,dy+6)
- stay.quadraticCurveTo(dx-13,dy+1,dx-28,dy-22)
- stay.lineTo(dx-17,dy-29)
+ stay.bezierCurveTo(-3,-17,dx-14,dy+15,dx-11,dy+6)
+ stay.quadraticCurveTo(dx-9,dy-15,dx-23,dy-40)
+ stay.lineTo(dx-14,dy-47)
  stay.lineTo(dx+5,dy-5)
  stay.lineTo(dx-5.3,dy-4.9)
  stay.lineTo(dx-5.3,dy+4.9)
@@ -119,11 +124,11 @@ export function lowerForkMount(pos:Position,sign:number){
  stay.bezierCurveTo(dx+5,dy+16,10,-17,7,-5.1)
  stay.lineTo(0,-6.3)
  stay.closePath()
- const g=new T.ExtrudeGeometry(stay,{depth:9,bevelSize:.79,bevelThickness:.92,bevelSegments:4,curveSegments:24})
+ const g=new T.ExtrudeGeometry(stay,{depth:6,bevelSize:.79,bevelThickness:.92,bevelSegments:4,curveSegments:24})
  const p=g.getAttribute('position')
  for(let i=0;i<p.count;i++){
-  const z=T.MathUtils.lerp(upper.z,lower.z,p.getY(i)/dy)
-  p.setXYZ(i,p.getX(i)+upper.x,p.getY(i)+upper.y,z+(p.getZ(i)-17)*sign)
+  const z=T.MathUtils.lerp(upper.z,lower.z,T.MathUtils.clamp(p.getY(i)/dy,0,1))
+  p.setXYZ(i,p.getX(i)+upper.x,p.getY(i)+upper.y,z+(p.getZ(i)-13.5)*sign)
  }
  g.computeVertexNormals()
  const bridge=new T.Mesh(g,metal);bridge.name='fork-stay-estimate'
