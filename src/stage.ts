@@ -1,3 +1,4 @@
+import {rearCheck} from './rear-check'
 import * as T from 'three'
 import inspections from '../vehicles/daytona-675r-2014/inspection.json'
 import {slotView,hookGuide,jointTags,underAngle} from './joint-view'
@@ -26,6 +27,8 @@ function surfaceView(part:Part,reverse:boolean):Point{
  const sign=part.side==='L'?-1:1
  const normal:Point=part.id.startsWith('radUpper')?upperInfillAxis(sign):
   part.id==='radLowerC'?[1,-.38,0]:
+  /^tail(?:Tongue)?[LR]$/.test(part.id)?[0,.09,sign]:
+  part.id==='tailLens'||part.id.startsWith('rearSignal')?[-1,.05,0]:
   part.key==='trim'||part.key==='tail'||part.key==='front'||part.key==='rear'?[0,1,.001*sign]:
   part.side==='C'?[1,.1,0]:[0,0,sign]
  return reverse?[-normal[0],-normal[1],-normal[2]]:normal
@@ -289,9 +292,20 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
    &&(introShot||selected>=0)&&hookGuide(c,project,r,w,h,Math.max(0,selected),r.k==='hook'&&!ghost&&!cut)
   // On narrow screens the four infill arrows would cross the opposite
   // rivets. Leave all numbers visible, showing the active tool axis only.
+  const smallStay=interactive&&r.k==='tail-03'&&(w<=500||h<240)
   const compact=w<=500&&selected<0&&(r.k==='low'||r.k==='high')
   r.list.forEach((a,index)=>{
-   if(r.k==='tail-08'&&index!==(selected>=0?selected:Number(lockTiming(r.t,r.on).inner)))return
+   if(smallStay&&selected>=0&&selected!==index)return
+   if(r.k==='tail-03'&&r.on){
+    const plug=selected>=0?r.list[selected].kind==='coupler':r.t>.765
+    if((a.kind==='coupler')!==plug)return
+   }
+   if(r.k==='tail-06'||r.k==='tail-07'||r.k==='tail-08'){
+    const current=r.list.findIndex((_,i)=>r.t<=r.segment(i)!.to)
+    if(index!==(selected>=0?selected:current<0?r.list.length-1:current))return
+    if(selected<0&&((r.k==='tail-07'&&!r.on&&r.t>.27&&r.t<.43)||
+      (r.k==='tail-08'&&(r.on?r.t>.43&&r.t<.54||r.t>.91:r.t>.74))))return
+   }
    if(movingPanel){
     if(r.k==='high'&&index%2||r.k==='low'&&index)return
     const sign=a.side==='L'?-1:1,t=r.amount(r.k)
@@ -335,6 +349,7 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
     selected===index?Math.max(rivet?20:16,Math.min(h*(connector?.23:.18),(connector?13:rivet?8:7)*w*cam.zoom/(cam.right-cam.left))):0
    const active=selected===index||(selected<0&&(r.k==='rad'?Math.floor(r.t*r.list.length)===index:r.bolt(a).u>0&&r.bolt(a).u<1))
    const dir=vec(a.axis).multiplyScalar(r.on?-1:1)
+   const tab=a.motion==='tail-06'||a.motion==='tail-07'
    // Keep a witness on the original seat as the tool and fixing travel.
    if((a.kind==='screw'||a.kind==='rivet'||a.kind==='nut')&&r.bolt(a).n>.04&&r.k!=='rad'){
     const [ox,oy]=project(pos(...a.position))
@@ -371,14 +386,18 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
    }
    let [ax,ay]=project(p.clone().addScaledVector(dir,70))
    const d=Math.hypot(ax-x,ay-y)
-   if(d>4&&!upperClose&&(!compact||active)&&r.k!=='tail-08'&&r.k!=='rad'&&r.k!=='stud'&&a.kind!=='coupler'&&(a.kind!=='nut'||active&&r.bolt(a).hand)){
-    const dx=(ax-x)/d,dy=(ay-y)/d,len=clear+radius*(r.k==='hook'&&introShot?4.5:2.35)
+   if(d>4&&!upperClose&&(!compact&&!smallStay||active)&&a.motion!=='tail-08'&&r.k!=='rad'&&r.k!=='stud'&&a.kind!=='coupler'&&(a.kind!=='nut'||active&&r.bolt(a).hand)){
+    const dx=(ax-x)/d,dy=(ay-y)/d,len=clear+radius*(tab||r.k==='hook'&&introShot?4.5:2.35)
     ax=x+dx*len;ay=y+dy*len
     c.beginPath();c.moveTo(x+clear*dx,y+clear*dy);c.lineTo(ax,ay);c.moveTo(ax-dx*8-dy*5,ay-dy*8+dx*5);c.lineTo(ax,ay);c.lineTo(ax-dx*8+dy*5,ay-dy*8-dx*5)
     c.strokeStyle='#fff';c.lineWidth=5;c.stroke();c.lineWidth=2.5;c.strokeStyle='#b31322';c.stroke()
    }
    const sign=a.side==='L'?-1:1
    let bx=x+sign*(radius*1.85+clear*.7),by=y-radius*1.8-clear*.7
+   if(tab){
+    bx=x+sign*(radius*2.95+clear)
+    by=y+(ay<y?1:-1)*(radius*2.35+clear*.5)
+   }
    if(r.k==='both'&&selected<0&&w<=420){
     bx=x+(x<w/2?-1:1)*radius*2.35
     by=y
@@ -402,6 +421,17 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
     by=y+(y<h*.48?-1:1)*radius*1.55
     by=Math.max(67,by)
     if(by>h-62)bx=T.MathUtils.clamp(bx,104,w-66)
+   }
+   // Put the two rows of hanger numbers outside the driver paths. Leave
+   // the map, subtitles and movie shortcut accessible on 320px phones.
+   if(smallStay&&!connector&&selected>=0){
+    bx=x+clear+radius*2.45
+    by=y
+   }
+   if(smallStay&&!connector&&selected<0&&!manual&&!flip){
+    bx=x<w/2?Math.max(114,x-4*radius):Math.min(w-78,x+4*radius)
+    const top=Math.min(90,h-radius-50)
+    by=a.side==='L'?Math.max(top,y):T.MathUtils.clamp(y,top+44,h-radius-4)
    }
    if(a.kind==='nut'&&!fixed&&(selected>=0||mirrorZoom(r)>.7)){
     // Leave the full socket travel and both nut centres clear of the label.
@@ -515,7 +545,11 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
   const a=r?.list[selected]
   const handoff=r?.k==='stud'&&r.on&&intro&&!manual&&(!fixed||!labels)&&!a
   const upperJoint=r?.k==='hook'||handoff&&r.t<.575
-  const lockFocus=r?.k==='tail-08'&&!fixed?(a?1:lockTiming(r.t,r.on).focus):0
+  const rearSocket=r?.list.find(pin=>pin.motion==='tail-02')
+  const rearFocus=!fixed&&rearSocket&&r?(a?Number(a===rearSocket):r.on?ease(r.t,.71,.815):ease(r.t,0,.15)):0
+  const lockFocus=r?.k==='tail-08'&&!fixed?(a?Number(a.motion==='tail-08'):lockTiming(r.t,r.on).focus):0
+  const showLugs=r&&(r.k==='tail-06'||r.k==='tail-07'||r.k==='tail-08'&&r.on&&r.t<.54)
+  const lugSide=showLugs?(a??r.list.find((_,i)=>r.t<=r.segment(i)!.to)??r.list[r.list.length-1])?.side:undefined
   const lampFocus=!fixed&&r?(r.k==='tail-10'?1:r.k==='tail-09'?r.on?1-ease(r.t,.145,.27):ease(r.t,.8,1):0):0
   if(fixed)look(fixed)
   else if(!manual){
@@ -525,11 +559,36 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
     const dir=vec(a.axis)
     if(r.k==='both')dir.copy(vec(underAngle))
     else if(a.kind==='nut')dir.set(.79,-.62,a.side==='L'?.89:-.89)
+    else if(a.motion==='tail-06'||a.motion==='tail-07')dir.set(-.65,.6,a.side==='L'?-1:1)
     else if(a.kind==='coupler')dir.copy(vec(shot.dir))
     else if(Math.abs(dir.y)>.9){dir.x=-.42;dir.z=a.side==='L'?-.46:.46}
     else if(a.kind==='point')dir.copy(vec(shot.dir))
     else {dir.x+=.42;dir.y+=.31}
     shot={center:[p.x/mm+260,533-p.y/mm,p.z/mm],span:a.kind==='coupler'?83:a.kind==='point'?140:89,dir:dir.toArray()}
+   }
+   if(!a&&r?.k==='tail-07'&&!r.on){
+    const turn=ease(r.t,.27,.43)
+    const swing=Math.sin(turn*Math.PI)
+    shot={center:[300-69*turn,174,91-181*turn],span:338+118*swing,
+     dir:[-.56-.66*swing,.46+.37*swing,1-2*turn]}
+   }
+   // Track each locating tongue along the moving panel, easing between
+   // adjacent joints. Keep the handover across the bike wide and unobscured.
+   if(r&&!a&&showLugs){
+    const count=r.k==='tail-08'?3:r.list.length
+    const cross=r.k==='tail-07'&&!r.on
+    const point=marker(r.list[0],r,model)
+    for(let i=1;i<count;i++){
+     const start=r.segment(i)!.from
+     const blend=cross&&i===1?ease(r.t,.27,.43):ease(r.t,start-.052,start+.052)
+     if(blend>0)point.lerp(marker(r.list[i],r,model),blend)
+    }
+    const enter=ease(r.t,0,.10)
+    const move=cross?1-ease(r.t,.21,.31)*(1-ease(r.t,.39,.49)):1
+    const leave=r.k==='tail-08'?1-ease(r.t,.41,.54):1-ease(r.t,.91,1)
+    const zoom=enter*move*leave
+    const close=new T.Vector3(point.x/mm+260,533-point.y/mm,point.z/mm)
+    shot={center:new T.Vector3(...shot.center).lerp(close,zoom).toArray(),span:T.MathUtils.lerp(shot.span,137,zoom),dir:shot.dir}
    }
    if(r?.k==='mirror'&&!a){
     // Keep both caps and nuts in one underside shot. Pull back for the lift.
@@ -629,6 +688,16 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
     const pull=ease(r.t,.72,1)
     shot={...shot,center:[1012,339+30*pull,0],span:T.MathUtils.lerp(shot.span,1030,pull)}
    }
+   if(interactive&&r?.k==='tail-03'&&!a&&(w<=500||h<240)){
+    shot={center:[258,174,0],dir:[0,1,.78],span:294}
+   }
+   if(r?.k==='tail-02'&&r.on)shot={center:[186,173,0],dir:[-1,.015,0],span:470}
+   if(rearSocket&&rearFocus){
+    const target=new T.Vector3(...rearSocket.position)
+    target.y-=7
+    const view=vec(shot.dir).normalize().lerp(new T.Vector3(-.66,.13,.74).normalize(),rearFocus)
+    shot={center:new T.Vector3(...shot.center).lerp(target,rearFocus).toArray(),span:T.MathUtils.lerp(shot.span,82,rearFocus),dir:view.normalize().toArray()}
+   }
    if(lockFocus||lampFocus){
     const point=model.pieces.find(o=>o.id===(lockFocus?'seatLockDetail':'tailLoomC'))!.mesh
     const subject=lockFocus?point:point.getObjectByName('tail-lamp-frame-side-half-estimate')!
@@ -662,6 +731,13 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
    // enters the shot. Show that one loose nut at the marker, over its seat.
    if(a?.kind==='nut'&&id===a.key&&r?.on&&r.bolt(a).n===1)mesh.visible=true
    if(!mesh.visible)continue
+   // Service fasteners in other panel layers have only approximate depth.
+   // Keep the cutaway on the joint being worked on.
+   if(r?.k.startsWith('tail-')&&/^ex-tail-/.test(id)&&
+    (group==='fastener'||group==='connector')&&!active.has(id)){
+    mesh.visible=false
+    continue
+   }
    const infill=r&&['low','high','rad'].includes(r.k)
    if(infill&&['frontWheel','frontSuspension','frontC','frontEarR','frontEarL','rearWheel','swingarm','drivetrain','rearSuspension','tailBody','frame','engine'].includes(mesh.userData.slot||id)){mesh.visible=false;continue}
    if(infill&&(group==='connector'||mesh.userData.slot==='exhaust'||/^(loom|harness|regL|regulatorBracketL|blinker|stud|receiver|guard|tail|seat|battery|exhaust|cockpit|passenger|subframe|chain|rearC)/.test(id))){mesh.visible=false;continue}
@@ -687,7 +763,15 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
     mesh.visible=false
     continue
    }
-   const tailFade=lockFocus&&id!=='seatLockDetail'&&id!=='tailL'?lockFocus:lampFocus&&id!=='tailLoomC'?lampFocus:0
+   // The heads live under the side covers. Keep their mounting plate opaque
+   // in both the interactive view and the film, and expose the tool path.
+   const stayCover=r?.k==='tail-03'&&(group==='tail'||id==='subframe'||id==='tailBody'||id==='seatLockDetail')
+
+   const lugShade=lugSide&&id==='tail'+lugSide
+   const setAside=r?.k==='tail-07'&&!r.on&&(id==='tailR'||id==='tailTongueR')?ease(r.t,.28,.4):0
+   if(setAside===1){mesh.visible=false;continue}
+   const trayView=(r?.k==='tail-09'||r?.k==='tail-05')&&id==='tailBody'
+   const tailFade=trayView?.96:setAside?setAside:lugShade?.69*(1-lockFocus):stayCover?Math.max(.98,rearFocus):rearFocus&&id!==rearSocket?.key?rearFocus:lockFocus&&id!=='seatLockDetail'&&id!=='tailL'?lockFocus:lampFocus&&id!=='tailLoomC'?lampFocus:0
    if(tailFade>.94&&['hole','connector','fastener','tail-loom'].includes(group)){
     mesh.visible=false
     continue
@@ -721,6 +805,14 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
     if(m.transparent!==alpha){m.transparent=alpha;m.needsUpdate=true}
     m.depthWrite=transparent?false:m.userData.depthWrite
     m.clippingPlanes=cut?[clip]:null
+    if(lugSide&&id==='tailTongue'+lugSide&&m.emissive){
+     m.emissive.setHex(o.name.includes('locating tongue')?0xc72906:0x441305)
+     return
+    }
+    if(rearFocus&&id===rearSocket?.key&&m.emissive){
+     m.emissive.setHex(o.name==='lock'?0xffad15:o.name==='plug-shell'?0x952915:o.name==='socket-shell'?0x15496a:0)
+     return
+    }
     if(lampFocus&&id==='tailLoomC'&&m.emissive){
      const mobile=o.parent?.name.includes('panel-side-half')
      const socket=o.parent?.name.includes('frame-side-half')
@@ -757,6 +849,20 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
      // Keep the factory lens and radiator fins legible. Only the selected
      // fixing takes the accent colour on the detached panel.
      if(m.emissive)m.emissive.setHex(o.parent?.name==='indicator-fixing'?0x8a1808:0)
+     return
+    }
+    if(r?.k==='tail-02'&&r.on&&m.emissive&&(id==='tailLens'||id==='rearSignalR'||id==='rearSignalL')){
+     const light=rearCheck(r.t)
+     if(id==='tailLens'&&o.name!=='tailLens')m.emissive.setHex(0)
+     else if(id==='tailLens')m.emissive.setRGB(light.brake?.51:light.tail?.065:0,light.brake?.006:0,0)
+     else if(id==='rearSignal'+light.side&&o.name==='indicator-amber')m.emissive.setRGB(5,1.9,.06)
+     else if(id==='rearSignal'+light.side&&o.name==='indicator-reflector')m.emissive.setRGB(1.9,.32,.008)
+     else if(id==='rearSignal'+light.side&&o.name==='indicator-lens'){
+      m.color.setHex(0xff840d)
+      m.opacity=.59
+      m.emissive.setRGB(1.35,.21,.004)
+     }
+     else m.emissive.setHex(0)
      return
     }
     if(lamp&&['indicator-lens','indicator-amber','indicator-reflector'].includes(o.name)){

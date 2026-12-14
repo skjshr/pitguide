@@ -19,12 +19,16 @@ if (!base.pathname.endsWith('/cad.html')) {
 const url = base.toString()
 const ffmpeg = process.env.FFMPEG ?? 'ffmpeg'
 
-const parts = [
+const rear = process.env.PITGUIDE_PARTS === 'tail'
+const parts = rear ? [
+  'tailR','tailL','tailTopC','tailBaseC','tailTongueR','tailTongueL','tailLamp','tailLens',
+  'rearSignalL','rearSignalR','rearSignalStemL','rearSignalStemR',
+] : [
   'radUpperR', 'radUpperL', 'radLowerC',
   'upperR', 'upperL', 'lowerR', 'lowerL',
   'blinkerR', 'blinkerL', 'trimR', 'trimL', 'regL', 'regulatorBracketL',
 ]
-const regionFor = id => id.startsWith('rad') ? 'rad'
+const regionFor = id => rear ? 'tail' : id.startsWith('rad') ? 'rad'
   : id.startsWith('blinker') ? 'indicator'
     : id.startsWith('trim') ? 'trim' : 'side'
 const directions = [
@@ -35,7 +39,7 @@ const directionLabels = {
   diagonal: '斜め', right: '右側', front: '前面', left: '左側', top: '上面', bottom: '下面', back: '後面',
   face: '表側', reverse: '裏側', 'right-front': '右前', 'left-front': '左前', 'right-rear': '右後', 'left-rear': '左後',
 }
-assert.equal(parts.length, 13, 'expected all 13 isolated-part targets')
+assert.equal(parts.length, rear ? 12 : 13, 'expected all isolated-part targets')
 assert.equal(directions.length, 13, 'expected all 13 camera directions')
 
 function relative(file) {
@@ -131,8 +135,8 @@ try {
     // Return to the assembled state before selecting the next item, then choose solo again.
     await page.locator('[data-style="bike"]').click()
   }
-  assert.equal(Object.keys(index.parts).length, 13, 'expected all 13 parts to be captured')
-  checkLettering(out, ffmpeg)
+  assert.equal(Object.keys(index.parts).length, parts.length, 'expected all selected parts to be captured')
+  if (!rear) checkLettering(out, ffmpeg)
   index.contactSheets = sheets
   await writeFile(path.join(out, 'index.json'), JSON.stringify(index, null, 2) + '\n', 'utf8')
   process.stdout.write(`Saved ${parts.length} CAD parts × ${directions.length} directions under ${relative(out)}\n`)

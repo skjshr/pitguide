@@ -59,22 +59,32 @@
       {
         "id": "tailLamp",
         "start": 102588,
-        "end": 106504
+        "end": 103024
+      },
+      {
+        "id": "tailLens",
+        "start": 103024,
+        "end": 104368
+      },
+      {
+        "id": "tailHousing",
+        "start": 104368,
+        "end": 105072
       },
       {
         "id": "frontMask",
-        "start": 106504,
-        "end": 109480
+        "start": 105072,
+        "end": 108048
       },
       {
         "id": "ramAir",
-        "start": 109480,
-        "end": 109512
+        "start": 108048,
+        "end": 108080
       },
       {
         "id": "cockpit",
-        "start": 109512,
-        "end": 109792
+        "start": 108080,
+        "end": 108360
       }
     ]
   },

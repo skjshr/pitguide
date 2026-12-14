@@ -13,7 +13,7 @@ import {setTailLoom} from './tail-loom'
 import {poseSeatLock} from './seat-lock'
 
 export const ease=(t:number,a=0,b=1)=>T.MathUtils.smoothstep(t,a,b)
-export const duration=(s:Step,p:Phase)=>s.motion==='indy'?10:s.motion==='mirror'?24:s.motion==='tail-08'?12:s.motion==='rad'?8:Math.max(s.motion==='indicator'?8:6,3+2.25*targets(s,p).length)
+export const duration=(s:Step,p:Phase)=>s.motion==='indy'?10:s.motion==='mirror'?24:s.motion==='tail-08'?14:s.motion==='tail-07'&&p==='off'?13:s.motion==='rad'?8:Math.max(s.motion==='indicator'?8:6,3+2.25*targets(s,p).length)
 // Most fixings are stationary during a step. Share their endpoint
 // records, keeping fractional sibling motions on the regular path.
 type BoltPose=Readonly<{active:boolean,u:number,n:number,hand:boolean,turn?:number,cover?:number}>
@@ -68,6 +68,7 @@ export function state(steps:Step[],phase:Phase,i:number,t:number){
  const q=on&&k==='stud'
   ?.46*ease(t,.09,.405)+.06*ease(t,.42,.65)+.48*ease(t,.68,.95)
   :ease(t,.14,.93)
+ const hanger=on&&k==='tail-03'
  const join=on&&k==='both'
  const stages=new Map<string,number>()
  // Stable IDs also support a separately bundled vehicle catalog.
@@ -76,8 +77,24 @@ export function state(steps:Step[],phase:Phase,i:number,t:number){
  const start=on&&staged.includes(k)?.36:on&&k==='indicator'?.23:.16
  const stop=!on&&(staged.includes(k)||k==='indicator')?.68:.91
  const segment=(index:number)=>{
-  if(index<0||index>=list.length||list[index].kind==='point'||k==='rad')return
+  if(index<0||index>=list.length||k==='rad')return
+  // A single ordered timeline controls point selection, the direction
+  // arrows, the camera and the narrated action. Times are chapter fractions.
+  if(k==='tail-06')return index?{from:.52,to:.96}:{from:.08,to:.52}
+  if(k==='tail-07'){
+   if(on)return {from:.08,to:.92}
+   return [{from:.04,to:.27},{from:.43,to:.60},{from:.60,to:.76},{from:.76,to:.94}][index]
+  }
+  if(k==='tail-08')return on?
+   [{from:.025,to:.17},{from:.17,to:.295},{from:.295,to:.43},{from:.54,to:.745},{from:.745,to:.91}][index]:
+   [{from:.13,to:.35},{from:.35,to:.74}][index]
+  if(list[index].kind==='point')return
   if(k==='mirror')return mirrorSlot(on,index,false)
+  if(hanger){
+   if(list[index].kind==='coupler')return {from:.82,to:.99}
+   const width=(.71-start)/(list.length-1)
+   return {from:start+index*width,to:start+(index+1)*width}
+  }
   if(join){
    const from=t<.5?.08:.55
    return {from:from+.19*index,to:from+.19*(index+1)}
@@ -86,13 +103,21 @@ export function state(steps:Step[],phase:Phase,i:number,t:number){
   return {from:start+index*width,to:start+(index+1)*width}
  }
  const sequence=(a:Anchor)=>{
+  if(hanger){
+   const slot=segment(serial(a))
+   if(slot)return T.MathUtils.clamp((t-slot.from)/(slot.to-slot.from),0,1)
+  }
+  if(a.kind==='point'){
+   const range=segment(serial(a))
+   if(range)return T.MathUtils.clamp((t-range.from)/(range.to-range.from),0,1)
+  }
   const u=(t-start)/(stop-start)*list.length-serial(a)
   return T.MathUtils.clamp(u,0,1)
  }
  function amount(m:string,side='C'){
   const id=m+side
   if(stages.has(id))return stages.get(id)!
-  const j=index.get(m+'|'+side)??-1
+  const j=index.get((on&&m==='tail-02'?'tail-03':m)+'|'+side)??-1
   let n=j<0?0:j<i?1:j>i?0:q
   if(j===i){
    // Show the two cockpit panels separately so each locating tongue can
@@ -102,7 +127,13 @@ export function state(steps:Step[],phase:Phase,i:number,t:number){
     if(anchor)n=ease(sequence(anchor),.09,.91)
    }
    if(staged.includes(m))n=on?ease(t,.15,.35):ease(t,.68,.96)
-   if(m==='tail-08')n=on?ease(t,.79,.98):ease(t,.82,.98)
+   if(on&&m==='tail-02')n=ease(t,.825,.941)
+   // The lug transform already smooths each stroke separately. Do not ease
+   // the composite path again or the camera will miss the middle lug.
+   const stroke=(start:number,end:number)=>T.MathUtils.clamp((t-start)/(end-start),0,1)
+   if(m==='tail-06')n=stroke(.08,.96)
+   if(m==='tail-07')n=on?stroke(.08,.92):side==='L'?stroke(.43,.94):stroke(.04,.27)
+   if(m==='tail-08')n=on?stroke(.025,.43):ease(t,.82,.98)
    if(m==='mirror'){
     const local=t-mirrorStart(side)
     n=on?ease(local,.012,.085):ease(local,.406,.469)
@@ -188,20 +219,25 @@ function exteriorPose(id:string,r:State){
  const side=id.endsWith('L')?'L':id.endsWith('R')?'R':'C'
  const offset=new T.Vector3(),rotation=new T.Quaternion()
  const panel=/^tail(Tongue)?[RL]$/.test(id)
+ let pivot:T.Vector3|undefined
  const phases=panel?(side==='L'?['tail-07','tail-08']:['tail-06','tail-07']):[last]
  for(const phase of phases){
   const key=panel&&r.on&&side==='L'?'tail-08':phase
-  const value=exteriorTransform(id,phase,side,r.amount(key,side))
+  const amount=r.amount(key,side)
+  const value=exteriorTransform(id,phase,side,phase==='tail-08'&&r.on?ease(amount,.65,1):amount)
   if(!value)continue
   const [x,y,z]=value.offset
   offset.add(delta(x,-y,z))
-  if(value.angle&&value.axis&&value.pivot){
-   rotation.setFromAxisAngle(vec(value.axis),value.angle)
-   const p=pos(...value.pivot)
-   offset.add(p.clone().sub(p.applyQuaternion(rotation)))
+  if(value.pivot){
+   // Both stages share the installed front pivot. Compose pitch before
+   // swing and translate the whole assembly in frame space only once.
+   rotation.premultiply(new T.Quaternion().setFromEuler(new T.Euler(0,value.yaw??0,value.pitch??0,'YXZ')))
+   pivot=pos(...value.pivot)
+
   }
  }
- return {offset,rotation,last,active:phases.includes(r.k)}
+ if(pivot)offset.add(pivot.clone().sub(pivot.applyQuaternion(rotation)))
+ return {offset,rotation,last,active:panel&&r.k==='tail-07'?side===(r.on||r.t<.35?'R':'L'):phases.includes(r.k)}
 }
 // Clearance illustration only. Keep the upper panel inside the fairing
 // until clear of the lip. Test both tracks against the assembled shells.
@@ -402,7 +438,7 @@ export function pose(model:Model,r:State|null,mode:string,part:string){
     }
    }
    if(group==='nose'||['headlight','ramAir','frontMask'].includes(id)){m='rubber';d=delta(210,-15,0).multiplyScalar(am(m))}
-   if(id==='tailLamp'){m='tail-03';d=delta(-78,52,0).multiplyScalar(am(m))}
+   if(id==='tailLamp'||id.startsWith('rearSignal')){m='tail-03';d=delta(-78,52,0).multiplyScalar(am(m))}
    if(['front','rear','chain'].includes(group)){
     m='fend-'+group+(r?.on?'-hole':'')
     const n=am(m,group==='chain'?'L':'C')

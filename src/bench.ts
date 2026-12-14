@@ -203,9 +203,10 @@ function go(i:number,keepPlaying=false,keepUndo=false){
    :'<span>完了 '+n+'</span>'
  const underView=focus(s).dir[1]<-.9&&list.length>0&&list.every(a=>a.axis[1]<-.9)
  const upperJoint=['hook','hookin','stud'].includes(s.motion)
- const orientation=upperJoint?'乗車時の'+sideText[s.side]:
+ const lugs=['tail-06','tail-07','tail-08'].includes(s.motion)
+ const orientation=lugs?(s.motion==='tail-08'?'左':'右')+'　/　乗車基準':upperJoint?'乗車時の'+sideText[s.side]:
   underView?'底面図　作業は横から':s.motion==='reg'?sideText[s.side]+'カウル裏':s.motion==='lift'?'左右・片側ずつ':sideText[s.side]+'　/　乗車基準'
- const hasCue=upperJoint||['both','reg','indicator','indy','mirror','tail-08','tail-10'].includes(s.motion)
+ const hasCue=upperJoint||['both','reg','indicator','indy','mirror','tail-02','tail-03','tail-06','tail-07','tail-08','tail-10'].includes(s.motion)
  $('status').classList.toggle('upper-joint',upperJoint)
  $('status').innerHTML='<span class="plate">'+orientation+'</span>'+(hasCue?'<span class="joint-action" id="joint-action"></span>':'')
  $('views').innerHTML=(clip()?btn('movie','MP4','play','glass video-trigger'):'')+btn('reset','視点を戻す','reset','glass','',true)+btn('full','全画面','full','glass','',true)
@@ -221,7 +222,7 @@ function go(i:number,keepPlaying=false,keepUndo=false){
   :btn('back','前の工程','prev','','',true)+btn('done',done(s)?'確認済み・次へ':i===steps().length-1?'完了を記録':'確認して次へ','check','primary')+btn('next','次の工程','next','','',true)
  const connector=list.length===1&&list[0].kind==='coupler'
  const zoom=connector?'<span class="zoom-in">'+icon('zoomIn')+'接続部を拡大</span><span class="zoom-out">'+icon('zoomOut')+'拡大を解除</span>':''
- const markers=list.length?'<div class="targets'+(connector?' connector':'')+'">'+list.map((a,j)=>'<button data-action="focus" data-value="'+j+'"><b>'+(j+1)+'</b>'+sideText[a.side]+' '+a.label+zoom+'</button>').join('')+'</div>':''
+ const markers=list.length?'<div class="targets'+(connector?' connector':'')+'">'+list.map((a,j)=>'<button data-action="focus" data-value="'+j+'"><b>'+(j+1)+'</b>'+sideText[a.side]+' '+(lugs&&a.label.startsWith(sideText[a.side])?a.label.slice(1):a.label)+zoom+'</button>').join('')+'</div>':''
  detail.innerHTML='<div class="top">'+btn('home','戻る','prev','plain')+btn('read','工具・注意','warning','read')+btn('steps','工程一覧','list','plain')+'</div>'+
  '<div class="readout"><span>'+label+'</span><button class="more-content" data-action="more" aria-controls="step-text" hidden>続きを読む ↓</button>'+counter+'</div>'+
  '<div class="segments">'+steps().map((v,j)=>'<i class="'+(j===i?'now':done(v)?'ok':'')+'"></i>').join('')+'</div>'+
@@ -302,6 +303,11 @@ function render(){
   // Keep a paused cut or a direct seek on the same joint as playback.
   const prompt=$('joint-action')
   if(prompt&&prompt.textContent!==jointCue(r))prompt.textContent=jointCue(r)
+  if(r.k==='tail-07'&&!r.on){
+   const plate=$('status').querySelector('.plate')
+   const direction=(r.t<.35?'右':'左')+'　/　乗車基準'
+   if(plate&&plate.textContent!==direction)plate.textContent=direction
+  }
   const follow=playing||r.k==='both'||r.k==='hook'||r.k==='stud'&&r.on||r.k==='seat'&&!r.on
   stage?.draw(r,follow&&!matchMedia('(prefers-reduced-motion: reduce)').matches)
  }else stage?.draw(null)

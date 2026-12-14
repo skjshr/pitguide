@@ -98,7 +98,7 @@ for(const [file,entry] of Object.entries(files)){
         start=end
       }
       assert.equal(start,restored.length)
-      assert.deepEqual([...kept].sort(),['chain','frontEar','rear','tailBase','tailTongue','tailTop','trim'])
+      assert.deepEqual([...kept].sort(),['chain','frontEar','rear','trim'])
     }else{
       const original=cad[1]==='chassis.bin'?gunzipSync(publicBytes):publicBytes
       assert.ok(restored.equals(original),file+' restored bytes must equal authoring data')

@@ -128,7 +128,8 @@ skin([(339,176,180,9),(363,181,206,48),(401,193,236,78),(433,201,247,88),(488,21
 part='tank'
 skin([(547,222,225,2),(592,230,272,76),(632,246,294,91),(668,252,270,72),(705,241,245,4)],black)
 part='passenger'
-skin([(148,113,114,20),(187,109,130,61),(251,113,150,76),(291,121,154,71),(320,141,150,24)],black)
+skin([(154,116,121,6),(164,114,126,16),(190,112,132,58),(230,114,145,76),
+      (275,120,153,70),(310,127,160,42),(344,165,170,6)],black)
 part='tailBody'
 skin([(204,141,149,46),(250,145,176,65),(305,146,204,78),(348,164,208,72)],black)
 # Curved seat-base bridge closes the open wedge between the two pads without
@@ -195,20 +196,60 @@ for j in [0,1,2]:
  sweep([(813,352,-33+j*34),(883,390,-33+j*34),(882,456,-33+j*34),(850,535,-33+j*34),(774,585,-33+j*34)],12,(144,119,89))
 # External muffler is a separate assembly in blender/exhaust.py.
 part='tailLamp'
-pipe([(240,162),(223,181),(105,221),(75,226),(40,311)],0,6,black)
-poly([(215,168),(247,179),(218,197),(85,230),(80,221)],-23,46,dark)
-poly([(76,221),(88,231),(56,312),(40,308)],-50,100,black)
-poly([(52,264),(58,271),(42,305),(33,302)],-41,82,gray)
-poly([(61,262),(54,257),(47,268),(55,271)],-35,70,red)
-rod((100,228,-85),(100,228,85),5,dark)
-for s in [-1,1]:
- rod((100,228,72*s),(100,228,103*s),10,dark,12,6)
- rod((95,228,72*s),(95,228,103*s),7,(251,144,34),12,5)
-skin([(115,124,127,35),(138,121,148,54),(206,156,177,53),(245,180,184,8)],(166,9,18))
-for s in [-1,1]:
- sweep([(118,131,s*7),(118,131,s*34),(136,138,s*54),(167,154,s*54)],2,(248,54,53))
- for i in range(4):
-  rod((121,128,s*(8+i*7)),(116,128,s*(8+i*7)),2,(252,91,67),8)
+pipe([(240,162),(223,181),(155,202),(103,228),(69,263)],0,5,black)
+pipe([(69,263),(43,349)],0,4,black)
+# The slim main arm meets the plate carrier at its upper corner. These
+# projected corners come from the registered right profile; depth remains
+# estimated from the dealer oblique view.
+poly([(215,168),(247,179),(218,197),(72,265),(66,256)],-18,36,dark)
+poly([(69,263),(80,269),(54,350),(43,345)],-50,100,black)
+poly([(70,270),(77,274),(55,343),(48,339)],-40,80,gray)
+poly([(70,277),(76,280),(72,290),(66,287)],-24,48,red)
+# The two signal bodies are shared with the diagonally opposite front
+# indicators in indicator.ts. Only the estimated transverse support stays here.
+rod((103,228,-42),(103,228,42),4.5,dark)
+part='tailLens'
+# Rear three-quarter silhouette and the oblique MCN rear view constrain the
+# visible lens, not the mounting dimensions. A narrowing lower rim, shallow
+# central notch and swept corners replace the large exposed oval extrusion.
+# Index the same perimeter on every row so the face, lip and return meet.
+def lamp_row(x,h,wide,deep,bow):
+ out=[]
+ for k in range(64):
+  angle=k*pi/32
+  lateral,vertical=cos(angle),sin(angle)
+  z=math.copysign(abs(lateral)**.46,lateral)
+  v=math.copysign(abs(vertical)**.5,vertical)
+  d=wide*z*(.835-.165*v)
+  y=h+deep*(v-.18*max(v,0)**3*math.exp(-18*z*z)-.065*z*z)
+  out.append((x+bow*z*z+v*deep*.40,y,d))
+ return out
+def ring_join(previous,row,col):
+ for k in range(64):
+  quad(previous[k-1],previous[k],row[k],row[k-1],col)
+def cap(row,centre,col):
+ for k in range(64):tri(row[k-1],row[k],centre,col)
+# Shaded optical bands suggest the refracting surface. They do not represent
+# a measured LED layout. The return is mostly hidden under the bodywork.
+wine=(99,6,19);ruby=(155,5,26);rim=(71,6,16)
+last=lamp_row(129,127,3,1,0)
+cap(last,(128.9,127,0),wine)
+for x,h,w,b,z,c in [
+ (129.3,127,13,4,1,wine),(129.9,127,22,7,3,(129,5,26)),
+ (130.4,127,27,9,5,ruby),(130.8,127,29,10,6,(199,14,35)),
+ (131.6,127,30,11,7,wine),(132.5,127,32,12,7.5,(191,7,23)),
+ (134,127,34,12,8,rim),(136,127,34.7,12.3,8,(59,7,13)),
+ (139,128,35,12,8,(134,8,24)),(147,132,36,12,8,wine),
+ (154,137,33,10,7,rim),(165,142,28,8,5,rim),
+ (187,151,23,7,3,rim),(203,156,15,6,1,rim),
+ (214,162,8,4,0,rim)]:
+ if x>147:
+  part='tailHousing'
+  c=dark if x<165 else black
+ row=lamp_row(x,h,w,b,z)
+ ring_join(last,row,c)
+ last=row
+cap(last,(214,162,0),black)
 # Rear casing behind the two headlamp reflectors
 part='frontMask'
 # Keep the shroud behind the reflector and the recessed V intake.
@@ -229,7 +270,7 @@ rod((1049,165,0),(1036,154,0),25,gray,32)
 rod((1036,154,0),(1033,152,0),22,black,32)
 # Pack faces with quantized coordinates, independent of the renderer.
 data=bytearray(); ranges=[]
-order=('base','rearWheel','frontWheel','frontSuspension','swingarm','frame','engine','radiator','subframe','tank','seat','passenger','tailBody','drivetrain','rearSuspension','exhaust','tailLamp','frontMask','ramAir','headlight','cockpit')
+order=('base','rearWheel','frontWheel','frontSuspension','swingarm','frame','engine','radiator','subframe','tank','seat','passenger','tailBody','drivetrain','rearSuspension','exhaust','tailLamp','tailLens','tailHousing','frontMask','ramAir','headlight','cockpit')
 all_parts=[]
 for part_name in order:
  faces=G['base'].get(part_name,[])

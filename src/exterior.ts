@@ -1,3 +1,4 @@
+import { baseSeats, sideSeats, topSeat, onSide, locating } from './tail-fit'
 import type { Anchor } from './catalog/vehicle'
 import type { Point, Side } from './types'
 
@@ -11,14 +12,14 @@ export interface Shot {
 /**
  * A detached-part transform. offset and pivot use the existing handbook
  * coordinates consumed by model.delta/pos: (forward, height, rider-right).
- * axis is a normalized Three.js world-space axis; angle is radians.
+ * The two rotations share the front lug as pivot and are given in radians.
  * All path lengths and pivot positions are schematic visual estimates.
  */
 export interface ExteriorTransform {
   offset: Point
   pivot?: Point
-  axis?: Point
-  angle?: number
+  pitch?: number
+  yaw?: number
 }
 
 const anchor = (
@@ -92,18 +93,22 @@ for (let i = 0; i < 4; i++) {
   const sign = side === 'R' ? 1 : -1
   add('tail-03', side, `ウインカーステー固定 ${i % 2 + 1}`, [235 + (i % 2) * 46, 189, sign * 62], 'screw')
 }
-for (const [i, p] of [[0, [285, 177, 37]], [1, [274, 160, -37]]] as const) {
+for (const [i, p] of [[0, topSeat(1)], [1, topSeat(-1)]] as const) {
   add('tail-04', 'C', `テール上側パネル固定 ${i + 1}`, p as Point, 'screw')
 }
 for (const [side, sign] of [['R', 1], ['L', -1]] as const) {
-  add('tail-05', side, 'テール側面パネル固定・前', [345, 198, sign * 100], 'screw')
-  add('tail-05', side, 'テール側面パネル固定・後', [266, 172, sign * 112], 'screw')
-  add('tail-07', side, '前側の位置決め舌', [353, 191, sign * 91], 'point')
-  add('tail-09', side, '下側パネル固定・前', [286, 113, sign * 62], 'screw')
-  add('tail-09', side, '下側パネル固定・後', [214, 121, sign * 63], 'screw')
+  add('tail-05', side, 'テール側面パネル固定・前', onSide(sideSeats[0],sign), 'screw')
+  add('tail-05', side, 'テール側面パネル固定・後', onSide(sideSeats[1],sign), 'screw')
+  if(side==='L'){
+    add('tail-07', side, '左後ろのツメ', onSide(locating.rear,sign), 'point', [-1,0,0])
+    add('tail-07', side, '左中央のツメ', onSide(locating.middle,sign), 'point', [0,1,0])
+  }
+  add('tail-07', side, (side==='R'?'右':'左')+'前のツメ', onSide(locating.front,sign), 'point', [-.24,0,sign])
+  add('tail-09', side, '下側パネル固定・前', onSide(baseSeats[0],sign), 'screw')
+  add('tail-09', side, '下側パネル固定・後', onSide(baseSeats[1],sign), 'screw')
 }
-add('tail-06', 'R', '後側の位置決め舌', [212, 170, 105], 'point')
-add('tail-06', 'R', '中央の位置決め舌', [272, 153, 112], 'point')
+add('tail-06', 'R', '右後ろのツメ', onSide(locating.rear,1), 'point', [-1,0,0])
+add('tail-06', 'R', '右中央のツメ', onSide(locating.middle,1), 'point', [0,1,0])
 add('tail-08', 'L', 'アウター端の受け', [263, 169, -60], 'point')
 add('tail-08', 'L', 'インナー先端とレバーの溝', [246, 169, -60], 'point')
 add('tail-10', 'C', 'テールランプの多極コネクター', [248, 121, 0], 'coupler')
@@ -128,12 +133,12 @@ export const exteriorShots: Record<string, Shot> = {
   'tail-01': { center: [246, 146, 0], dir: [-0.66, 0.34, 1], span: 370 },
   'tail-02': { center: [267, 160, 0], dir: [-0.62, 0.34, 1], span: 310 },
   'tail-03': { center: [260, 184, 0], dir: [-0.46, 0.55, 1], span: 425 },
-  'tail-04': { center: [290, 180, 0], dir: [-0.58, 0.52, 1], span: 440 },
-  'tail-05': { center: [302, 183, 0], dir: [-0.48, 0.34, 1], span: 450 },
+  'tail-04': { center: [190, 122, 0], dir: [-.3, 1, .32], span: 292 },
+  'tail-05': { center: [286, 157, 0], dir: [-.31, 1, .42], span: 399 },
   'tail-06': { center: [258, 168, 92], dir: [-0.55, 0.38, 1], span: 300 },
   'tail-07': { center: [325, 179, 100], dir: [-0.42, 0.40, 1], span: 350 },
   'tail-08': { center: [255, 135, -116], dir: [-0.38, 0.22, -1], span: 330 },
-  'tail-09': { center: [244, 129, 0], dir: [-0.55, -0.4, 1], span: 430 },
+  'tail-09': { center: [282, 192, 0], dir: [-.27, 1, .36], span: 381 },
   'tail-10': { center: [248, 121, 0], dir: [-0.5, 0.25, 1], span: 300 },
 }
 
@@ -145,7 +150,7 @@ export function exteriorMotion(pieceId: string): string | undefined {
   if (pieceId === 'tailTopC') return 'tail-04'
   if (pieceId === 'tailR' || pieceId === 'tailTongueR') return 'tail-07'
   if (pieceId === 'tailL' || pieceId === 'tailTongueL') return 'tail-08'
-  if (pieceId === 'tailBaseC') return 'tail-09'
+  if (pieceId === 'tailBaseC' || pieceId === 'tailLens') return 'tail-09'
   return undefined
 }
 
@@ -176,7 +181,7 @@ export function exteriorTransform(pieceId: string, motion: string, side: Side, a
   if (pieceId === 'passenger' && motion === 'tail-01') {
     // Rear seat is pressed and slid forward, then lifted clear; dimensions are estimates.
     const slide = smooth(a / 0.72)
-    const lift = smooth((a - 0.58) / 0.42)
+    const lift = smooth((a - 0.65) / 0.35)
     return { offset: [54 * slide, -8 * slide + 38 * lift, 0] }
   }
   if (pieceId === 'tailTopC' && motion === 'tail-04') {
@@ -187,30 +192,31 @@ export function exteriorTransform(pieceId: string, motion: string, side: Side, a
     if (motion === 'tail-06') {
       if (pieceId.endsWith('L')) return null
       // Rearward slide then a small lift to release the rear/middle locating lugs.
-      const rearward = smooth(a / 0.62)
-      const raise = smooth((a - 0.42) / 0.58)
-      return { offset: [-22 * rearward, 13 * raise, 0] }
+      const rearward = smooth(a / 0.52)
+      const raise = smooth((a - 0.52) / 0.48)
+      return { offset: [-22 * rearward, 0, 0], pivot:onSide(locating.front,1), pitch:-.112*raise }
     }
     const panelSide: Side = pieceId.endsWith('L') ? 'L' : pieceId.endsWith('R') ? 'R' : side
     const panelSign = panelSide === 'L' ? -1 : 1
     // The right rear/middle tabs were released in tail-06, leaving its front lug.
     // The left panel's combined operation includes those earlier movements.
-    const rearward = panelSide === 'L' ? smooth(a / 0.42) : 0
-    const raise = panelSide === 'L' ? smooth((a - 0.27) / 0.4) : 0
-    const swing = smooth(panelSide === 'L' ? (a - 0.58) / 0.42 : a)
+    const rearward = panelSide === 'L' ? smooth(a / 0.34) : 0
+    const raise = panelSide === 'L' ? smooth((a - 0.34) / 0.31) : 0
+    const swing = smooth(panelSide === 'L' ? (a - 0.65) / 0.35 : a)
     return {
-      offset: [-22 * rearward - 8 * swing, 13 * raise + 5 * swing, panelSign * 38 * swing],
-      pivot: [354, 190, panelSign * 91],
-      axis: [0, 1, 0],
-      angle: panelSign * 0.12 * swing,
+      offset: [-22 * rearward - 8 * swing**3, 5 * swing**3, panelSign * 38 * swing],
+      pivot: onSide(locating.front,panelSign),
+      pitch: -.112 * raise,
+      yaw: panelSign * 0.12 * swing,
     }
   }
   if (/^tail(?:L|TongueL)$/.test(pieceId) && motion === 'tail-08') {
-    // Left lock cable is detached/reattached with the panel clear of its slots.
+    // Additional clearance after disconnecting. During installation, take
+    // up this gap before the lugs engage and only then reconnect the cable.
     const settle = smooth(a)
     return { offset: [-7 * settle, 4 * settle, -22 * settle] }
   }
-  if (pieceId === 'tailBaseC' && motion === 'tail-09') {
+  if ((pieceId === 'tailBaseC' || pieceId === 'tailLens') && motion === 'tail-09') {
     // Lower cover release direction is not dimensioned; show gentle clearance only.
     return { offset: [-28 * a, -18 * a, 0] }
   }

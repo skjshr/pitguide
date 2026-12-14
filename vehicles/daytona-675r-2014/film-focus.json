@@ -25,6 +25,10 @@
     "off": [["lamp-off-r","右の灯体"],["lamp-off-l","左の灯体と金具"]],
     "on": [["lamp-on-r","右の灯体"],["lamp-on-l","左の灯体と金具"]]
   },
+  "tail": {
+    "off": [["tail-off-tail-05","左右パネルの固定部"],["tail-off-tail-08","左のロックワイヤー"],["tail-off-tail-10","尾灯の配線"]],
+    "on": [["tail-on-tail-09","下側パネルと尾灯"],["tail-on-tail-08","左のツメとワイヤー"],["tail-on-tail-05","左右パネルの固定"]]
+  },
   "screen": {
     "off": [["screen-off-mirror","ミラー"],["screen-off-glass","スクリーン"]],
     "on": [["screen-on-glass","スクリーン"],["screen-on-mirror","ミラー"]]

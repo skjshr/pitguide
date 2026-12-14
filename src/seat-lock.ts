@@ -9,11 +9,11 @@ const V=T.Vector3
 const easing=(v:number,a:number,b:number)=>T.MathUtils.smoothstep(v,a,b)
 
 export function lockTiming(t:number,on:boolean){
- const turn=on?1-easing(t,.26,.43):easing(t,.36,.55)
- const lift=on?1-easing(t,.46,.66):easing(t,.13,.33)
- const tip=on?1-easing(t,.10,.25):easing(t,.57,.73)
- const focus=on?1-easing(t,.69,.79):easing(t,.015,.13)*(1-easing(t,.74,.83))
- return {turn,lift,tip,focus,inner:on?t<.45:t>.35}
+ const turn=on?1-easing(t,.66,.74):easing(t,.36,.55)
+ const lift=on?1-easing(t,.76,.884):easing(t,.13,.33)
+ const tip=on?1-easing(t,.55,.66):easing(t,.57,.73)
+ const focus=on?easing(t,.414,.54)*(1-easing(t,.91,.998)):easing(t,.015,.13)*(1-easing(t,.74,.83))
+ return {turn,lift,tip,focus,inner:on?t<.745:t>.35}
 }
 
 export function seatLock(){

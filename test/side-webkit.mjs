@@ -13,6 +13,8 @@ try {
     { guide: 'side', phase: 'on', id: 'regulator-on-l' },
     { guide: 'lamp', phase: 'off', id: 'lamp-off-l' },
     { guide: 'lamp', phase: 'on', id: 'lamp-on-r' },
+    { guide: 'tail', phase: 'off', id: 'tail-off-tail-08' },
+    { guide: 'tail', phase: 'on', id: 'tail-on-tail-08' },
   ]
   for (const { guide, phase, id } of cases) {
     const url = new URL(base)

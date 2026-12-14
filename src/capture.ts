@@ -33,13 +33,16 @@ export function capture(stage:Awaited<ReturnType<typeof studio>>,gl:HTMLCanvasEl
   // Keep the separated halves visible in the inset when the main camera
   // pulls back to show the panel leaving the machine.
   const separated=r.k==='indicator'&&!r.on&&t>.71
-  const insetKey=phase+index+(separated?' separated':'')
+  const lugs=['tail-06','tail-07','tail-08'].includes(r.k)
+  const workingSide=r.k==='tail-08'||r.k==='tail-07'&&!r.on&&t>=.35?'L':'R'
+  const insetKey=phase+index+(separated?' separated':'')+(lugs?workingSide:'')
   if(overview!==insetKey){
    stage.resize(560,288,1)
    if(!separated&&['reg','indicator','stud','hook'].includes(r.k)){
     stage.lock({center:[838,434,r.step.side==='L'?-100:100],dir:[.14,.19,r.step.side==='L'?-1:1],span:1040},r.k==='indicator'||r.k==='reg')
    }
-   stage.draw(state(guide[phase],phase,index,separated?.655:r.k==='indicator'&&r.on?.215:0))
+   if(lugs)stage.lock({center:[320,211,0],dir:[-.26,.37,workingSide==='L'?-1:1],span:665})
+   stage.draw(state(guide[phase],phase,index,lugs&&workingSide==='L'&&r.k==='tail-07'?.44:separated?.655:r.k==='indicator'&&r.on?.215:0))
    stage.reset()
    ix.fillStyle='#f4f6f8';ix.fillRect(0,0,560,288)
    ix.drawImage(gl,0,0);ix.drawImage(ink,0,0)
@@ -100,7 +103,7 @@ export function capture(stage:Awaited<ReturnType<typeof studio>>,gl:HTMLCanvasEl
   }
   // Keep the three header columns disjoint even with fallback CJK fonts.
   text('PIT GUIDE  /  '+vehicle.name+'  /  '+(guide===side?'':guide.name+'  /  ')+phaseText[phase],54,76,37,638)
-  text('乗車基準  '+sideText[r.step.side]+'      '+String(index+1).padStart(2,'0')+'  /  '+guide[phase].length,1470,76,36,400)
+  text('乗車基準  '+sideText[lugs?workingSide:r.step.side]+'      '+String(index+1).padStart(2,'0')+'  /  '+guide[phase].length,1470,76,36,400)
   const behind=['indicator','reg','stud','hook'].includes(r.k)
   if(behind||r.k==='two'||(r.on&&r.k==='three')){
    c.fillStyle='#ffbd83';c.fillRect(718,39,5,44)
@@ -116,17 +119,22 @@ export function capture(stage:Awaited<ReturnType<typeof studio>>,gl:HTMLCanvasEl
    c.drawImage(inset,35,146,381,196)
    const zone=r.k==='indicator'||r.k==='reg'
    const orientation=r.k==='reg'?'左カウルの裏を拡大':r.step.side==='L'?'前方 ←　左カウル裏':'右カウル裏　→ 前方'
-   text(separated?'端子の分離を確認':zone?orientation:behind?sideText[r.step.side]+'カウル　'+(r.k==='hook'||rear?'上縁の前後2か所':'作業位置'):r.k==='lift'?'左右の位置　片側ずつ作業':(r.k==='rad'?'上側 4 ＋ 下側 4':'対象位置　全 '+r.list.length+' か所'),51,372,24,331)
+   text(lugs?sideText[workingSide]+'パネル　'+(workingSide==='L'?'← 前方':'前方 →'):separated?'端子の分離を確認':zone?orientation:behind?sideText[r.step.side]+'カウル　'+(r.k==='hook'||rear?'上縁の前後2か所':'作業位置'):r.k==='lift'?'左右の位置　片側ずつ作業':(r.k==='rad'?'上側 4 ＋ 下側 4':'対象位置　全 '+r.list.length+' か所'),51,372,24,331)
   }
   text(r.step.title,55,976,46,1280)
   const tailWiring=r.k==='tail-09'&&(r.on?t<.27:t>.8)
-  const tool=tailWiring?'配線を挟まない':r.k==='tail-08'||r.k==='tail-10'?'手作業・現物確認':r.step.torque||r.step.tool
+  const turnPlug=r.k==='tail-02'&&!r.on||r.k==='tail-03'&&r.on&&t>=.71
+  const lampCheck=r.k==='tail-02'&&r.on
+  const tool=turnPlug?'配線を引かない':lampCheck?'点灯を現車で確認':r.k==='tail-03'&&r.on?'固定ねじ4本　'+r.step.torque:tailWiring?'配線を挟まない':r.k==='tail-08'||r.k==='tail-10'?'手作業・現物確認':r.step.torque||r.step.tool
   text(tool,1395,975,36,470,'#ffccc1')
   const head=r.list.find(a=>r.bolt(a).u>0&&r.bolt(a).u<1)
   const live=head&&r.k!=='rad'&&head.kind!=='point'?'【'+(r.list.indexOf(head)+1)+'】 '+sideText[head.side]+' ／ '+head.label+'    '+(head.kind==='nut'?(r.bolt(head).hand?(r.on?'キャップを戻す':'キャップを外す'):r.on?(r.bolt(head).u<.45?'手で掛ける':'規定値で締める'):'ミラーを支えて外す'):r.on&&head.kind==='screw'?(r.bolt(head).u<.72?'手でねじを掛ける':'締め付けを確認'):''):null
   const warning:Record<string,string>={reg:'カウルを支え、配線経路を記録。電線を引かない',indicator:'ロックの向きは現物確認。両方の樹脂ボディを持つ',stud:'ゴム受けを確認。抵抗があれば止める',hook:'上下を一緒に支え、配線が張る前に止める',rad:'ねじ式リベット T3701170 の現物確認。異なる場合は中止',low:'ねじ式のみ。フィンやリベットをこじらない',high:'片側2個ずつ。内板を手で支える',guard:'純正品装着時のみ。エンジンマウントは緩めない',both:'横から底面を確認。車体の下に入らない',two:'フレームねじは上下各1本。パネルを支え続ける'}
   const hint=live&&head?.kind==='rivet'?live+'　／　'+(warning[r.k]||r.step.alert||r.step.loc):r.k==='final'?(t<.5?'右ウインカーの点灯と取り付けを確認':'左ウインカーを確認。ハンドルを切って配線の張りも点検'):r.on?live||r.step.loc:warning[r.k]||live||r.step.loc
-  const cue=r.k==='tail-08'?'左パネル裏　／　'+jointCue(r)+'　　形と角度は模式'
+  const cue=turnPlug?jointCue(r)+'　／　ロックの位置と向きは現物で確認。樹脂の本体を持つ'
+   :lampCheck?jointCue(r)
+   :r.k==='tail-06'||r.k==='tail-07'?jointCue(r)+'　　ツメの形と移動量は模式'
+   :r.k==='tail-08'?'左パネル裏　／　'+jointCue(r)+'　　形と角度は模式'
    :r.k==='tail-10'?'下側パネルを支えたまま、ロックを現物で確認。配線を引かない'
    :r.k==='tail-09'&&r.on&&t<.16?'尾灯のコネクターを先に接続。向きは現物確認'
    :r.k==='indicator'&&(r.on?t<.16:t>.71)?(r.on?'下から支えて車体へ寄せる。配線を引っ張らない':'下から支えて車体から離す。配線を引っ掛けない')
@@ -141,8 +149,9 @@ export function capture(stage:Awaited<ReturnType<typeof studio>>,gl:HTMLCanvasEl
    :r.k==='hook'?(r.on?'前後のフック（図の赤）を受け（図の青）の入口に合わせる':'前後のフック（図の赤）を受け（図の青）から車体後方へ抜く')
    :r.step.alert&&hint===r.step.loc?hint+'　／　'+r.step.alert:hint
   const prompt=r.k==='indy'?jointCue(r)+'　／　'+(r.step.side==='L'?'金具と灯体は共締め。レギュレーター本体のねじには触れない':'通し方が不明な場合や抵抗があれば止める'):r.k==='both'&&head?jointCue(r)+'　／　'+cue:cue
-  text(t>(r.k==='both'?.94:.86)?r.step.check:prompt,55,1042,32,1290,'#dfe2e7')
-  const caption=r.k==='indy'?'形状は推定・配線端子は省略':r.k==='reg'||r.k==='indicator'
+  const checkAt=turnPlug||lampCheck?.98:r.k==='both'?.94:.86
+  text(t>checkAt?r.step.check:prompt,55,1042,32,1290,'#dfe2e7')
+  const caption=turnPlug?'色・ロック・動きは模式':lampCheck?'点灯は例・番号灯は現車確認':r.k==='tail-03'?'外装透過・取付板と位置は推定':r.k==='indy'?'形状は推定・配線端子は省略':r.k==='reg'||r.k==='indicator'
    ? !r.on&&head&&couplerMoving(r,head)?'矢印は外殻の動きの例':r.k==='reg'?'金具・配線・ロック形状は推定':'配線経路・ロック形状は推定'
    : '形状・工具・動作量は推定'
   text(caption,1460,1041,29,398,'#bec4cb')

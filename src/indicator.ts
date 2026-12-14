@@ -15,6 +15,7 @@ export function indicator(s:number){
   const boot=new T.Mesh(root,paint(0x191819,.57,.08))
   boot.name='indicator-base';boot.position.set(2,0,-9*s);stalk.add(boot)
   const stem=new T.Mesh(new T.CylinderGeometry(5.8,6.9,46,48),paint(0x1d1b1c,.5,.11))
+  stem.name='indicator-stem'
   stem.rotation.x=s*Math.PI/2;stem.position.set(5,0,14*s);stalk.add(stem)
   const fixing=new T.Mesh(new T.CylinderGeometry(4.5,4.5,2,32),paint(0xa09c92,.22,.76))
   const head=new T.Group()
@@ -31,6 +32,7 @@ export function indicator(s:number){
   for(const d of [-2,4,10,16,24,27]){
     const end=d===-2||d===24
     const band=new T.Mesh(new T.CylinderGeometry(9.1,9.1,end?6:d===27?2:3.1,40),paint(0x171618,.52,.09))
+    band.name='indicator-rib'
     band.rotation.x=s*Math.PI/2;band.position.set(5,0,d*s);stalk.add(band)
   }
 
@@ -71,6 +73,7 @@ export function indicator(s:number){
   amber.position.set(27,0,53*s);amber.name='indicator-amber'
   stalk.add(amber)
   const bezel=new T.Mesh(new T.TorusGeometry(12,1.7,12,48),paint(0xc6c6bf,.19,.83))
+  bezel.name='indicator-bezel'
   bezel.rotation.y=Math.PI/2;bezel.position.set(31,0,53*s);stalk.add(bezel)
   return stalk
 }

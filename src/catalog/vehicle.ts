@@ -63,5 +63,13 @@ export function targets(step:Step,phase:Phase){
  const found=anchors.filter(a=>(a.motion===(step.motion==='hookin'?'hook':step.motion==='seatback'?'seat':step.motion)
     ||step.motion==='rad'&&['low','high'].includes(a.motion))
    && (step.side==='B'||step.side==='C'||a.side===step.side||a.side==='C'))
+ // Rear indicators reconnect with the hanger. The later powered check has no plug operation.
+ if(phase==='on'&&step.motion==='tail-02')return []
+ if(phase==='on'&&step.motion==='tail-06')return found.reverse()
+ if(phase==='on'&&step.motion==='tail-07')return found.filter(a=>a.side==='R')
+ // Left lugs are the same physical points in both phases. On installation
+ // they precede the inner tip and its sleeve (workshop manual 16.22–23).
+ if(phase==='on'&&step.motion==='tail-08')return anchors.filter(a=>a.motion==='tail-07'&&a.side==='L').reverse().concat(found.reverse())
+ if(phase==='on'&&step.motion==='tail-03')return found.concat(anchors.filter(a=>a.motion==='tail-02'))
  return phase==='on'&&step.motion==='battery'?found.reverse():found
 }

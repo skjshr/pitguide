@@ -59,7 +59,7 @@ def changed_pixels(a: np.ndarray, b: np.ndarray) -> int:
     return int(active.sum())
 
 
-def run(folder: Path) -> tuple[list[str], list[dict]]:
+def run(folder: Path, guide: str = "side") -> tuple[list[str], list[dict]]:
     folder = folder.resolve()
     index_path = folder / "index.json"
     if not index_path.is_file():
@@ -84,7 +84,9 @@ def run(folder: Path) -> tuple[list[str], list[dict]]:
 
     manifest = Path(__file__).resolve().parents[1] / "vehicles/daytona-675r-2014/procedures.json"
     guides = json.loads(manifest.read_text(encoding="utf-8"))["courses"]
-    expected = next(c for c in guides if c["key"] == "side")
+    expected = next((c for c in guides if c["key"] == guide), None)
+    if expected is None:
+        raise ValueError(f"unknown service guide {guide}")
     for phase, phase_data in phases.items():
         chapters = phase_data.get("chapters", []) if isinstance(phase_data, dict) else []
         if [c.get("id") for c in chapters] != expected.get(phase):
@@ -129,9 +131,10 @@ def run(folder: Path) -> tuple[list[str], list[dict]]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path, help="capture folder containing index.json")
+    parser.add_argument("--guide", default="side", help="catalog guide key, e.g. tail")
     args = parser.parse_args()
     try:
-        failures, rows = run(args.folder)
+        failures, rows = run(args.folder, args.guide)
     except (OSError, json.JSONDecodeError, ValueError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2

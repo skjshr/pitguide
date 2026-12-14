@@ -106,8 +106,8 @@ export function tailLoom(project: Project): T.Group {
   const panelLead = cable(group, 'tail-lamp-panel-lead-estimate')
   const data: TailLoomData = {
     project, frameLead, panelLead, frameHalf, panelHalf, base, axis,
-    frameRoot: project(348, 149, 0),
-    panelLamp: project(117, 155, 0),
+    frameRoot: project(336, 182, 0),
+    panelLamp: project(209, 160, 0),
   }
   group.userData.tailLoom = data satisfies TailLoomData
   group.userData.evidence = 'Tail harness route, connector half assignment, key, lock direction, wire colour and dimensions are unverified schematic estimates.'

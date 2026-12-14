@@ -13,7 +13,8 @@ import { regulatorBracket } from './regulator-bracket'
 import { mask } from './mask'
 import { noseLoom } from './nose-loom'
 import { infill,upperInfills } from './infill'
-import {tail} from './tail'
+import {tail,tailTop,tailBase,tailTongue,tailSocket} from './tail'
+import {hangerCentre,hangerPlate} from './hanger-plate'
 import { tailLoom } from './tail-loom'
 import {seatLock,seatLockMount} from './seat-lock'
 import { mirror, shield, returnPanel } from './canopy'
@@ -222,6 +223,10 @@ export async function assemble(scene:T.Scene,includeDetail=true,signal?:AbortSig
    if(o.side==='L')add('regulatorBracketL',o.g,regulatorBracket(pos))
    continue
   }
+  if(o.id==='tailTop'||o.id==='tailBase'||o.id==='tailTongue'){
+   add(o.id+o.side,o.g,o.id==='tailTop'?tailTop():o.id==='tailBase'?tailBase():tailTongue(o.side==='R'?1:-1))
+   continue
+  }
   if(!vehicle.legacyShellMeshes.includes(o.id))continue
   const positions=new Float32Array(f.length*3)
   for(let i=0;i<f.length;i++){
@@ -244,7 +249,7 @@ export async function assemble(scene:T.Scene,includeDetail=true,signal?:AbortSig
   }
   const obj=new T.Mesh(geo,mat)
   if(o.id==='frontEar')guardCaps(obj,o.side==='R'?1:-1,pos)
-  if(o.id==='tailTongue')geo.translate(0,0,(o.side==='R'?-1:1)*23)
+
   add(o.id+o.side,o.g,obj)
  }
  // Prepare independent surfaces while the chassis and panel files stream.
@@ -262,6 +267,7 @@ export async function assemble(scene:T.Scene,includeDetail=true,signal?:AbortSig
   sides.push({s,side,rear,mirrorUnit,arch,wing,loom:frameHarness(s),wire:noseLoom(s,pos),lead:harness(s)})
  }
  const sections=await frameModel
+ const rearLight=new T.Group()
  await pause()
  for(const {id,positions,rgb,normals} of sections){
   if(performance.now()>deadline)await pause()
@@ -272,6 +278,19 @@ export async function assemble(scene:T.Scene,includeDetail=true,signal?:AbortSig
   const rubber=/seat|passenger|Wheel/.test(id)
   const mat=paint(0xffffff,rubber?.67:id==='tank'?.26:.38,rubber?.09:id==='tank'?.12:.43)
   mat.vertexColors=true
+  if(id==='tailLens'||id==='tailHousing'){
+   // The diffuser and black housing travel together with the lower panel.
+   const surface=new T.Mesh(geo,mat)
+   surface.name=id
+   if(id==='tailLens'){mat.roughness=.18;mat.metalness=.08}
+   else {mat.roughness=.53;mat.metalness=.05}
+   rearLight.add(surface)
+   if(id==='tailLens'){
+    for(const s of [-1,1])tailSocket(rearLight,s)
+    add('tailLens','frame',rearLight)
+   }
+   continue
+  }
   if(id==='tank'){
    project(geo,'TRIUMPH',1)
    const uv=geo.attributes.uv
@@ -285,6 +304,15 @@ export async function assemble(scene:T.Scene,includeDetail=true,signal?:AbortSig
     }
    }
    mat.map=decal('TRIUMPH',true)
+  }
+  if(id==='tailLamp'){
+   const fixings=anchors.filter(b=>b.motion==='tail-03')
+   const holder=hangerPlate(fixings,mm,paint(0x37383c,.47,.19))
+   holder.position.copy(pos(...hangerCentre(fixings[0].position[1],mm)))
+   const assembly=new T.Group()
+   assembly.add(new T.Mesh(geo,mat),holder)
+   add(id,'frame',assembly)
+   continue
   }
   if(id==='ramAir'||id==='headlight')continue
   add(id,id==='seat'||id==='passenger'?'tail':'frame',id==='seat'?riderPad(geo,mat):new T.Mesh(geo,mat))
@@ -316,7 +344,27 @@ export async function assemble(scene:T.Scene,includeDetail=true,signal?:AbortSig
    add(m.name.startsWith('belly')?m.name:m.name+side,m.name==='slotBridge'?'nose':'side',shell)
   }
   const box=(x:number,h:number,d:number,c:number,r=3)=>new T.Mesh(new RoundedBoxGeometry(x,h,d,3,r),paint(c))
-  add('blinker'+side,'indicator',indicator(s),pos(1013,336,s*149))
+  const front=indicator(s)
+  add('blinker'+side,'indicator',front,pos(1013,336,s*149))
+  // T2701036 front right / rear left, T2701037 front left / rear right.
+  // Share the lens, reflector and stem geometry. Do not duplicate the
+  // front fairing clamp, fastener, local lead or sheared mounting pad.
+  const opposite=side==='R'?'L':'R'
+  const rearHead=new T.Group(),rearStem=new T.Group()
+  for(const node of front.children){
+   if(node.name==='indicator-stem'||node.name==='indicator-rib')rearStem.add(node.clone())
+   if(/^indicator-(lens|reflector|body|bezel|amber)$/.test(node.name))rearHead.add(node.clone())
+  }
+  // Rear seating and the holder's width are visual estimates.
+  const pad=box(26,21,12,0x1c1b1d,4)
+  pad.position.set(5,0,-8*s)
+  rearStem.add(pad)
+  for(const [name,part] of [['rearSignal',rearHead],['rearSignalStem',rearStem]] as const){
+   const group=new T.Group()
+   part.rotation.y=Math.PI
+   group.add(part)
+   add(name+opposite,'frame',group,pos(103,228,-44*s))
+  }
   if(performance.now()>deadline)await pause()
   const [x,h,d]=studPosition(s)
   const {pin,socket}=fairingMount(s)
@@ -339,7 +387,18 @@ export async function assemble(scene:T.Scene,includeDetail=true,signal?:AbortSig
    if(a.motion==='tail-10')continue
    const c=add(a.key,'connector',connector(),home);c.quaternion.copy(q)
    c.userData.side=a.side
-   if(a.side==='R'||a.motion==='reg')c.rotateZ(Math.PI)
+   if(a.side==='R'||a.motion==='reg'||a.motion==='tail-02')c.rotateZ(Math.PI)
+   if(a.motion==='tail-02'){
+    // Short stubs show where the housing ends. Neither colour nor the
+    // path behind the seat is an identification reference.
+    for(const [parent,sign] of [['plug',1],['socket',-1]] as const){
+     const path=new T.CatmullRomCurve3([[0,0,19],[0,0,26],[4,0,36],[16,-2,48],[36,-3,57],[62,-3,60]]
+      .map(([x,y,z])=>new T.Vector3(sign*x,y,sign*z)))
+     const wire=new T.Mesh(new T.TubeGeometry(path,22,1.7,10,false),paint(0x1d2025))
+     wire.name='rear-indicator-short-lead'
+     c.getObjectByName(parent)!.add(wire)
+    }
+   }
    continue
   }
   if(a.kind==='terminal'){
@@ -349,6 +408,8 @@ export async function assemble(scene:T.Scene,includeDetail=true,signal?:AbortSig
   const bolt=add(a.key,'fastener',a.kind==='nut'?hardwareInstance('mirror-nut',mirrorNut):hardwareInstance('screw-'+a.kind,()=>screw(a.kind as 'screw'|'rivet'|'terminal')),home);bolt.quaternion.copy(q)
   if(a.kind==='nut')bolt.add(hardwareInstance('mirror-cap',mirrorCap))
   const tool=a.kind==='nut'?hardwareInstance('mirror-socket',mirrorSocket):hardwareInstance('driver-'+a.kind,()=>driver(a.kind as 'screw'|'rivet'|'terminal'));tool.quaternion.copy(q);scene.add(tool);tools.set(a.key,tool)
+  // A physical bore on the moving hanger replaces the static locator ring.
+  if(a.motion==='tail-03')continue
   const well=new T.Mesh(wellGeometry,wellMaterial)
   well.userData.side=bolt.userData.side=a.side
   well.quaternion.copy(q);add('well-'+a.key,'hole',well,home)

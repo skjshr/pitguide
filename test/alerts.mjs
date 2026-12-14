@@ -5,8 +5,11 @@ import {chromium} from 'playwright'
 const url=new URL(process.env.PITGUIDE_URL??'http://127.0.0.1:8000/triumph/daytona-675r/2014/')
 assert.ok(['localhost','127.0.0.1','[::1]'].includes(url.hostname))
 const {courses,steps}=JSON.parse(await readFile('vehicles/daytona-675r-2014/procedures.json','utf8'))
-const guide=courses.find(g=>g.key==='side')
-const out='.local/qa/alerts'
+const courseKey=process.env.PITGUIDE_ALERT_GUIDE??'side'
+assert.ok(['side','tail'].includes(courseKey))
+const guide=courses.find(g=>g.key===courseKey)
+if(courseKey==='tail')url.searchParams.set('guide',courseKey)
+const out='.local/qa/alerts/'+courseKey
 await mkdir(out,{recursive:true})
 const browser=await chromium.launch({channel:'chromium',headless:true})
 try{
