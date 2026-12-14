@@ -4,7 +4,7 @@
 
 [カウル脱着を開く](https://pitguide.skjshr.com/triumph/daytona-675r/2014/side/) · [取り外しの第1工程](https://pitguide.skjshr.com/triumph/daytona-675r/2014/side/?guide=side) · [全外装メニュー](https://pitguide.skjshr.com/triumph/daytona-675r/2014/) · [検証状況](docs/STATUS.md)
 
-部位名の横の矢印で作業を切り替えます。「準備」で必要なもの、中止条件、取り付けの締付値を確認できます。先行版で選べる作業は次の5つです。
+部位名の横の矢印で作業を切り替えます。「準備」で必要なもの、中止条件、取り付けの締付値を確認できます。先行版で選べる作業は次の6つです。
 
 | 作業 | 取り外し | 取り付け |
 | --- | ---: | ---: |
@@ -13,6 +13,9 @@
 | [ラジエター内板](https://pitguide.skjshr.com/triumph/daytona-675r/2014/side/?course=rad) | 7 | 7 |
 | [スクリーン・ミラー](https://pitguide.skjshr.com/triumph/daytona-675r/2014/side/?course=screen) | 2 | 2 |
 | [前ウインカー単体](https://pitguide.skjshr.com/triumph/daytona-675r/2014/side/?course=lamp) | 左右各1 | 左右各1 |
+| [テールカウル（実車未検証）](https://pitguide.skjshr.com/triumph/daytona-675r/2014/side/?course=tail) | 12 | 12 |
+
+テールの[左ロックワイヤーの取り外し](https://pitguide.skjshr.com/triumph/daytona-675r/2014/side/?film=tail-off-tail-08)と[左パネルの取り付け](https://pitguide.skjshr.com/triumph/daytona-675r/2014/side/?film=tail-on-tail-08)を章から再生できます。ツメ・配線・カプラーの向きや位置は推定です。現車と異なるときは作業を中止してください。[出典、VINによる違い、形状の限界](docs/tail-identification.md)を確認できます。
 
 サイドカウルの取り外しを終えたら「前ウインカー単体へ」から、外したカウル上の灯体を扱えます。作業する側を選びます。片側だけなら、同じ側の取り付けを記録した後にカウルの取り付けへ進めます。両側の取り外しを記録した場合は、もう片側の取り付けも確認します。カウルを外す前の配線解除はサイドの手順に含まれます。
 
@@ -38,7 +41,7 @@
 追加コースは `vehicles/daytona-675r-2014/guides.json` の掲載範囲に限定します。通常のローカルプレビューをポート8000で起動し、別のターミナルで次の順に実行してください。各コースを収録した後は `render/guides/<部位ID>/` の動画と章情報を再利用できます。
 
 ```powershell
-foreach ($key in @('trim','rad','screen','lamp')) {
+foreach ($key in @('trim','rad','screen','lamp','tail')) {
   node tools/render.mjs --guide $key
   if ($LASTEXITCODE) { throw "Rendering failed for $key" }
   $env:PITGUIDE_RENDER_DIR="render/guides/$key"
