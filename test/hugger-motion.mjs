@@ -222,7 +222,7 @@ function makeModel() {
     const screw = hardware.huggerScrew()
     screw.quaternion.setFromUnitVectors(new T.Vector3(0, 0, 1), unit(a.axis))
     add(a.key, 'fastener', screw, at(a.position))
-    const tool = hardware.driver('screw')
+    const tool = hardware.huggerDriver()
     tools.set(a.key, tool)
   }
   return { pieces, tools }
@@ -250,6 +250,31 @@ const boltProjection = (model, a) => {
   return piece.mesh.position.clone().sub(piece.home).dot(unit(a.axis))
 }
 
+// Compare the actual driver geometry to the button head, independent of
+// the camera. The cap index must rotate with the screw during axial travel.
+function checkContact(model, phase, step, segment, anchor) {
+  const driver = model.tools.get(anchor.key)
+  const screw = find(model, anchor.key).mesh
+  const witness = driver.getObjectByName('cap-index')
+  const bit = driver.getObjectByName('hex-bit')
+  const socket = screw.getObjectByName('drive-recess-estimate')
+  let previous, angle = 0
+  const initial = phase === 'off' ? .20 : .25
+  const final = phase === 'off' ? .66 : .81
+  for (let i = 0; i <= 48; i++) {
+    const u = initial + (final - initial) * i / 48
+    renderAt(model, phase, step, segment.from + u * (segment.to - segment.from))
+    assert.ok(driver.visible, 'driver visible while turning')
+    const tip = bit.localToWorld(new T.Vector3(0, -1.6, 0))
+    assert.ok(tip.distanceTo(socket.getWorldPosition(new T.Vector3())) < .08, 'bit meets socket on axis')
+    assert.ok(driver.quaternion.angleTo(screw.quaternion) < 1e-5)
+    const radial = witness.getWorldPosition(new T.Vector3()).sub(driver.position).projectOnPlane(unit(anchor.axis))
+    if (previous) angle += Math.atan2(previous.clone().cross(radial).dot(unit(anchor.axis)), previous.dot(radial))
+    previous = radial
+  }
+  assert.ok(phase === 'off' ? angle > Math.PI * 3 : angle < -Math.PI, 'visible rotation follows the intended direction')
+}
+
 // The three fixings complete their removal intervals before the hugger starts
 // moving away. Sample around the interval boundary computed by state().
 {
@@ -266,6 +291,7 @@ const boltProjection = (model, a) => {
 
   for (const a of removalTargets) {
     const segment = sample.chapterSegment(removalTargets.indexOf(a))
+    checkContact(model, 'off', index, segment, a)
     renderAt(model, 'off', index, segment.from)
     assert.ok(boltProjection(model, a) < 1e-6, `${a.key}: fixing starts seated`)
     renderAt(model, 'off', index, segment.to)
@@ -339,6 +365,7 @@ const boltProjection = (model, a) => {
 
   for (let i = 0; i < tightenSegments.length; i++) {
     const segment = tightenSegments[i]
+    checkContact(model, 'on', drive, segment, installTargets[i])
     renderAt(model, 'on', drive, (segment.from + segment.to) / 2)
     assert.ok(model.tools.get(installTargets[i].key).visible,
       `${installTargets[i].key}: driver appears for its final tightening interval`)

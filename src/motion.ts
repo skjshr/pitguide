@@ -200,6 +200,11 @@ export function state(steps:Step[],phase:Phase,i:number,t:number){
    return {active,u,n,hand}
   }
   const u=active?sequence(a):0
+  if(active&&k==='fend-rear'&&!on){
+   // Show the shaft emerging before moving the screw clear of the part.
+   const threaded=16/47
+   return {active,u,n:threaded*ease(u,.19,.67)+(1-threaded)*ease(u,.685,.95),hand:false}
+  }
   const n=active?(on?1-ease(u,.03,.71):ease(u,.15,.84)):amount(a.motion,a.side)
   if(!active){
    if(n===0)return seated
@@ -397,7 +402,7 @@ export function pose(model:Model,r:State|null,mode:string,part:string){
     mesh.visible=free<.99||current
    }else{
     const rear=a.motion==='fend-rear'
-    const progress=rear?Math.min(1,n*2.4):r.on&&current&&r.k==='both'?n:r.on?1-.86*ease(u,.06,.67)-.14*ease(u,.75,.94):ease(u,.1,.75)
+    const progress=rear?(n<=.08?4.5*n:.36+.64*ease(n,.08,16/47)):r.on&&current&&r.k==='both'?n:r.on?1-.86*ease(u,.06,.67)-.14*ease(u,.75,.94):ease(u,.1,.75)
     mesh.quaternion.copy(orientation)
     if(a.kind==='rivet'||a.kind==='terminal'){
      const pin=mesh.getObjectByName('pin')
@@ -414,7 +419,7 @@ export function pose(model:Model,r:State|null,mode:string,part:string){
      tool.visible=true
      const rivet=a.kind==='rivet'
      const approach=r.k==='both'||rear?0:rivet&&r.on?.42:r.on?.48:0
-     const leave=rear&&!r.on?.39:rivet&&!r.on?.36:.87
+     const leave=rear&&!r.on?.67:rivet&&!r.on?.36:.87
      const away=1-ease(u,approach,approach+.115)+ease(u,leave,leave+.12)
      tool.visible=away<.999
      tool.position.copy(mesh.position).addScaledVector(axis,55*away+(rivet?3*ease(n,0,.37):0))

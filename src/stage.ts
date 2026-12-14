@@ -369,7 +369,8 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
    const smallPair=r.k==='reg'&&w<=500&&!fixed
    if(smallPair&&selected>=0&&selected!==index)return
    const rivet=selected===index&&a.kind==='rivet'
-   const clear=r.k==='hook'&&introShot&&selected<0?radius*1.15:connector&&selected<0?
+   const rearDetail=hugger&&(selected===index||!fixed&&r.bolt(a).u>0&&r.bolt(a).u<1)
+   const clear=rearDetail?Math.max(12,Math.min(h*.18,8*w*cam.zoom/(cam.right-cam.left))):r.k==='hook'&&introShot&&selected<0?radius*1.15:connector&&selected<0?
     Math.max(10,Math.min(h*.1,10*w*cam.zoom/(cam.right-cam.left))):
     selected===index?Math.max(rivet?20:16,Math.min(h*(connector?.23:.18),(connector?13:rivet?8:7)*w*cam.zoom/(cam.right-cam.left))):0
    const active=selected===index||(selected<0&&(r.k==='rad'?Math.floor(r.t*r.list.length)===index:r.bolt(a).u>0&&r.bolt(a).u<1))
@@ -411,7 +412,7 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
    }
    let [ax,ay]=project(p.clone().addScaledVector(dir,70))
    const d=Math.hypot(ax-x,ay-y)
-   if(d>4&&!upperClose&&(!compact&&!smallStay||active)&&a.motion!=='tail-08'&&r.k!=='rad'&&r.k!=='stud'&&a.kind!=='coupler'&&(a.kind!=='nut'||active&&r.bolt(a).hand)){
+   if(d>4&&!rearDetail&&!upperClose&&(!compact&&!smallStay||active)&&a.motion!=='tail-08'&&r.k!=='rad'&&r.k!=='stud'&&a.kind!=='coupler'&&(a.kind!=='nut'||active&&r.bolt(a).hand)){
     const dx=(ax-x)/d,dy=(ay-y)/d,len=clear+radius*(tab||r.k==='hook'&&introShot?4.5:2.35)
     ax=x+dx*len;ay=y+dy*len
     c.beginPath();c.moveTo(x+clear*dx,y+clear*dy);c.lineTo(ax,ay);c.moveTo(ax-dx*8-dy*5,ay-dy*8+dx*5);c.lineTo(ax,ay);c.lineTo(ax-dx*8+dy*5,ay-dy*8-dx*5)
@@ -419,6 +420,9 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
    }
    const sign=a.side==='L'?-1:1
    let bx=x+sign*(radius*1.85+clear*.7),by=y-radius*1.8-clear*.7
+   if(rearDetail){
+    bx=x+sign*(clear+radius*2.3);by=y+radius*.86
+   }
    if(tab){
     bx=x+sign*(radius*2.95+clear)
     by=y+(ay<y?1:-1)*(radius*2.35+clear*.5)
@@ -503,7 +507,7 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
      const dx=sx*clear,dy=sy*clear
      c.moveTo(x+dx*.58,y+dy);c.lineTo(x+dx,y+dy);c.lineTo(x+dx,y+.58*dy)
     }
-   }else c.arc(x,y,clear||(active?9:6),0,Math.PI*2)
+   }else if(!rearDetail)c.arc(x,y,clear||(active?9:6),0,Math.PI*2)
    c.strokeStyle='#fff';c.lineWidth=rivet?6:4;c.stroke();c.strokeStyle='#c61026';c.lineWidth=2;c.stroke()
    c.beginPath();c.arc(bx,by,radius,0,Math.PI*2);c.fillStyle=active?'#cf1027':'#171b20';c.fill()
    c.strokeStyle='#fff';c.lineWidth=1.5;c.stroke()
@@ -655,11 +659,11 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
     const item=first&&r.t<=first.from?r.list[0]:r.list.find(m=>r.bolt(m).u>0&&r.bolt(m).u<1)
     if(item&&['screw','rivet','terminal'].includes(item.kind)){
      const u=r.bolt(item).u
-     const travel=r.k==='fend-rear'?.24:r.k==='both'&&r.on?.26:.155
+     const travel=r.k==='fend-rear'?.17:r.k==='both'&&r.on?.26:.155
      const zoom=first&&item===r.list[0]?ease(r.t,0,first.from+(first.to-first.from)*travel):ease(u,0,travel)
      const ratio=(r.bolt(item).hand?(r.k==='fend-rear'?.46:0):1)*zoom*(1-ease(u,1-travel,1))
      const dir=vec(item.axis)
-     if(r.k==='fend-rear')dir.set(.42,1,item.side==='L'?-.48:.49)
+     if(r.k==='fend-rear')dir.set(.72,.87,item.side==='L'?-.8:.82)
      else if(r.k==='both')dir.set(0,-1,1.08)
      else if(Math.abs(dir.y)>.9){dir.x=-.69;dir.z=item.side==='L'?-1:1}
      else if(item.kind==='rivet'){dir.y-=.47;dir.z+=item.side==='L'?.76:-.76}
@@ -669,7 +673,7 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
      target.x+=item.axis[0]*20;target.y-=item.axis[1]*20;target.z+=item.axis[2]*20
      // Leave a strip of the neighbouring component around the tool so
      // the owner can identify which of several similar heads is moving.
-     const closeSpan=r.k==='both'?115:r.k==='seat'?165:r.k==='fend-rear'?145:item.kind==='terminal'?144:item.kind==='rivet'?126:107
+     const closeSpan=r.k==='both'?115:r.k==='seat'?165:r.k==='fend-rear'?82:item.kind==='terminal'?144:item.kind==='rivet'?126:107
      shot={center:start.lerp(target,ratio).toArray(),span:T.MathUtils.lerp(shot.span,closeSpan,ratio),dir:vec(shot.dir).lerp(dir.normalize(),ratio).toArray()}
     }
    }

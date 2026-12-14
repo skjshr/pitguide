@@ -222,7 +222,7 @@ function go(i:number,keepPlaying=false,keepUndo=false){
   :btn('back','前の工程','prev','','',true)+btn('done',done(s)?'確認済み・次へ':i===steps().length-1?'完了を記録':'確認して次へ','check','primary')+btn('next','次の工程','next','','',true)
  const connector=list.length===1&&list[0].kind==='coupler'
  const zoom=connector?'<span class="zoom-in">'+icon('zoomIn')+'接続部を拡大</span><span class="zoom-out">'+icon('zoomOut')+'拡大を解除</span>':''
- const markers=list.length?'<div class="targets'+(connector?' connector':'')+'">'+list.map((a,j)=>'<button data-action="focus" data-value="'+j+'"><b>'+(j+1)+'</b>'+sideText[a.side]+' '+(lugs&&a.label.startsWith(sideText[a.side])?a.label.slice(1):a.label)+zoom+'</button>').join('')+'</div>':''
+ const markers=list.length?'<div class="targets'+(connector?' connector':'')+'">'+list.map((a,j)=>'<button data-action="focus" data-value="'+j+'"><b>'+(j+1)+'</b>'+(a.motion==='fend-rear'&&a.label.startsWith(sideText[a.side])?a.label:sideText[a.side]+' '+(lugs&&a.label.startsWith(sideText[a.side])?a.label.slice(1):a.label))+zoom+'</button>').join('')+'</div>':''
  detail.innerHTML='<div class="top">'+btn('home','戻る','prev','plain')+btn('read','工具・注意','warning','read')+btn('steps','工程一覧','list','plain')+'</div>'+
  '<div class="readout"><span>'+label+'</span><button class="more-content" data-action="more" aria-controls="step-text" hidden>続きを読む ↓</button>'+counter+'</div>'+
  '<div class="segments">'+steps().map((v,j)=>'<i class="'+(j===i?'now':done(v)?'ok':'')+'"></i>').join('')+'</div>'+
@@ -397,7 +397,7 @@ document.addEventListener('click',async e=>{
  if(a==='prepare')sheet('作業前の準備',preparation(guide))
  if(a==='oem'){
   sheet('純正品番を探す','<div class="oem-search"><input id="number-search" type="search" placeholder="品番・部品名・左右で検索" aria-label="品番・部品名・左右で検索" autocomplete="off" spellcheck="false"><label>VIN下6桁で絞り込む<input id="oem-vin" type="text" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="任意"></label><output id="oem-count" for="number-search oem-vin"></output></div>'+
-   '<p class="oem-disclaimer">販売店の部品表から抜粋。左右は乗車基準で、3Dは位置の目安です。色・仕向地・現物は発注前に別途照合してください。部品表を開くには通信が必要です。</p><div id="oem-list"></div>')
+   '<p class="oem-pending" role="status">3Dを準備中です。読み込み後、対応する部品に分解図へのリンクが表示されます。</p><p class="oem-disclaimer">販売店の部品表から抜粋。左右は乗車基準で、3Dは位置の目安です。色・仕向地・現物は発注前に別途照合してください。部品表を開くには通信が必要です。</p><div id="oem-list"></div>')
   lookup(modal,v||'',stage?parts(stage.model):[])
  }
  if(a==='oem-step'){

@@ -39,7 +39,7 @@ export function parts(model:Model){
   const key=guide.key
   const dir=offsets[groupKey]||offsets.side
   const move:Point=[dir[0],dir[1],dir[2]*(side==='C'?0:side==='L'?-1:1)]
-  return [{key,id,side,label:sideText[side]+'　'+name,move,fastener:!!a,kind:a?.kind}]
+  return [{key,id,side,label:a?.motion==='fend-rear'&&name.startsWith(sideText[side])?name:sideText[side]+'　'+name,move,fastener:!!a,kind:a?.kind}]
  }).sort((a,b)=>Number(!a.id.startsWith('upper'))-Number(!b.id.startsWith('upper')))
 }
 export type Part=ReturnType<typeof parts>[number]

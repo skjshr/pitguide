@@ -272,6 +272,8 @@ dialog:has(video){width:min(94vw,1050px)}dialog video{display:block;width:100%;m
 }
 .partno{padding:0;color:#303e52;text-decoration:underline;text-underline-offset:4px}
 .oem-search{display:grid;gap:9px}
+.oem-pending{display:none}
+.preparing .oem-pending{display:block;font-size:14px;margin:8px 0;padding:8px 12px;border-left:3px solid #cf1027;background:#f4f5f7;color:#272c34}
 .oem-search input{width:100%;min-height:48px;padding:8px 12px;font-size:16px;color:#101419;background:#f7f8fa;border:1px solid #828994;border-radius:5px}
 #oem-count{font-size:13px;color:#4d555f;font-weight:700}
 .oem-disclaimer,#oem-list p{font-size:14px;margin:7px 0 13px;color:#49525a}

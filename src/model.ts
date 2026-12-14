@@ -19,7 +19,7 @@ import { tailLoom } from './tail-loom'
 import {seatLock,seatLockMount} from './seat-lock'
 import { mirror, shield, returnPanel } from './canopy'
 import {rearHugger,huggerFinish,huggerSeats,fitCastingRail} from './hugger'
-import { screw,huggerScrew,driver,connector,fairingMount,mirrorNut,mirrorSocket,mirrorCap } from './hardware'
+import { screw,huggerScrew,huggerDriver,driver,connector,fairingMount,mirrorNut,mirrorSocket,mirrorCap } from './hardware'
 import { anchors,vehicle,studPosition } from './catalog/vehicle'
 import type {Point} from './types'
 
@@ -413,7 +413,7 @@ export async function assemble(scene:T.Scene,includeDetail=true,signal?:AbortSig
   }
   const bolt=add(a.key,'fastener',a.motion==='fend-rear'?hardwareInstance('hugger-screw',huggerScrew):a.kind==='nut'?hardwareInstance('mirror-nut',mirrorNut):hardwareInstance('screw-'+a.kind,()=>screw(a.kind as 'screw'|'rivet'|'terminal')),home);bolt.quaternion.copy(q)
   if(a.kind==='nut')bolt.add(hardwareInstance('mirror-cap',mirrorCap))
-  const tool=a.kind==='nut'?hardwareInstance('mirror-socket',mirrorSocket):hardwareInstance('driver-'+a.kind,()=>driver(a.kind as 'screw'|'rivet'|'terminal'));tool.quaternion.copy(q);scene.add(tool);tools.set(a.key,tool)
+  const tool=a.motion==='fend-rear'?hardwareInstance('hugger-driver',huggerDriver):a.kind==='nut'?hardwareInstance('mirror-socket',mirrorSocket):hardwareInstance('driver-'+a.kind,()=>driver(a.kind as 'screw'|'rivet'|'terminal'));tool.quaternion.copy(q);scene.add(tool);tools.set(a.key,tool)
   // A physical bore on the moving hanger replaces the static locator ring.
   if(a.motion==='tail-03')continue
   const well=new T.Mesh(wellGeometry,wellMaterial)

@@ -123,6 +123,18 @@ function addHelicalThread(group: T.Group, rootRadius: number, crestRadius: numbe
 /** M6-class fasteners, plastic body rivets, and a battery cable eyelet. */
 // T3330941. The nominal diameter and length are catalogued. The button
 // profile, socket and thread crest are visual estimates, not tool sizing.
+// The longitudinal index and split end cap make axial rotation visible
+// on a phone. This is an illustrative driver, not a specified bit size.
+export function huggerDriver(){
+  const tool=driver('screw')
+  tool.getObjectByName('hex-bit')!.position.z=4.39
+  const paint=new T.MeshStandardMaterial({color:0xffb321,roughness:.56,emissive:0x662000})
+  addBox(tool,[.86,2.8,22.6],[5.13,0,33.4],paint,'turn-index')
+  addBox(tool,[5.6,2.8,.42],[2.6,0,44.88],paint,'cap-index')
+  addCylinder(tool,1.06,.55,45.1,brightSteel,16).name='cap-pivot'
+  return tool
+}
+
 export function huggerScrew(){
   const group=new T.Group()
   group.name='rear-hugger-M5x16'
