@@ -6,12 +6,13 @@ const url=new URL(process.env.PITGUIDE_URL??'http://127.0.0.1:8000/triumph/dayto
 assert.ok(['localhost','127.0.0.1','[::1]'].includes(url.hostname))
 const {courses,steps}=JSON.parse(await readFile('vehicles/daytona-675r-2014/procedures.json','utf8'))
 const courseKey=process.env.PITGUIDE_ALERT_GUIDE??'side'
-assert.ok(['side','tail','rear','chain','front'].includes(courseKey))
+assert.ok(['side','tail','rear','chain','front','nose'].includes(courseKey))
 const guide=courses.find(g=>g.key===courseKey)
 if(courseKey!=='side')url.searchParams.set('course',courseKey)
 const out='.local/qa/alerts/'+courseKey
 await mkdir(out,{recursive:true})
-const browser=await chromium.launch({channel:'chromium',headless:true})
+const browser=await chromium.launch({channel:'chromium',headless:true,
+ args:process.env.PITGUIDE_SOFTWARE==='1'?['--use-angle=swiftshader','--disable-gpu']:[]})
 try{
  for(const [width,height] of [[320,568],[844,390]]){
   const context=await browser.newContext({viewport:{width,height},serviceWorkers:'block',hasTouch:true})
@@ -94,11 +95,22 @@ try{
     const label=await read.evaluate(b=>{
      const box=b.getBoundingClientRect()
      const l=b.querySelector('span').getBoundingClientRect()
+      const range=document.createRange();range.selectNodeContents(b.querySelector('span'))
+      const lines=Array.from(range.getClientRects()).map(r=>({left:r.left,right:r.right,top:r.top,bottom:r.bottom}))
       return {text:b.innerText, width:box.width, height:box.height,
        visible:box.top>=0&&box.bottom<=innerHeight&&l.left>=box.left&&l.right<=box.right&&l.bottom<=box.bottom,
+       lines,
        tap:document.elementFromPoint(box.x+box.width/2,box.y+box.height/2)?.closest('button')===b}
     })
     assert.ok(label.visible&&label.tap&&label.width>=44&&label.height>=44&&label.text.includes(s.alert),description+' one-tap visible alert '+JSON.stringify(label))
+    if(courseKey==='nose'){
+     const bounds=await read.boundingBox()
+     assert.ok(bounds,description+' warning target has a layout box')
+     assert.ok(label.lines.length>0&&label.lines.every(line=>line.left>=0&&line.right<=width&&line.top>=0&&line.bottom<=height),
+      description+' warning text wraps within the visible control '+JSON.stringify(label.lines))
+     assert.ok(label.lines.every(line=>line.left>=bounds.x&&line.right<=bounds.x+bounds.width&&line.top>=bounds.y&&line.bottom<=bounds.y+bounds.height),
+      description+' wrapped warning lines stay inside the tap target')
+    }
     const noticeTorque=read.locator('small b')
     if(s.torque){
      const visibleTorque=await noticeTorque.evaluate(el=>{

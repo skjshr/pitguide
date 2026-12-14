@@ -21,6 +21,8 @@ try {
     { guide: 'chain', phase: 'on', id: 'chain-on-fend-chain-hole' },
     { guide: 'front', phase: 'off', id: 'front-off-fend-front' },
     { guide: 'front', phase: 'on', id: 'front-on-fend-front-hole' },
+    { guide: 'nose', phase: 'off', id: 'nose-off-rubber' },
+    { guide: 'nose', phase: 'on', id: 'nose-on-nose' },
   ]
   for (const { guide, phase, id } of cases) {
     const url = new URL(base)
@@ -52,6 +54,17 @@ try {
       assert.equal(await select.inputValue(), String(i))
     }
     await seeked(index)
+    if(guide==='nose'){
+      const notice=page.locator('dialog .film-preflight')
+      assert.ok(await notice.isVisible(), 'direct cockpit films must show prerequisites without an extra tap')
+      assert.match(await notice.innerText(), /二人で/)
+      assert.match(await notice.innerText(), phase==='off'?/負極から/:/新品の結束バンド2本/)
+      const warnings=page.locator('dialog .film-prep-details')
+      await warnings.locator('summary').click()
+      assert.match(await warnings.innerText(), /補助者がいない/)
+      assert.match(await warnings.innerText(), /走行しない/)
+      await warnings.locator('summary').click()
+    }
     // Some WebKit builds keep the play promise pending across a seek.
     // Bound the wait by observing actual media progress below.
     const time = await film.evaluate(v => { if (v.paused) void v.play(); return v.currentTime })

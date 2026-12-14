@@ -140,6 +140,22 @@ try {
   }
 
   const guardKey = parsedUrl.searchParams.get('guide')
+  if(guardKey==='nose'){
+    for(const [part,folder,center,span] of [
+      ['nose','nose',[1031,196,0],486],
+      ['lampBack','lamp',[1084,221,0],326],
+      ['noseStay','stay',[995,195,0],276],
+    ]){
+      const group='solo-'+folder, files=[]
+      await mkdir(path.join(out,group),{recursive:true})
+      for(const [key,dir] of [...views,['outer-face',[1,.35,.15]],['inner-face',[-1,.38,.36]]]){
+        files.push(await captureView(group,key,dir,'solo',part,{center,span}))
+      }
+      files.push(await captureView(group,'exploded',[-.42,.46,1],'explode',part,{center,span:506}))
+      index.views[group]=files.map(relative)
+      index.sheets.push(await makeContactSheet(group,files,3,5))
+    }
+  }
   const guard = new Map([
     ['rear', {center:[420,369,0],span:305}],
     ['chain',{center:[345,447,-75],span:430}],

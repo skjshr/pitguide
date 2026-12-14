@@ -42,10 +42,27 @@ assert.deepEqual(motions(side.on), [
 // Stable guide counts catch missing shared steps while allowing the deliberate
 // side-guide expansion and per-side installation breakdown.
 const expectedCounts = {
-  side: [19, 20], nose: [26, 26], tail: [12, 12], screen: [2, 2], trim: [4, 5], rad: [7, 7],
-  lamp: [2, 2], indicator: [20, 21], front: [4, 4], rear: [3, 4], chain: [3, 4], all: [36, 35],
+  side: [19, 20], nose: [26, 27], tail: [12, 12], screen: [2, 2], trim: [4, 5], rad: [7, 7],
+  lamp: [2, 2], indicator: [20, 21], front: [4, 4], rear: [3, 4], chain: [3, 4], all: [36, 36],
 }
 assert.deepEqual(Object.fromEntries(guides.map(g => [g.key, [g.off.length, g.on.length]])), expectedCounts)
+
+for (const key of ['nose','all']) {
+  const {on}=byKey.get(key)
+  assert.equal(on.at(-2).id,'nose-on-check')
+  assert.equal(on.at(-1).id,'final')
+  const power=on.findIndex(s=>s.id==='battery-on')
+  assert.ok(power>=0 && power<on.length-2)
+  assert.match(on.at(-2).check,/ヘッドライトとホーン/)
+}
+
+// Both guides must keep the same disconnect warnings and restoration checks.
+for (const phase of ['off','on']) {
+  const cockpit = key => byKey.get(key)[phase].filter(step =>
+    ['mirror','glass','sensor','loomr','looml','nose','rubber','cockpit-check'].includes(step.motion)
+  ).map(step => step.id)
+  assert.deepEqual(cockpit('all'),cockpit('nose'))
+}
 
 // The independent lamp course handles one turn-signal body per side. Keep the
 // order and mounting cautions explicit so the two sides cannot collapse into
