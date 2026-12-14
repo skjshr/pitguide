@@ -17,11 +17,14 @@ try {
     { guide: 'tail', phase: 'on', id: 'tail-on-tail-08' },
     { guide: 'rear', phase: 'off', id: 'rear-off-clear' },
     { guide: 'rear', phase: 'on', id: 'rear-on-fend-rear-hole' },
+    { guide: 'chain', phase: 'off', id: 'chain-off-clear' },
+    { guide: 'chain', phase: 'on', id: 'chain-on-fend-chain-hole' },
   ]
   for (const { guide, phase, id } of cases) {
     const url = new URL(base)
     if (guide !== 'side') url.searchParams.set('guide', guide)
     url.searchParams.set('film', id)
+    console.log('Opening WebKit', guide, phase, id)
     const response = await page.goto(url.href, { waitUntil: 'domcontentloaded' })
     assert.equal(response.status(), 200)
     const film = page.locator('dialog video')
@@ -47,7 +50,9 @@ try {
       assert.equal(await select.inputValue(), String(i))
     }
     await seeked(index)
-    const time = await film.evaluate(async v => { await v.play(); return v.currentTime })
+    // Some WebKit builds keep the play promise pending across a seek.
+    // Bound the wait by observing actual media progress below.
+    const time = await film.evaluate(v => { if (v.paused) void v.play(); return v.currentTime })
     await page.waitForFunction(t => document.querySelector('dialog video').currentTime > t + 0.25, time)
     await film.evaluate(v => v.pause())
     await select.selectOption(String(neighbor))

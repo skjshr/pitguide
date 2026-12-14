@@ -350,7 +350,9 @@ for (const phase of ['off', 'on']) {
   const chainGuide = sideMod.guides.find(guide => guide.key === 'chain')
   assert.ok(chainGuide, 'chain guide missing from catalog')
   const offIndex = chainGuide.off.findIndex(step => step.id === 'chain-off-fend-chain')
-  const onIndex = chainGuide.on.findIndex(step => step.id === 'chain-on-fend-chain-hole')
+  const clearIndex = chainGuide.off.findIndex(step => step.id === 'chain-off-clear')
+  assert.equal(clearIndex, offIndex+1)
+  const onIndex = chainGuide.on.findIndex(step => step.id === 'chain-on-align')
   const checkIndex = chainGuide.off.findIndex(step => step.id === 'chain-off-fend-identify')
   assert.ok(offIndex >= 0, 'chain removal motion step missing')
   assert.ok(onIndex >= 0, 'chain installation motion step missing')
@@ -375,6 +377,8 @@ for (const phase of ['off', 'on']) {
   assert.ok(guardOff.mesh.position.distanceTo(offStart) < 0.5,
     'chain guard removal should start at its installed position')
   pose(offModel, state(chainGuide.off, 'off', offIndex, 1), 'work', 'chain')
+  assert.ok(guardOff.mesh.position.distanceTo(offStart) < 0.5, 'support the guard until both screws are clear')
+  pose(offModel, state(chainGuide.off, 'off', clearIndex, 1), 'work', 'chain')
   assert.ok(guardOff.mesh.position.distanceTo(offStart) > 20,
     'fend-chain removal step did not move the guard')
   assert.equal(guardOff.mesh.visible, true, 'keep the detached guard in view until the next chapter')

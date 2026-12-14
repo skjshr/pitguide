@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "tsc --noEmit && node tools/build.mjs",
-    "test": "node test/content.mjs && node test/catalog.mjs && node test/indicator-routing.mjs && node test/lamp-motion.mjs && node test/kinematics.mjs && node test/regulator-fit.mjs && node test/bracket-fit.mjs && node test/trim-motion.mjs && node test/tail-cables.mjs && node test/tail-panels.mjs && node test/tail-hanger.mjs && node test/hugger-motion.mjs && node test/static-scenes.mjs && node test/worker.mjs",
+    "test": "node test/content.mjs && node test/catalog.mjs && node test/indicator-routing.mjs && node test/lamp-motion.mjs && node test/kinematics.mjs && node test/regulator-fit.mjs && node test/bracket-fit.mjs && node test/trim-motion.mjs && node test/tail-cables.mjs && node test/tail-panels.mjs && node test/tail-hanger.mjs && node test/chain-motion.mjs && node test/hugger-motion.mjs && node test/static-scenes.mjs && node test/worker.mjs",
     "reconstruct": "python tools/reconstruct.py",
     "preview": "python tools/preview.py",
     "render": "node tools/render.mjs",

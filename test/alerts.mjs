@@ -6,7 +6,7 @@ const url=new URL(process.env.PITGUIDE_URL??'http://127.0.0.1:8000/triumph/dayto
 assert.ok(['localhost','127.0.0.1','[::1]'].includes(url.hostname))
 const {courses,steps}=JSON.parse(await readFile('vehicles/daytona-675r-2014/procedures.json','utf8'))
 const courseKey=process.env.PITGUIDE_ALERT_GUIDE??'side'
-assert.ok(['side','tail','rear'].includes(courseKey))
+assert.ok(['side','tail','rear','chain'].includes(courseKey))
 const guide=courses.find(g=>g.key===courseKey)
 if(courseKey!=='side')url.searchParams.set('course',courseKey)
 const out='.local/qa/alerts/'+courseKey

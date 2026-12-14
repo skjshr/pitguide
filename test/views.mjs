@@ -151,6 +151,18 @@ try {
     index.views[group] = files.map(relative)
     index.sheets.push(await makeContactSheet(group, files, 3, 5))
   }
+  if (parsedUrl.searchParams.get('guide') === 'chain') {
+    const group = 'solo-chain'
+    await mkdir(path.join(out, group), {recursive:true})
+    const files = []
+    const camera = {center:[345,447,-75],span:430}
+    for (const [key, dir] of [...views, ['outer-face',[.23,1,.28]], ['inner-face',[-.23,-1,-.28]]]) {
+      files.push(await captureView(group, key, dir, 'solo', 'chain', camera))
+    }
+    files.push(await captureView(group, 'fasteners', [.29,.76,-1], 'explode', 'chain', camera))
+    index.views[group] = files.map(relative)
+    index.sheets.push(await makeContactSheet(group, files, 3, 5))
+  }
   for (const phase of phases) {
     const list = chapters[phase]
     assert.ok(Array.isArray(list) && list.length > 0, `capture.chapters.${phase} must contain steps`)
