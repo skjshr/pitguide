@@ -11,9 +11,52 @@ const { outputFiles } = await build({
   platform: 'node',
   write: false,
 })
-const { catalog } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString('base64')}`)
+const { catalog, savedStepId, stepForSide } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString('base64')}`)
 const guides = catalog()
 const byKey = new Map(guides.map(guide => [guide.key, guide]))
+for(const phase of ['off','on']){
+  const combined = byKey.get('indicator')[phase].find(s=>s.selectSide)
+  for(const side of ['R','L']){
+    const displayed = stepForSide(combined,side)
+    const lamp = byKey.get('lamp')[phase].find(s=>s.side===side)
+    assert.equal(displayed.id,combined.id)
+    for(const field of ['title','loc','side','body','alert','check','note','tool','torque','ref']){
+      assert.equal(displayed[field],lamp[field])
+    }
+  }
+}
+
+// Existing combined-course bookmarks and checkmarks must not leak into the
+// standalone guide, even though both now read the same step records.
+{
+  const bundle = await build({entryPoints:[resolve(project,'src/progress.ts')],write:false,format:'esm'})
+  const {progress} = await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].text).toString('base64'))
+  const prior = {
+    last:{guide:'all',phase:'off',step:'all-off-tail-08'},
+    done:{'all/off/all-off-tail-08':true,'all/on/all-on-tail-08':true,'all/on/tail-on-tail-08':false},
+    notes:{'tray/left':'A'},
+  }
+  let raw = JSON.stringify({version:1,vehicles:{bike:prior,spare:prior}})
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis,'localStorage')
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
+    getItem:()=>raw,setItem:(_,value)=>{raw=value},
+  }})
+  try {
+    const saved = progress('bike',savedStepId)
+    assert.equal(saved.last.step,'tail-off-tail-08')
+    assert(saved.has('all/off/tail-off-tail-08'))
+    assert(!saved.has('tail/off/tail-off-tail-08'))
+    assert(!saved.has('all/on/tail-on-tail-08'))
+    saved.mark('all/off/tail-off-tail-08',false)
+    const reopened = progress('bike',savedStepId)
+    assert(!reopened.has('all/off/tail-off-tail-08'))
+    assert.equal(reopened.note('tray/left'),'A')
+    assert.deepEqual(JSON.parse(raw).vehicles.spare,prior)
+  } finally {
+    if(descriptor)Object.defineProperty(globalThis,'localStorage',descriptor)
+    else delete globalThis.localStorage
+  }
+}
 const motions = steps => steps.map(step => `${step.motion}/${step.side}`)
 const at = (steps, id) => steps.findIndex(step => step.id === id)
 
@@ -62,6 +105,13 @@ for (const phase of ['off','on']) {
     ['mirror','glass','sensor','loomr','looml','nose','rubber','cockpit-check'].includes(step.motion)
   ).map(step => step.id)
   assert.deepEqual(cockpit('all'),cockpit('nose'))
+  const tail = key => byKey.get(key)[phase].filter(s => s.motion.startsWith('tail-'))
+  assert.deepEqual(tail('all'),tail('tail'))
+  for(const step of tail('tail')){
+    const legacy=step.id.replace(/^tail-/,'all-')
+    assert.equal(savedStepId('all',phase,legacy),step.id)
+    assert.equal(savedStepId('tail',phase,legacy),legacy)
+  }
 }
 
 // The independent lamp course handles one turn-signal body per side. Keep the

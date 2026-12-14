@@ -1,11 +1,14 @@
 import type { Guide, Phase, Step, Side, Point } from '../types'
 import { guides } from './side'
+export { stepForSide } from './side'
 import { exteriorAnchors } from '../exterior'
 
 import cockpit from '../../vehicles/daytona-675r-2014/cockpit.json'
 import tray from '../../vehicles/daytona-675r-2014/undertray.json'
 import vehicle from '../../vehicles/daytona-675r-2014/vehicle.json'
 import shortcuts from '../../vehicles/daytona-675r-2014/film-focus.json'
+import series from '../../vehicles/daytona-675r-2014/film-series.json'
+export const filmSeries: Readonly<Record<string,{base:string,baseLabel:string,detail:string,detailLabel:string}>> = series
 export const filmFocus: Readonly<Record<string,Record<Phase,string[][]>>> = shortcuts
 import marks from '../../vehicles/daytona-675r-2014/field-check.json'
 export const fieldMarks: ReadonlyMap<string,string> = new Map(Object.entries(marks))
@@ -13,6 +16,14 @@ export { vehicle }
 export const sideText = {R:'右',L:'左',B:'左右',C:'中央'}
 export const phaseText = {off:'取り外し',on:'取り付け'}
 export function catalog():Guide[]{return guides}
+
+// Earlier combined guides stored their own copies of the tail steps.
+// Preserve their course-scoped progress when reading a pre-merge visit.
+export function savedStepId(guide:string,phase:Phase,id:string){
+ if(guide!=='all'||!id.startsWith('all-'+phase+'-tail-'))return id
+ const shared='tail-'+id.slice(4)
+ return guides.find(g=>g.key===guide)?.[phase].some(s=>s.id===shared)?shared:id
+}
 
 export interface Anchor {
  key:string

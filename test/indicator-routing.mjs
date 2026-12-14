@@ -31,10 +31,10 @@ assert.equal(indicatorOn.torque, '3 N·m')
 
 const tailOff = required('tail-off-tail-05')
 const tailOn = required('tail-on-tail-05')
-for (const step of [tailOff, tailOn]) {
+const combined = procedures.courses.find(course => course.key === 'all')
+for (const [phase,step] of [['off',tailOff], ['on',tailOn]]) {
   const text = `${step.body} ${step.note}`
-  const combined = required(step.id.replace(/^tail-/, 'all-'))
-  for (const key of ['body', 'note']) assert.equal(combined[key], step[key])
+  assert.ok(combined[phase].includes(step.id), 'combined guide shares the VIN-specific tail step')
   assert.match(text, /VIN 601623以降/, `${step.id}: use the VIN threshold, not a suffix`)
   assert.doesNotMatch(text, /VIN末尾601623/)
 }

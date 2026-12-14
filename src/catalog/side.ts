@@ -16,6 +16,15 @@ function resolve(id: string) {
   if (!step) throw Error('Unknown step ' + id)
   return step
 }
+// Reuse the detached component's side-specific instructions but preserve
+// the combined guide's own identity for progress, jumps and film chapters.
+export function stepForSide(step: Step, side: 'R'|'L'): Step {
+  if (!step.selectSide) return step
+  if (!step.sideSteps) return {...step,side}
+  const variant = resolve(step.sideSteps[side])
+  if (variant.side !== side || variant.motion !== step.motion) throw Error('Invalid step variant for '+step.id)
+  return {...variant,id:step.id,selectSide:true,sideSteps:step.sideSteps}
+}
 export const guides: Guide[] = source.courses.map(({key,name,off,on,benchAfter,highlightGroup}) => ({
   key, name, benchAfter, highlightGroup, off: off.map(resolve), on: on.map(resolve),
 }))

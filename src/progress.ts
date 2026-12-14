@@ -76,7 +76,7 @@ const getStorage = (): Storage | null => {
   }
 }
 
-export function progress(vehicleId: string) {
+export function progress(vehicleId: string, resolveStep?: (guide: string, phase: Phase, id: string) => string) {
   const memory = emptyVehicle()
   let storageAvailable = false
   let persistenceDirty = false
@@ -107,6 +107,19 @@ export function progress(vehicleId: string) {
       lastRead = raw ?? undefined
       const stored = data.vehicles[vehicleId]
       if (!stored) return memory
+      if (resolveStep) {
+        const last = stored.last
+        if (last) last.step = resolveStep(last.guide, last.phase, last.step)
+        for (const oldKey of Object.keys(stored.done)) {
+          const [guide, phase, step, ...suffix] = oldKey.split('/')
+          if (!step || (phase !== 'off' && phase !== 'on')) continue
+          const next = resolveStep(guide, phase, step)
+          if (next === step) continue
+          const key = [guide, phase, next, ...suffix].join('/')
+          stored.done[key] ??= stored.done[oldKey]
+          delete stored.done[oldKey]
+        }
+      }
       memory.last = stored.last
       memory.done = stored.done
       memory.notes = stored.notes

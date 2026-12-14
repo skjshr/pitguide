@@ -16,6 +16,7 @@ export interface Step {
   partNo?: string
   handoff?: string
   selectSide?: boolean
+  sideSteps?: Record<'R'|'L',string>
   // One authored movement can have multiple separately checked chapters.
   // parked is defined when all fasteners stay off (true) or seated (false).
   clip?: { from:number, to:number, seconds:number, parked?:boolean }

@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { spawn } from 'node:child_process'
 import { chromium } from 'playwright'
@@ -7,7 +7,7 @@ function options(argv) {
   const out = {
     url: 'http://127.0.0.1:8000/triumph/daytona-675r/2014/?capture=1',
     out: 'render', fps: 30, width: 1920, height: 1080,
-    phase: 'both', chapter: '', guide: '', ffmpeg: 'ffmpeg',
+    phase: 'both', chapter: '', guide: '', side: '', ffmpeg: 'ffmpeg',
   }
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]
@@ -30,9 +30,17 @@ function options(argv) {
   }
   out.guide = guide
   url.searchParams.set('guide', guide)
+  if (url.searchParams.has('side') && url.searchParams.get('side') !== out.side) {
+    throw new Error('Specify the same rider side with --side R or --side L')
+  }
+  if (out.side) {
+    if (!['R','L'].includes(out.side)) throw new Error('--side must be R or L')
+    url.searchParams.set('side',out.side)
+  }
   out.url = url.href
   // Review output for secondary guides never replaces the primary films.
   if (guide !== 'side') out.out = path.join(out.out, 'guides', guide)
+  if (out.side) out.out = path.join(out.out, 'sides', out.side)
   if (out.chapter) {
     if (out.phase === 'both' || !/^[a-z0-9][a-z0-9-]*$/i.test(out.chapter)) {
       throw new Error('--chapter requires an exact step id and --phase off or on')
@@ -164,6 +172,14 @@ async function install(out, temp, phases) {
 }
 
 const config = options(process.argv.slice(2))
+const procedures = JSON.parse(await readFile(new URL('../vehicles/daytona-675r-2014/procedures.json',import.meta.url),'utf8'))
+const course = procedures.courses.find(g=>g.key===config.guide)
+if (!course) throw new Error('Unknown guide: '+config.guide)
+const ids = new Set([...course.off,...course.on])
+const requiresSide = procedures.steps.some(s=>ids.has(s.id) && s.selectSide)
+if (requiresSide !== Boolean(config.side)) {
+  throw new Error(requiresSide ? 'Select rider side with --side R or --side L' : 'This guide does not use --side')
+}
 await mkdir(config.out, { recursive: true })
 const phases = config.phase === 'both' ? ['off', 'on'] : [config.phase]
 if (phases.length === 1) {
@@ -182,10 +198,14 @@ try {
   const page = await context.newPage()
   await page.goto(config.url, { waitUntil: 'networkidle' })
   await page.waitForFunction(() => window.capture && typeof window.capture.frame === 'function' && window.capture.chapters)
-  const { guideKey, chapters } = await page.evaluate(() => ({
-    guideKey: window.capture.guideKey, chapters: window.capture.chapters,
-  }))
+  const { guideKey, chapters, selectable, workSide } = await page.evaluate(() => {
+    const { guideKey, chapters, selectable, workSide } = window.capture
+    return { guideKey, chapters, selectable, workSide }
+  })
   if (guideKey !== config.guide) throw new Error('Guide mismatch: rebuild the local preview')
+  if (selectable !== Boolean(config.side) || workSide !== (config.side || null)) {
+    throw new Error('Check the preview build and specify --side R or --side L only for a selectable guide')
+  }
   const temp = await mkdtemp(path.join(config.out, '.encode-'))
   let installing = false
   try {
@@ -196,6 +216,7 @@ try {
     await writeFile(path.join(temp, 'chapters.json'), JSON.stringify({
       fps: config.fps, width: config.width, height: config.height, phases: rendered,
       ...(config.guide === 'side' ? {} : { guide: config.guide }),
+      ...(workSide ? { side: workSide } : {}),
     }, null, 2) + '\n')
     installing = true
     await install(config.out, temp, phases)

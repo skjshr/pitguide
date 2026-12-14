@@ -151,3 +151,58 @@ for (const phase of ['off', 'on']) {
 }
 
 console.log('PASS nose assembly: four estimated locating projections/seats, open receiver centers, annular support, clear modeled radial margin, shared cowl motion, fixed frame parts, and reversible axial-first sequence. Geometry is an estimate; this does not validate OEM dimensions or physical fit.')
+
+// The combined course visits the back of the bike with the entire cockpit
+// already off. Use lightweight scene nodes to isolate the actual pose logic
+// from camera culling, clipping and transparency. This is not a fit test.
+const combined = guides.find(g => g.key === 'all')
+const groups = {
+  tail: ['seat','passenger','tailTopC','tailR','tailL','tailBaseC'],
+  frame: ['tailLens','tailLamp','rearSignalR','rearSignalL','noseStay','lampSeats'],
+  screen: ['mirrorR','mirrorL','screenC'],
+  nose: ['frontMask','lampBack','lampPins','noseWingL','noseWingR'],
+  indicator: ['blinkerR','blinkerL'],
+}
+const nodes = Object.entries(groups).flatMap(([group,names])=>names.map(id=>({
+  id, group, mesh:new T.Group(), home:new T.Vector3(),
+})))
+const fixture = {pieces:nodes,tools:new Map()}
+const at = (phase,i,t)=>{
+  const r=state(combined[phase],phase,i,t)
+  pose(fixture,r,'work','all')
+  return Object.fromEntries(nodes.map(({id,mesh})=>{
+    const transform=[...mesh.position.toArray(),...mesh.quaternion.toArray()]
+    assert(transform.every(Number.isFinite),id+' has a finite transform')
+    return [id,mesh.visible ? transform : null]
+  }))
+}
+for(const phase of ['off','on']){
+  const steps=combined[phase]
+  const samples=[]
+  for(const [i,step] of steps.entries()){
+    for(const t of [0,.5,1]){
+      const snapshot=at(phase,i,t)
+      assert(snapshot.noseStay && snapshot.lampSeats,'the receiver stays on the frame')
+      if(step.motion.startsWith('tail-') && !['tail-01','tail-02'].includes(step.motion)){
+        for(const id of [...groups.nose,...groups.screen,...groups.indicator]){
+          assert.equal(snapshot[id],null,phase+'/'+step.id+': unexpected '+id)
+        }
+      }
+      if(step.motion==='rubber'){
+        assert(snapshot.tailR && snapshot.tailL && snapshot.tailTopC && snapshot.tailBaseC)
+        assert(!snapshot.seat && !snapshot.passenger)
+        assert.deepEqual(snapshot.lampBack,snapshot.frontMask)
+      }
+      const previous=samples.at(-1)?.snapshot
+      if(previous)for(const {id} of nodes){
+        if(phase==='off' && !previous[id])assert.equal(snapshot[id],null,id+' reappeared at '+step.id)
+        if(phase==='on' && previous[id])assert(snapshot[id],id+' vanished at '+step.id)
+      }
+      samples.push({i,t,snapshot})
+    }
+  }
+  for(const {i,t,snapshot} of samples.reverse()){
+    assert.deepEqual(at(phase,i,t),snapshot,phase+'/'+steps[i].id+' is seek-dependent')
+  }
+}
+console.log('PASS combined guide: staged visibility, fixed stay and reverse seeks across both phases')

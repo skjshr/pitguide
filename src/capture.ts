@@ -1,5 +1,5 @@
 import {duration,state,couplerMoving,whole,focus,ease,type Shot} from './motion'
-import {guides,side} from './catalog/side'
+import {guides,side,stepForSide} from './catalog/side'
 import {vehicle,phaseText,sideText} from './catalog/vehicle'
 import type {Phase,Point} from './types'
 import {jointCue,slotView} from './joint-view'
@@ -16,10 +16,17 @@ export function capture(stage:Awaited<ReturnType<typeof studio>>,gl:HTMLCanvasEl
  const ix=inset.getContext('2d')!
  // Accept only catalog keys. A typo must never label the side-fairing
  // procedure as a different repair.
- const key=new URLSearchParams(location.search).get('guide')??side.key
+ const params=new URLSearchParams(location.search)
+ const key=params.get('guide')??side.key
  const match=guides.find(g=>g.key===key)
  if(!match)throw Error('Unknown capture guide: '+key)
- const guide=match
+ const selectable=[...match.off,...match.on].some(step=>step.selectSide)
+ const workSide=params.get('side')
+ if(workSide!==null&&(!selectable||workSide!=='R'&&workSide!=='L'))throw Error('Invalid capture side for '+key)
+ const guide=workSide?{...match,
+  off:match.off.map(s=>stepForSide(s,workSide)),
+  on:match.on.map(s=>stepForSide(s,workSide)),
+ }:match
  const chapters=Object.fromEntries((['off','on'] as const).map(p=>[p,guide[p].map(s=>({id:s.id,title:s.title,seconds:duration(s,p)}))]))
  function paper(){
   const g=c.createLinearGradient(0,0,0,h)
@@ -185,5 +192,5 @@ export function capture(stage:Awaited<ReturnType<typeof studio>>,gl:HTMLCanvasEl
   stage.test(shot,mode,part);paper();c.drawImage(gl,0,0)
   return out.toDataURL('image/jpeg',.97)
  }
- return {frame,view,chapters,guideKey:guide.key}
+ return {frame,view,chapters,guideKey:guide.key,selectable,workSide}
 }

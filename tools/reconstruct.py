@@ -16,7 +16,11 @@ os.chdir(ROOT)
 DATA = Path('vehicles/daytona-675r-2014')
 VEHICLE = DATA/'vehicle.json'
 CONFIG = json.loads(VEHICLE.read_text('utf8'))
-COURSES = [g['key'] for g in json.loads((DATA/'procedures.json').read_text('utf8'))['courses']]
+PROCEDURES = json.loads((DATA/'procedures.json').read_text('utf8'))
+COURSES = [g['key'] for g in PROCEDURES['courses']]
+SELECTABLE = {s['id'] for s in PROCEDURES['steps'] if s.get('selectSide')}
+SIDES = {g['key']: ('R', 'L') if SELECTABLE.intersection(g['off'] + g['on']) else (None,)
+         for g in PROCEDURES['courses']}
 PY = Path('.venv/Scripts/python.exe' if os.name=='nt' else '.venv/bin/python')
 BLENDER = os.getenv('BLENDER') or shutil.which('blender') or 'C:/Program Files/Blender Foundation/Blender 4.4/blender.exe'
 NPM = shutil.which('npm.cmd' if os.name=='nt' else 'npm') or 'npm'
@@ -160,19 +164,24 @@ def movies():
             *['out/'+a for a in CONFIG['assets'].values()]]
     # Share one local server and one GPU. Reuse each completed and unchanged
     # movie pair independently, but still decode and check all selected pairs.
-    for key in film_guides:
+    for key, side in ((k, s) for k in film_guides for s in SIDES[k]):
         primary=key=='side'
         folder=MOTION if primary else Path('render/guides')/key
         command=['node','tools/render.mjs','--url',BASE+'?capture=1','--out',MOTION if primary else 'render']
         if not primary: command.extend(['--guide',key])
-        print('guide',key,'->',folder,flush=True)
-        rendered=task('movies' if primary else 'movies-'+key,inputs,
+        variant=key
+        if side:
+            folder=folder/'sides'/side
+            command.extend(['--side',side])
+            variant=key+'-'+side
+        print('guide',variant,'->',folder,flush=True)
+        rendered=task('movies' if primary else 'movies-'+variant,inputs,
              [folder/name for name in ('off.mp4','on.mp4','chapters.json')],command)
         if args.dry_run: continue
         if rendered:
             run('node','test/chapter-keyframes.mjs',PITGUIDE_RENDER_DIR=str(folder))
         run('node','test/movie.mjs',PITGUIDE_RENDER_DIR=str(folder),
-            PITGUIDE_MOVIE_QA_DIR='.local/qa/movie' if primary else '.local/qa/guide-films/'+key)
+            PITGUIDE_MOVIE_QA_DIR='.local/qa/movie' if primary else '.local/qa/guide-films/'+variant)
         if primary:
             run(PY,'test/indicator.py',MOTION/'on.mp4','--chapters',MOTION/'chapters.json')
 

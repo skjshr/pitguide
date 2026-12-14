@@ -120,7 +120,7 @@ function sameSnapshot(a, b) {
 for (const key of ['tail', 'all']) {
   const guide = guides.find(row => row.key === key)
   assert.ok(guide, `${key} guide exists`)
-  const frame = (phase,code,t) => state(guide[phase],phase,byId(guide,phase,`${key}-${phase}-tail-${code}`).index,t)
+  const frame = (phase,code,t) => state(guide[phase],phase,byId(guide,phase,`tail-${phase}-tail-${code}`).index,t)
   const lugs = frame('off','07',0).list
   assert.deepEqual(lugs.map(a=>a.side),['R','L','L','L'])
   assert.deepEqual(frame('on','07',0).list.map(a=>a.side),['R'])
@@ -146,12 +146,12 @@ for (const key of ['tail', 'all']) {
     if(frame('off','08',t).amount('tail-08','L')>0)assert.equal(lockTiming(t,false).tip,1,'release before lifting away')
   }
   console.log('PASS '+key+' lugs, rigid front pivot and cable order in 101 samples per phase')
-  const offPlug = byId(guide, 'off', `${key === 'tail' ? 'tail' : 'all'}-off-tail-02`)
-  const offHanger = byId(guide, 'off', `${key === 'tail' ? 'tail' : 'all'}-off-tail-03`)
-  const onHanger = byId(guide, 'on', `${key === 'tail' ? 'tail' : 'all'}-on-tail-03`)
-  const onCheck = byId(guide, 'on', `${key === 'tail' ? 'tail' : 'all'}-on-tail-02`)
-  const offLower = byId(guide, 'off', `${key}-off-tail-09`)
-  const onLower = byId(guide, 'on', `${key}-on-tail-09`)
+  const offPlug = byId(guide, 'off', `tail-off-tail-02`)
+  const offHanger = byId(guide, 'off', `tail-off-tail-03`)
+  const onHanger = byId(guide, 'on', `tail-on-tail-03`)
+  const onCheck = byId(guide, 'on', `tail-on-tail-02`)
+  const offLower = byId(guide, 'off', `tail-off-tail-09`)
+  const onLower = byId(guide, 'on', `tail-on-tail-09`)
   assert.ok(offPlug.index < offHanger.index, `${key}: unplug before removing hanger`)
   assert.ok(onHanger.index < onCheck.index, `${key}: mount hanger before powered check`)
 
