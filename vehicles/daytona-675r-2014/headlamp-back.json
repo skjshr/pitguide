@@ -1,0 +1,24 @@
+{
+  "source": "4A Motoparts, damaged 2014 lamp, rear view 07. Mirrored mean landmarks in a 775 square, registered at bulb spacing. VIN not known.",
+  "confidence": "Count and assembly relationship from 3856909 16.31. Faces and access caps traced. Projected centers, engagement, depths, profiles and clearances are estimates.",
+  "photo": {
+    "axis": 397,
+    "cap": [604,468],
+    "outline": [[420,445],[439,401],[486,342],[519,323],[585,318],[670,330],[729,345],[749,379],[737,410],[689,457],[628,516],[578,537],[511,550],[479,557],[465,543],[456,513],[429,491],[414,479]],
+    "centers": [[542,385],[504,486]],
+    "upperTab": [542,289],
+    "outerTab": [736,309],
+    "slots": [[591,366],[668,357]],
+    "screws": [[517,395],[482,485],[746,414]],
+    "outerAdjuster": [704,427],
+    "innerAdjuster": [489,541]
+  },
+  "fit": {
+    "rearPlane": 1063,
+    "seatPlane": 1040,
+    "tip": 1030,
+    "radius": 3.3,
+    "aperture": 4.6,
+    "seatRadius": 8.1
+  }
+}

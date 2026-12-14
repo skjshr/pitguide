@@ -1,6 +1,7 @@
 import * as T from 'three'
 import trace from '../vehicles/daytona-675r-2014/front.json'
-import {vehicle} from './catalog/vehicle'
+import {anchors,vehicle} from './catalog/vehicle'
+import {skinBore} from './skin-bore'
 
 // Pixel stations run outwards from the centreline of the frontal photograph.
 // Projected h and longitudinal X are fitted to the separate right profile.
@@ -89,6 +90,11 @@ export function mask(s:number,patterns?:Map<string,T.BufferGeometry>){
   const geo=new T.BufferGeometry()
   if(shade)geo.setAttribute('color',new T.BufferAttribute(shade,3))
   geo.setAttribute('position',new T.BufferAttribute(vertices,3));geo.setIndex(faces);geo.computeVertexNormals()
+  if(name==='nose side seam'){
+   const anchor=anchors.find(a=>a.motion==='nose'&&a.side===(s>0?'R':'L'))!
+   const [x,h,d]=anchor.position
+   skinBore(geo,at(x,h,Math.abs(d)),3.35)
+  }
   if(s>0&&!independent)patterns?.set(name,geo)
   const mesh=new T.Mesh(geo,mat);mesh.name=name;group.add(mesh)
  }

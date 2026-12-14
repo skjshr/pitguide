@@ -68,9 +68,10 @@ export function mirrorMount(sign:number){
 // Workshop manual 16.30: two mirror nuts on each side and two screen fixings per side.
 // Their coordinates are schematic. The source confirms counts, not locations.
 for (const [side, sign] of [['R', 1], ['L', -1]] as const) {
-  // Two rear fixings documented at the frame. Display positions are
-  // estimates located on the taper of the nose shell, not measured bores.
-  add('nose', side, '後端・フレーム接合部（位置推定）', [897, 249, 144 * sign], 'screw', [0, 0, sign])
+  // Manual 16.31 confirms one rear fixing per side, not its coordinates.
+  // This estimated point is fitted to the current nose-wing seam surface;
+  // it is not a measured bore or a verified OEM bracket location.
+  add('nose', side, '後端・フレーム接合部（位置推定）', [896.972, 249.314, 145.25 * sign], 'screw', [0, 0, sign])
   const foot=mirrorMount(sign)
   add('mirror', side, '前側ナット', foot.front, 'nut', foot.axis)
   add('mirror', side, '後側ナット', foot.rear, 'nut', foot.axis)

@@ -19,72 +19,72 @@
       {
         "id": "frame",
         "start": 45676,
-        "end": 46828
+        "end": 46868
       },
       {
         "id": "engine",
-        "start": 46828,
-        "end": 62260
+        "start": 46868,
+        "end": 62244
       },
       {
         "id": "radiator",
-        "start": 62260,
-        "end": 65180
+        "start": 62244,
+        "end": 65164
       },
       {
         "id": "subframe",
-        "start": 65180,
-        "end": 67636
+        "start": 65164,
+        "end": 67620
       },
       {
         "id": "tank",
-        "start": 67636,
-        "end": 87660
+        "start": 67620,
+        "end": 87644
       },
       {
         "id": "seat",
-        "start": 87660,
-        "end": 95436
+        "start": 87644,
+        "end": 95420
       },
       {
         "id": "passenger",
-        "start": 95436,
-        "end": 98316
+        "start": 95420,
+        "end": 98300
       },
       {
         "id": "tailBody",
-        "start": 98316,
-        "end": 102588
+        "start": 98300,
+        "end": 102572
       },
       {
         "id": "tailLamp",
-        "start": 102588,
-        "end": 103024
+        "start": 102572,
+        "end": 103008
       },
       {
         "id": "tailLens",
-        "start": 103024,
-        "end": 104368
+        "start": 103008,
+        "end": 104352
       },
       {
         "id": "tailHousing",
-        "start": 104368,
-        "end": 105072
+        "start": 104352,
+        "end": 105056
       },
       {
         "id": "frontMask",
-        "start": 105072,
-        "end": 108048
+        "start": 105056,
+        "end": 107552
       },
       {
         "id": "ramAir",
-        "start": 108048,
-        "end": 108080
+        "start": 107552,
+        "end": 107584
       },
       {
         "id": "cockpit",
-        "start": 108080,
-        "end": 108360
+        "start": 107584,
+        "end": 107864
       }
     ]
   },

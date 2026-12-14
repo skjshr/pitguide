@@ -161,7 +161,7 @@ for s in (-1,1):
  for j in range(5):cyl(363,322,Z(79+j*6),Z(81+j*6),7,alloy,10)
  poly([(574,381),(634,320),(832,221),(926,184),(949,216),(839,249),(795,259),(748,296),(625,362)],Z(60),Z(22),black)
  poly([(423,242),(526,244),(649,294),(607,344),(514,301),(391,263)],Z(45),Z(28),black)
- poly([(893,192),(926,175),(955,185),(1007,195),(1082,191),(1059,239),(994,255),(914,242)],Z(6),Z(36),black)
+ # The hollow fairing stay around the intake is generated in headlamp-back.ts.
 # Rear suspension is modelled separately from the radiator and header pipes.
 # A dedicated core keeps repeated transparent fins off the wiring closeups.
 # Inclined perimeter and tube spacing are estimates; no fin count inferred.
@@ -250,17 +250,44 @@ for x,h,w,b,z,c in [
  ring_join(last,row,c)
  last=row
 cap(last,(214,162,0),black)
-# Rear casing behind the two headlamp reflectors
-part='frontMask'
-# Keep the shroud behind the reflector and the recessed V intake.
-skin([(974,213,218,3),(1048,176,254,79),(1090,196,263,86),(1105,218,265,60),(1111,236,262,31),(1114,251,260,1)],black)
+# Traced rear lamp shells and subframe use independent service geometry.
 # central intake and support behind screen
 part='ramAir'
 poly([(1118,202),(1163,200),(1188,210),(1180,220),(1125,220)],-28,56,black)
 poly([(1135,205),(1160,204),(1175,211),(1167,216),(1138,215)],-25,50,(10,12,15))
-part='frontMask'
+# A rounded return runs outside each gold fork leg, then curves back
+# into the rear of the reflector casing. The width is inferred from
+# model clearance and must not be treated as an OEM dimension.
+def mask_return(sign):
+ # Longitudinal station, top and bottom of side silhouette, lateral
+ # centre, half thickness. Narrow the aft tip instead of a flat plate.
+ sections=np.array([
+  (866,247,249,87,1),(883,238,252,88,4),(910,222,256,89,5),
+  (923,220,257,89,5.5),(970,217,255,88,5.5),(995,210,253,87,5),
+  (1010,202,251,85,5),(1030,192,248,80,5),(1050,198,245,77,5),
+  (1062,202,241,76,4),(1071,205,220,75,3),(1074,207,209,75,1)
+ ],dtype=float)
+ interp=PchipInterpolator(sections[:,0],sections[:,1:])
+ def rounded(x):return math.copysign(abs(x)**.42,x)
+ count=16
+ for i,x in enumerate(np.linspace(sections[0,0],sections[-1,0],39)):
+  top,bottom,offset,radius=interp(x)
+  mid=(top+bottom)/2
+  row=[]
+  for j in range(count):
+   angle=sign*2*pi*j/count
+   row.append((x,mid+(bottom-mid)*rounded(cos(angle)),sign*(offset+radius*rounded(sin(angle)))))
+  for j in range(count):
+   if not i:tri(row[j],row[j-1],(x,mid,sign*offset),black)
+   else:quad(prev[j-1],prev[j],row[j],row[j-1],black)
+  prev=row
+ for j in range(count):tri(row[j-1],row[j],(x,mid,sign*offset),black)
 for s in [-1,1]:
- poly([(866,248),(910,222),(978,216),(1030,192),(1074,207),(1062,241),(995,253),(923,257)],s*72,s*12,black)
+ part='frontMask'
+ mask_return(s)
+ # Lower shield belongs to the stationary engine-side context.
+ # This isolated patch must never follow the headlamp shroud.
+ part='frame'
  poly([(849,405),(880,365),(913,344),(911,393),(889,442),(863,468)],s*62,s*10,dark)
 
 # Lighting, canopy and mirror assemblies use native curved surfaces.

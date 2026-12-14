@@ -13,6 +13,8 @@ import { indicator } from './indicator'
 import { regulator } from './regulator'
 import { regulatorBracket } from './regulator-bracket'
 import { mask } from './mask'
+import {headlampBack} from './headlamp-back'
+import {noseRearMount} from './nose-rear-mount'
 import { noseLoom } from './nose-loom'
 import { infill,upperInfills } from './infill'
 import {tail,tailTop,tailBase,tailTongue,tailSocket} from './tail'
@@ -345,12 +347,21 @@ export async function assemble(scene:T.Scene,includeDetail=true,signal?:AbortSig
   if(id==='ramAir'||id==='headlight')continue
   add(id,id==='seat'||id==='passenger'?'tail':'frame',id==='seat'?riderPad(geo,mat):new T.Mesh(geo,mat))
  }
+ const rearLamp=headlampBack(pos)
+ add('lampBack','nose',rearLamp.housing)
+ add('lampPins','nose',rearLamp.posts)
+ add('noseStay','frame',rearLamp.frame)
+ add('lampSeats','frame',rearLamp.seats)
+ add('mirrorPads','frame',rearLamp.rubbers)
  add('screenC','screen',screen)
  for(const {s,side,rear,mirrorUnit,arch,wing,loom,wire,lead} of sides){
   add('tail'+side,'tail',rear)
   add('mirror'+side,'screen',mirrorUnit)
   add('arch'+side,'nose',arch)
   add('noseWing'+side,'nose',wing)
+  const rearMount=noseRearMount(pos,s,wing)
+  add('noseEar'+side,'nose',rearMount.fairing)
+  add('noseReceiver'+side,'frame',rearMount.frame)
   add('loom'+side,'frame',loom)
   add('noseWire'+side,'frame',wire).visible=false
   add('harness'+side,'side',lead)
@@ -437,7 +448,7 @@ export async function assemble(scene:T.Scene,includeDetail=true,signal?:AbortSig
   if(a.kind==='nut')bolt.add(hardwareInstance('mirror-cap',mirrorCap))
   const tool=a.motion==='fend-front'?hardwareInstance('front-guard-driver',frontGuardDriver):a.motion==='fend-chain'?hardwareInstance('chain-axis',chainBit):a.motion==='fend-rear'?hardwareInstance('hugger-driver',huggerDriver):a.kind==='nut'?hardwareInstance('mirror-socket',mirrorSocket):hardwareInstance('driver-'+a.kind,()=>driver(a.kind as 'screw'|'rivet'|'terminal'));tool.quaternion.copy(q);scene.add(tool);tools.set(a.key,tool)
   // A physical bore on the moving hanger replaces the static locator ring.
-  if(a.motion==='tail-03')continue
+  if(a.motion==='tail-03'||a.motion==='nose')continue
   const well=new T.Mesh(wellGeometry,wellMaterial)
   well.userData.side=bolt.userData.side=a.side
   well.quaternion.copy(q);add('well-'+a.key,'hole',well,home)
