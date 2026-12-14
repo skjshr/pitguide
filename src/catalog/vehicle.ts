@@ -60,7 +60,8 @@ anchor('battery','C','黒 −',[440,215,39],[0,1,0],'terminal')
 anchor('battery','C','赤 ＋',[440,215,-39],[0,1,0],'terminal')
 anchors.push(...exteriorAnchors)
 export function targets(step:Step,phase:Phase){
- const found=anchors.filter(a=>(a.motion===(step.motion==='hookin'?'hook':step.motion==='seatback'?'seat':step.motion)
+ if(step.clip?.parked!==undefined)return []
+ const found=anchors.filter(a=>(a.motion===(step.motion==='fend-rear-hole'?'fend-rear':step.motion==='hookin'?'hook':step.motion==='seatback'?'seat':step.motion)
     ||step.motion==='rad'&&['low','high'].includes(a.motion))
    && (step.side==='B'||step.side==='C'||a.side===step.side||a.side==='C'))
  // Rear indicators reconnect with the hanger. The later powered check has no plug operation.

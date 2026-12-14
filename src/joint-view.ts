@@ -123,6 +123,13 @@ export function jointCue(r:State){
   if(r.on)return '① 右前のツメを溝に合わせる'
   return r.t<.29?'① 右を外へ開いて前を抜く':r.t<.43?'左側へ・ワイヤーに注意':r.t<.6?'② 左を後ろへずらす':r.t<.76?'③ 後端を上げて中央を外す':r.t<.94?'④ 左を外へ開いて前を抜く':'左は支えたまま'
  }
+ if(r.k==='fend-rear'){
+  const i=r.list.findIndex(a=>r.bolt(a).u>0&&r.bolt(a).u<1)
+  if(i>=0)return (i+1)+' ／ 3　'+(!r.on?'支えて外す':r.bolt(r.list[i]).hand?'手で掛ける':'本締め')
+  if(r.step.clip?.parked===false)return '接触がないか確認'
+  if(r.on)return r.step.clip?.parked?'3つの穴を合わせる':r.step.torque?'3本を本締め':'3本とも手で掛ける'
+  return !r.step.clip?.parked?'本体を支える':r.t<.92?'支えて取り出す':'本体の離脱を確認'
+ }
  if(r.k==='tail-08'){
   if(r.on)return r.t<.17?'① 前のツメを溝へ':r.t<.295?'② 中央を下側パネルの上へ':r.t<.43?'③ 前へ滑らせ、後ろをランプへ':r.t<.54?'左のロックワイヤーへ':r.t<.66?'④ インナー先端をレバーへ':r.t<.745?'④ 溝に通して向きを戻す':r.t<.91?'⑤ 外筒を受けに戻す':'キーで動きと戻りを確認'
   return r.t<.35?'① 外筒を受けから外す':r.t<.56?'溝にワイヤーを合わせる':r.t<.78?'② インナー先端を外す':'パネルを支える'

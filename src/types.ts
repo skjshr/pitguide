@@ -15,6 +15,9 @@ export interface Step {
   torque?: string
   partNo?: string
   selectSide?: boolean
+  // One authored movement can have multiple separately checked chapters.
+  // parked is defined when all fasteners stay off (true) or seated (false).
+  clip?: { from:number, to:number, seconds:number, parked?:boolean }
   confidence: 'manual' | 'unverified'
   motion: string
   side: Side

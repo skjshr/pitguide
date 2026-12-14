@@ -13,7 +13,7 @@ import {setTailLoom} from './tail-loom'
 import {poseSeatLock} from './seat-lock'
 
 export const ease=(t:number,a=0,b=1)=>T.MathUtils.smoothstep(t,a,b)
-export const duration=(s:Step,p:Phase)=>s.motion==='indy'?10:s.motion==='mirror'?24:s.motion==='tail-08'?14:s.motion==='tail-07'&&p==='off'?13:s.motion==='rad'?8:Math.max(s.motion==='indicator'?8:6,3+2.25*targets(s,p).length)
+export const duration=(s:Step,p:Phase)=>s.clip?s.clip.seconds:s.motion==='indy'?10:s.motion==='mirror'?24:s.motion==='tail-08'?14:s.motion==='tail-07'&&p==='off'?13:s.motion==='rad'?8:Math.max(s.motion==='indicator'?8:6,3+2.25*targets(s,p).length)
 // Most fixings are stationary during a step. Share their endpoint
 // records, keeping fractional sibling motions on the regular path.
 type BoltPose=Readonly<{active:boolean,u:number,n:number,hand:boolean,turn?:number,cover?:number}>
@@ -58,11 +58,13 @@ function mirrorSlot(on:boolean,index:number,cap:boolean){
 }
 export function state(steps:Step[],phase:Phase,i:number,t:number){
  const step=steps[i], k=alias(step.motion),on=phase==='on'
+ const clip=step.clip,progress=t
+ if(clip)t=clip.from+(clip.to-clip.from)*progress
  let targetPair=targetLookups.get(step)
  if(!targetPair){targetPair={off:targets(step,'off'),on:targets(step,'on')};targetLookups.set(step,targetPair)}
  const list=targetPair[phase]
  const {moves,index}=lookups(steps)
- const staged=['seat','guard','high','low','mirror','glass','fend-front','fend-front-hole','tail-03','tail-04','tail-09']
+ const staged=['seat','guard','high','low','mirror','glass','fend-rear','fend-front','fend-front-hole','tail-03','tail-04','tail-09']
  // Hold the shell still during the camera handoff from the upper slots
  // to the lower grommet. Motion is sampled identically by Blender and WebGL.
  const q=on&&k==='stud'
@@ -95,6 +97,10 @@ export function state(steps:Step[],phase:Phase,i:number,t:number){
    const width=(.71-start)/(list.length-1)
    return {from:start+index*width,to:start+(index+1)*width}
   }
+  if(k==='fend-rear'&&on){
+   const from=(t<.65?.36:.67)+.092*index
+   return {from,to:from+.092}
+  }
   if(join){
    const from=t<.5?.08:.55
    return {from:from+.19*index,to:from+.19*(index+1)}
@@ -119,7 +125,7 @@ export function state(steps:Step[],phase:Phase,i:number,t:number){
   if(stages.has(id))return stages.get(id)!
   const j=index.get((on&&m==='tail-02'?'tail-03':m)+'|'+side)??-1
   let n=j<0?0:j<i?1:j>i?0:q
-  if(j===i){
+  if(j===i||(clip&&m===k)){
    // Show the two cockpit panels separately so each locating tongue can
    // be followed. The order on screen is illustrative.
    if(m==='lift'){
@@ -169,6 +175,7 @@ export function state(steps:Step[],phase:Phase,i:number,t:number){
   return {rotation,offset}
  }
  function bolt(a:Anchor):BoltPose{
+  if(clip?.parked!==undefined&&a.motion===k)return clip.parked?removed:seated
   const active=serial(a)>=0&&k!=='rad'
   // The lower joint must already be aligned before either screw is
   // torqued. Keep a small standoff visible during the hand-start pass.
@@ -185,10 +192,10 @@ export function state(steps:Step[],phase:Phase,i:number,t:number){
    const n=turn*.18+.82*(on?1-ease(nut,.07,.38):ease(nut,.54,.88))
    return {active,u:hand?cap:nut,n,hand,turn,cover}
   }
-  if(active&&join){
+  if(active&&(join||on&&k==='fend-rear')){
    const {from,to}=segment(serial(a))!
    const u=T.MathUtils.clamp((t-from)/(to-from),0,1)
-   const hand=t<.5
+   const hand=t<(join?.5:.65)
    const n=hand?1-.92*ease(u,.08,.95):.08*(1-ease(u,.24,.82))
    return {active,u,n,hand}
   }
@@ -200,7 +207,15 @@ export function state(steps:Step[],phase:Phase,i:number,t:number){
   }
   return {active,u,n,hand:false}
  }
- return {k,step,list,on,amount,shift,panelPose,bolt,segment,t,moves}
+ // The pointer and scrub bar use chapter time. Camera, screws and panel
+ // share the continuous motion clock even when a chapter is opened directly.
+ const chapterSegment=clip?(i:number)=>{
+  const part=segment(i)
+  if(!part)return
+  const span=clip.to-clip.from
+  return {from:(part.from-clip.from)/span,to:(part.to-clip.from)/span}
+ }:segment
+ return {k,step,list,on,amount,shift,panelPose,bolt,segment,chapterSegment,t,progress,moves}
 }
 export type State=ReturnType<typeof state>
 
@@ -247,6 +262,12 @@ export function infillTravel(motion:string,t:number,sign:number){
  if(motion!=='high')return delta(55*t,91*t,0)
  const forward=t*T.MathUtils.smoothstep(t,0,.22)
  return delta(100*forward,45*forward,-sign*34*(1-(1-t)**9))
+}
+// A clearance example. Seat the part over all three mounts before
+// engaging any screw. The manual supplies no extraction vector.
+export function huggerTravel(n:number,on:boolean){
+ const slide=ease(n,on?.39:.33,1)
+ return delta(-28*slide,-56*ease(n,0,on?.38:.32),-225*slide)
 }
 export function pose(model:Model,r:State|null,mode:string,part:string){
  const {pieces,tools}=model
@@ -312,7 +333,21 @@ export function pose(model:Model,r:State|null,mode:string,part:string){
   if(lamp)indicatorLead(mesh,s,null)
   const isPanel=group==='side'||group==='indicator'
   const a=hardware.get(id.replace(/^well-/,''))
+  if(!r&&part==='rear'&&(mode==='solo'||mode==='explode')){
+   mesh.visible=group==='rear'||mode==='explode'&&group==='fastener'&&a?.motion==='fend-rear'
+   if(mesh.visible&&a){
+    const axis=vec(a.axis)
+    mesh.position.addScaledVector(axis,64)
+    mesh.quaternion.setFromUnitVectors(upZ,axis)
+   }
+   continue
+  }
   if(frontService&&a&&!a.motion.startsWith('fend-front')){mesh.visible=false;continue}
+  // With the tail faded, seat and battery fasteners can otherwise appear
+  // to be additional screws on the hugger.
+  if(a&&r?.moves.has('fend-rear')&&(r.k==='fend-rear'||r.k==='fend-identify')&&a.motion!=='fend-rear'){
+   mesh.visible=false;continue
+  }
   if(a?.kind==='coupler'){
    const rest=mesh.userData.socketRest??=mesh.quaternion.clone()
    mesh.quaternion.copy(rest)
@@ -323,7 +358,7 @@ export function pose(model:Model,r:State|null,mode:string,part:string){
    if(a.motion==='guard'&&r.k!=='guard'){mesh.visible=false;continue}
    if(a.motion==='guard'&&current)mesh.visible=true
    if(group==='hole'){
-    mesh.visible=n>.02&&current
+    mesh.visible=n>.02&&current&&a.motion!=='fend-rear'
     continue
    }
    if(current)active.add(id)
@@ -361,7 +396,8 @@ export function pose(model:Model,r:State|null,mode:string,part:string){
     plug.position.sub(delta(-25*free,-13*free,(a.side==='L'?-1:1)*318*free).applyQuaternion(mesh.quaternion.clone().invert()))
     mesh.visible=free<.99||current
    }else{
-    const progress=r.on&&current&&r.k==='both'?n:r.on?1-.86*ease(u,.06,.67)-.14*ease(u,.75,.94):ease(u,.1,.75)
+    const rear=a.motion==='fend-rear'
+    const progress=rear?Math.min(1,n*2.4):r.on&&current&&r.k==='both'?n:r.on?1-.86*ease(u,.06,.67)-.14*ease(u,.75,.94):ease(u,.1,.75)
     mesh.quaternion.copy(orientation)
     if(a.kind==='rivet'||a.kind==='terminal'){
      const pin=mesh.getObjectByName('pin')
@@ -371,20 +407,21 @@ export function pose(model:Model,r:State|null,mode:string,part:string){
     }else{
      mesh.rotateZ((current?progress:n)*Math.PI*5)
      mesh.position.addScaledVector(axis,47*n)
+     if(rear)mesh.position.add(delta(0,-95*ease(n,.63,1),(a.side==='L'?-85:85)*ease(n,.56,1)))
     }
     const tool=tools.get(id)!
     if(current&&!hand&&u>0&&u<1&&(a.kind==='screw'||a.kind==='rivet')){
      tool.visible=true
      const rivet=a.kind==='rivet'
-     const approach=r.k==='both'?0:rivet&&r.on?.42:r.on?.48:0
-     const leave=rivet&&!r.on?.36:.87
+     const approach=r.k==='both'||rear?0:rivet&&r.on?.42:r.on?.48:0
+     const leave=rear&&!r.on?.39:rivet&&!r.on?.36:.87
      const away=1-ease(u,approach,approach+.115)+ease(u,leave,leave+.12)
      tool.visible=away<.999
      tool.position.copy(mesh.position).addScaledVector(axis,55*away+(rivet?3*ease(n,0,.37):0))
      tool.quaternion.copy(mesh.quaternion)
      if(rivet)tool.rotateZ(ease(n,0,.37)*Math.PI*3)
     }
-    mesh.visible=n<.999||current
+    mesh.visible=n<.999||current&&!rear
    }
   }else if(a){
    mesh.visible=group!=='hole'&&a.motion!=='guard'
@@ -440,12 +477,12 @@ export function pose(model:Model,r:State|null,mode:string,part:string){
    if(group==='nose'||['headlight','ramAir','frontMask'].includes(id)){m='rubber';d=delta(210,-15,0).multiplyScalar(am(m))}
    if(id==='tailLamp'||id.startsWith('rearSignal')){m='tail-03';d=delta(-78,52,0).multiplyScalar(am(m))}
    if(['front','rear','chain'].includes(group)){
-    m='fend-'+group+(r?.on?'-hole':'')
+    m='fend-'+group+(r?.on&&group!=='rear'?'-hole':'')
     const n=am(m,group==='chain'?'L':'C')
     // Start the front illustration with the wheel and calipers already off.
     // These short clearance poses do not prescribe a measured removal path.
-    d=(group==='front'?delta(107,36,0):group==='rear'?delta(-58,-28,-113):delta(-55,-65,-103)).multiplyScalar(n)
-    if(group==='chain'&&r?.k==='chain-check'||group==='rear'&&r?.k==='fend-identify'||group==='front'&&r?.k==='fend-front-view')active.add(id)
+    d=group==='rear'?huggerTravel(n,!!r?.on):(group==='front'?delta(107,36,0):delta(-55,-65,-103)).multiplyScalar(n)
+    if(group==='chain'&&r?.k==='chain-check'||group==='rear'&&r?.k==='fend-identify'&&r.moves.has('fend-rear')||group==='front'&&r?.k==='fend-front-view')active.add(id)
    }
    if(m){
     mesh.position.add(d)

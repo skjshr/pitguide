@@ -204,9 +204,9 @@ function go(i:number,keepPlaying=false,keepUndo=false){
  const underView=focus(s).dir[1]<-.9&&list.length>0&&list.every(a=>a.axis[1]<-.9)
  const upperJoint=['hook','hookin','stud'].includes(s.motion)
  const lugs=['tail-06','tail-07','tail-08'].includes(s.motion)
- const orientation=lugs?(s.motion==='tail-08'?'左':'右')+'　/　乗車基準':upperJoint?'乗車時の'+sideText[s.side]:
+ const orientation=s.clip?'後輪上・位置は推定':lugs?(s.motion==='tail-08'?'左':'右')+'　/　乗車基準':upperJoint?'乗車時の'+sideText[s.side]:
   underView?'底面図　作業は横から':s.motion==='reg'?sideText[s.side]+'カウル裏':s.motion==='lift'?'左右・片側ずつ':sideText[s.side]+'　/　乗車基準'
- const hasCue=upperJoint||['both','reg','indicator','indy','mirror','tail-02','tail-03','tail-06','tail-07','tail-08','tail-10'].includes(s.motion)
+ const hasCue=upperJoint||['both','reg','indicator','indy','mirror','tail-02','tail-03','tail-06','tail-07','tail-08','tail-10','fend-rear','fend-rear-hole'].includes(s.motion)
  $('status').classList.toggle('upper-joint',upperJoint)
  $('status').innerHTML='<span class="plate">'+orientation+'</span>'+(hasCue?'<span class="joint-action" id="joint-action"></span>':'')
  $('views').innerHTML=(clip()?btn('movie','MP4','play','glass video-trigger'):'')+btn('reset','視点を戻す','reset','glass','',true)+btn('full','全画面','full','glass','',true)
@@ -295,7 +295,7 @@ function render(){
   }
   const r=state(steps(),phase,index,time)
   const target=stage?.ctx().selected??-1
-  const segment=r.segment(target)
+  const segment=r.chapterSegment(target)
   if(segment&&(time>segment.to+.001||time+.001<segment.from)){
    stage?.clearSelection()
    sync()
@@ -308,7 +308,7 @@ function render(){
    const direction=(r.t<.35?'右':'左')+'　/　乗車基準'
    if(plate&&plate.textContent!==direction)plate.textContent=direction
   }
-  const follow=playing||r.k==='both'||r.k==='hook'||r.k==='stud'&&r.on||r.k==='seat'&&!r.on
+  const follow=playing||r.k==='both'||r.k==='hook'||r.k==='stud'&&r.on||r.k==='seat'&&!r.on||r.k==='fend-rear'||r.k==='fend-identify'&&r.moves.has('fend-rear')
   stage?.draw(r,follow&&!matchMedia('(prefers-reduced-motion: reduce)').matches)
  }else stage?.draw(null)
 }
@@ -640,7 +640,7 @@ async function init(){
   if(previous&&last){guide=previous;phase=last.phase}
  }
  if(!watch&&params.has('guide')&&requestedGuide){
-  if(guide.benchAfter&&params.get('phase')==='on')phase='on'
+  if(params.get('phase')==='on')phase='on'
   const at=guide.benchAfter?guide[phase].findIndex(row=>row.side===params.get('side')):0
   go(Math.max(0,at))
  }
@@ -668,7 +668,7 @@ async function init(){
    // A connector may be behind the loose panel at the start. A second
    // tap returns to that view unless the user has played or scrubbed.
    const r=state(steps(),phase,index,time)
-   const segment=r.segment(selected)
+   const segment=r.chapterSegment(selected)
    if(segment){
     if(r.list.length===1&&r.list[selected].kind==='coupler')beforeZoom=time
     time=segment.from

@@ -29,6 +29,10 @@
     "off": [["tail-off-tail-05","左右パネルの固定部"],["tail-off-tail-08","左のロックワイヤー"],["tail-off-tail-10","尾灯の配線"]],
     "on": [["tail-on-tail-09","下側パネルと尾灯"],["tail-on-tail-08","左のツメとワイヤー"],["tail-on-tail-05","左右パネルの固定"]]
   },
+  "rear": {
+    "off": [["rear-off-fend-identify","部品の確認"],["rear-off-fend-rear","固定3本"],["rear-off-clear","本体を取り出す"]],
+    "on": [["rear-on-align","位置合わせ"],["rear-on-start","仮止め"],["rear-on-fend-rear-hole","本締め"],["rear-on-check","隙間の点検"]]
+  },
   "screen": {
     "off": [["screen-off-mirror","ミラー"],["screen-off-glass","スクリーン"]],
     "on": [["screen-on-glass","スクリーン"],["screen-on-mirror","ミラー"]]

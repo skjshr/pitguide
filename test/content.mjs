@@ -21,7 +21,8 @@ const records = new Map(steps.map(s => [s.id,s]))
 assert.equal(records.size,steps.length,'unique step ids')
 const fairings=guides.find(g=>g.key==='side')
 const tail=guides.find(g=>g.key==='tail')
-for(const id of [...fairings.off,...fairings.on,...tail.off,...tail.on]){
+const rear=guides.find(guide=>guide.key==='rear')
+for(const id of [...fairings.off,...fairings.on,...tail.off,...tail.on,...rear.off,...rear.on]){
   const alert=records.get(id)?.alert
   assert.ok(alert&&alert.length<=12,id+' needs a short first-screen warning')
 }

@@ -43,7 +43,7 @@ assert.deepEqual(motions(side.on), [
 // side-guide expansion and per-side installation breakdown.
 const expectedCounts = {
   side: [19, 20], nose: [26, 26], tail: [12, 12], screen: [2, 2], trim: [4, 5], rad: [7, 7],
-  lamp: [2, 2], indicator: [20, 21], front: [2, 1], rear: [2, 1], chain: [2, 1], all: [36, 35],
+  lamp: [2, 2], indicator: [20, 21], front: [2, 1], rear: [3, 4], chain: [2, 1], all: [36, 35],
 }
 assert.deepEqual(Object.fromEntries(guides.map(g => [g.key, [g.off.length, g.on.length]])), expectedCounts)
 

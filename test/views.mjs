@@ -64,7 +64,9 @@ for (const group of ['whole', 'solo-R', 'solo-L', 'off', 'on']) {
   await mkdir(path.join(out, group), { recursive: true })
 }
 
-const browser = await chromium.launch({ channel: 'chromium', headless: true })
+const browser = await chromium.launch(process.env.PITGUIDE_RENDER_CHROME === '1'
+  ? {channel:'chrome', args:['--use-angle=d3d11','--enable-gpu','--ignore-gpu-blocklist']}
+  : {channel:'chromium',headless:true})
 const index = { url: parsedUrl.origin + parsedUrl.pathname, viewport: { width: 1920, height: 1080 }, views: {}, phases: {} }
 try {
   const context = await browser.newContext({ viewport: index.viewport, deviceScaleFactor: 1 })
@@ -110,8 +112,8 @@ try {
     }
   })
 
-  async function captureView(group, key, dir, mode = '', part = 'R') {
-    const image = await page.evaluate(([direction, captureMode, side]) => window.capture.view(direction, captureMode, side), [dir, mode, part])
+  async function captureView(group, key, dir, mode = '', part = 'R', camera) {
+    const image = await page.evaluate(args => window.capture.view(...args), [dir, mode, part, camera])
     const file = path.join(out, group, `${key}.jpg`)
     await saveDataUrl(file, image, `view ${group}/${key}`)
     return file
@@ -137,6 +139,18 @@ try {
     index.sheets.push(await makeContactSheet(group, files, 3, 4))
   }
 
+  if (parsedUrl.searchParams.get('guide') === 'rear') {
+    const group = 'solo-rear'
+    await mkdir(path.join(out, group), {recursive:true})
+    const files = []
+    const camera = {center:[420,369,0],span:305}
+    for (const [key, dir] of [...views, ['outer-face',[.23,1,.28]], ['inner-face',[-.23,-1,-.28]]]) {
+      files.push(await captureView(group, key, dir, 'solo', 'rear', camera))
+    }
+    files.push(await captureView(group, 'fasteners', [.29,.76,-1], 'explode', 'rear', camera))
+    index.views[group] = files.map(relative)
+    index.sheets.push(await makeContactSheet(group, files, 3, 5))
+  }
   for (const phase of phases) {
     const list = chapters[phase]
     assert.ok(Array.isArray(list) && list.length > 0, `capture.chapters.${phase} must contain steps`)
