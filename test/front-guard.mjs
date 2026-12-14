@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { build } from 'esbuild'
 import { fileURLToPath } from 'node:url'
 import * as T from 'three'
@@ -23,6 +25,37 @@ await build({
   outfile: fileURLToPath(bundle),
 })
 const { state, pose, guides, pos, fenderEar, lowerForkMount, brakeLink, frontGuardDriver, guardBolt } = await import(bundle)
+// In the service view the wheel is absent. In the assembled view it
+// must be free to turn at every angle. Bound both rotating surfaces by
+// cylinders around the actual axle, independently of their angular pose.
+const bytes = await readFile(new URL('public/cad/detail.glb', root))
+const loader = new GLTFLoader().register(() => ({ name:'no-textures',loadTexture:()=>Promise.resolve(null) }))
+const { scene } = await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset+bytes.length), '')
+scene.scale.setScalar(1000)
+scene.updateMatrixWorld(true)
+const brakes=scene.getObjectByName('Front_twin_discs_and_cast_Brembo_calipers')
+const axle=pos(1105,533,0)
+const envelopes=['Brake rotor | stainless','Brake carrier | dark alloy'].map(name=>{
+  const part=brakes.children.find(mesh=>mesh.material.name===name)
+  const points=part.geometry.getAttribute('position')
+  let radius=0,width=0
+  for(let i=0;i<points.count;i++){
+    const p=new T.Vector3().fromBufferAttribute(points,i).applyMatrix4(part.matrixWorld).sub(axle)
+    radius=Math.max(radius,Math.hypot(p.x,p.y))
+    width=Math.max(width,Math.abs(p.z))
+  }
+  assert.ok(radius>0&&width>0)
+  return {name,radius,width}
+})
+function checkRotation(mesh,side){
+  if(!mesh.isMesh)return
+  const bounds=new T.Box3().setFromObject(mesh,true).translate(axle.clone().negate())
+  const near=bounds.clampPoint(new T.Vector3(),new T.Vector3())
+  for(const {name,radius,width} of envelopes){
+    assert(Math.hypot(near.x,near.y)>radius||Math.abs(near.z)>width,
+      side+' '+mesh.name+' overlaps rotating envelope of '+name)
+  }
+}
 const guide = guides.find(g => g.key === 'front')
 const model = { pieces: [], tools: new Map() }
 function add(id, group, mesh = new T.Group(), home = new T.Vector3()) {
@@ -47,6 +80,7 @@ for (const [side, sign] of [['R', 1], ['L', -1]]) {
     assert(axis.distanceTo(new T.Vector3(0, 0, sign)) < 1e-6, 'assembled bolt faces out through its bore')
   }
   stay.updateMatrixWorld(true)
+  for(const assembly of [ear,stay]) assembly.traverse(mesh=>checkRotation(mesh,side))
   const targets = [...ear.children.filter(c => c.name !== 'guard-witness'), ...stay.children]
   for (const a of anchors.filter(a => a.side === side)) {
     const origin = pos(...a.position)
@@ -148,4 +182,4 @@ for(const phase of ['off','on']){
 }
 pose(model, null, '', '')
 assert(!hose.visible && wheel.visible)
-console.log('PASS front guard bores, attached supports, hose continuity, hand pass and four tool sequences')
+console.log('PASS front guard bores, rotating disc clearance, attached supports, hose continuity, hand pass and four tool sequences')
