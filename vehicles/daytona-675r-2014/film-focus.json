@@ -1,4 +1,12 @@
 {
+  "indicator": {
+    "off": [["indicator-off-indy","灯体を外す"]],
+    "on": [["indicator-on-indy","灯体を固定する"]]
+  },
+  "all": {
+    "off": [["fairing-stud-off-l","左カウルの突起"],["indicator-off-l","左の配線"],["tail-off-tail-02","後ろの配線"],["tail-off-tail-09","下側パネル"] ],
+    "on": [["indicator-on-l","左の配線"],["fairing-cockpit-three-on-l","上縁のねじ"],["tail-on-tail-02","後部の灯火"],["final","最終確認"]]
+  },
   "side": {
     "off": [
       ["fairing-join-two-off", "底の連結ねじ"],

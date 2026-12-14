@@ -18,6 +18,7 @@ try {
   const saved=()=>page.evaluate(()=>localStorage.getItem('pitguide.progress.v1'))
   await page.locator('#loading').waitFor({state:'hidden',timeout:90000})
   const step=id=>procedures.steps.find(s=>s.id===id)
+  const selected=id=>step(step(id).sideSteps?.R||id)
   for(const key of keys){
     const guide=procedures.courses.find(c=>c.key===key)
     await button('courses').click()
@@ -39,7 +40,8 @@ try {
       assert.equal(await shots.count(),links[key][phase].length)
       for(const [id] of links[key][phase]){
         const nth=guide[phase].indexOf(id)
-        const chapter=await page.evaluate(([key,phase,i])=>{
+        const variant=!!step(id).sideSteps
+        const chapter=variant?{id,time:0}:await page.evaluate(([key,phase,i])=>{
           const film=key==='side'?window.pitMovies:window.pitCollection[key]
           const c=film.phases[phase].chapters[i]
           return {id:c.id,time:c.startFrame/film.fps}
@@ -52,16 +54,16 @@ try {
           return v?.error||v?.readyState>=2&&!v.seeking&&Math.abs(v.currentTime-t)<2
         },chapter.time)
         const path=await film.evaluate(v=>{v.pause();return v.currentSrc})
-        assert.equal(path,base+'media/'+(key==='side'?'':'guides/'+key+'/')+phase+'.mp4')
+        assert.equal(path,base+'media/'+(key==='side'?'':'guides/'+key+'/')+(variant?'R-':'')+phase+'.mp4')
         assert.equal(await film.evaluate(v=>v.error?.code||0),0)
         assert.equal(await page.locator('dialog .film select').inputValue(),String(nth))
-        assert.equal(await page.locator('dialog .film-action').textContent(),step(id).body)
-        assert.equal(await page.locator('dialog .film-note').textContent(),step(id).note)
+        assert.equal(await page.locator('dialog .film-action').textContent(),selected(id).body)
+        assert.equal(await page.locator('dialog .film-note').textContent(),selected(id).note)
         await button('close').click()
       }
       assert.equal(await saved(),entry)
       await button('start').click()
-      assert.equal(await page.locator('.text h2').innerText(),step(guide[phase][0]).title)
+      assert.equal(await page.locator('.text h2').innerText(),selected(guide[phase][0]).title)
       assert.equal(await page.locator('.segments i').count(),guide[phase].length)
       assert.equal(await page.locator('.segments .ok').count(),0)
       await button('play').click()

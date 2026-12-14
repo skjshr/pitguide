@@ -5,14 +5,14 @@ import {parts} from './catalog/parts'
 import {progress} from './progress'
 import {trayContent,traySummary,recall} from './tray'
 import {filmPreparation,preparation} from './preparation'
-import {vehicle,catalog,targets,sideText,phaseText,filmFocus} from './catalog/vehicle'
+import {vehicle,catalog,targets,sideText,phaseText,filmFocus,filmSeries,savedStepId,stepForSide} from './catalog/vehicle'
 import {icon,button as btn} from './icons'
 import type {Phase, Step} from './types'
 
 const $=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T
 const gl=$<HTMLCanvasElement>('gl'),ink=$<HTMLCanvasElement>('overlay')
 const detail=$('detail'),player=$('player'),modal=$<HTMLDialogElement>('sheet')
-const guides=catalog(),memory=progress(vehicle.id),pad=(n:number)=>String(n).padStart(2,'0')
+const guides=catalog(),memory=progress(vehicle.id,savedStepId),pad=(n:number)=>String(n).padStart(2,'0')
 type MovieIndex={fps:number,previews?:{file:string,tiles:number[]}[],phases:Record<Phase,{chapters:{id:string,startFrame:number}[]}>}
 const media=window as Window&{pitMovies?:MovieIndex,pitGuideFilms?:Record<string,MovieIndex>,pitCollection?:Record<string,MovieIndex>}
 const preview=!!media.pitCollection
@@ -28,12 +28,13 @@ let playWhenReady=false
 let beforeZoom:number|null=null
 let awake:WakeLockSentinel|null=null,wantWake=false
 let recentCompletion:{guide:string,phase:Phase,step:string,index:number}|null=null
-let selectedSide:'R'|'L'=memory.note('view:side')==='L'?'L':'R'
+const requestedSide=params.get('side')
+let selectedSide:'R'|'L'=requestedSide==='R'||requestedSide==='L'?requestedSide:memory.note('view:side')==='L'?'L':'R'
 const steps=()=>{
  const rows=guide[phase]
- if(!rows[index]?.selectSide||rows[index].side===selectedSide)return rows
+ if(!rows[index]?.selectSide)return rows
  const view=rows.slice()
- view[index]={...rows[index],side:selectedSide}
+ view[index]=stepForSide(rows[index],selectedSide)
  return view
 }
 const step=()=>steps()[index]
@@ -43,20 +44,28 @@ const action=(a:string)=>document.querySelector<HTMLButtonElement>('[data-action
 // The opt-in review server also supplies draft films. Released guides
 // have their own manifest and offline image atlas.
 const reviewFilms=media.pitGuideFilms
-function clip(){
- const primary=guide.key==='side'
- const film=primary?media.pitMovies:(media.pitCollection||reviewFilms)?.[guide.key]
- if(!film||guide[phase].some(s=>s.selectSide&&s.side!==selectedSide))return
+function clip(at=index){
+ const series=preview&&filmSeries[guide.key]
+ const row=guide[phase][at]
+ const detail=series&&row?.sideSteps?.[selectedSide]
+ const key=series?(detail?series.detail:series.base):guide.key
+ const primary=key===guides[0].key
+ const film=primary?media.pitMovies:(media.pitCollection||reviewFilms)?.[key]
+ if(!film||!series&&guide[phase].some(s=>s.selectSide&&s.side!==selectedSide))return
  const chapters=film.phases[phase].chapters
- if(chapters.length!==steps().length||chapters.some((c,i)=>c.id!==steps()[i].id))return
- const dir=primary?'media/':'media/guides/'+guide.key+'/'
+ const first=series?(detail?at:phase==='on'?1:0):0
+ const local=detail?chapters.findIndex(c=>c.id===detail):0
+ if(detail?local<0:chapters.length!==guide[phase].length-(series?1:0)||chapters.some((c,i)=>c.id!==guide[phase][first+i]?.id))return
+ const dir=primary?'media/':'media/guides/'+key+'/'
  const off=film.phases.off.chapters.length
  const rows=Math.ceil((off+film.phases.on.chapters.length)/5)
- const atlas=primary||preview?{url:dir+'preview.webp',previews:film.previews,offset:phase==='on'?off:0,rows}:null
- return {src:dir+phase+'.mp4',starts:chapters.map(c=>c.startFrame/film.fps),atlas}
+ const atlas=primary||preview?{url:dir+'preview.webp',previews:film.previews,offset:(phase==='on'?off:0)+local-first,rows}:null
+ const src=detail?'media/guides/'+guide.key+'/'+selectedSide+'-'+phase+'.mp4':dir+phase+'.mp4'
+ const label=series?(detail?sideText[selectedSide]+series.detailLabel:series.baseLabel):''
+ return {src,first,label,starts:detail?[0]:chapters.map(c=>c.startFrame/film.fps),atlas}
 }
 function positionPreview(photo:HTMLElement,i:number){
- const atlas=clip()?.atlas
+ const atlas=clip(i)?.atlas
  if(!atlas)return
  const chapter=i+atlas.offset
  const sheet=atlas.previews?.find(p=>p.tiles.includes(chapter))
@@ -64,7 +73,7 @@ function positionPreview(photo:HTMLElement,i:number){
  const rows=sheet?Math.ceil(sheet.tiles.length/5):atlas.rows
  photo.style.backgroundImage='url('+(sheet?'media/'+sheet.file:atlas.url)+')'
  photo.style.backgroundSize='500% '+(rows*100)+'%'
- photo.setAttribute('aria-label',steps()[i].title+'　工程動画の参考画像')
+ photo.setAttribute('aria-label',stepForSide(guide[phase][i],selectedSide).title+'　工程動画の参考画像')
  photo.style.backgroundPosition=(tile%5)*25+'% '+Math.floor(tile/5)*100/Math.max(1,rows-1)+'%'
 }
 function updatePreview(){
@@ -129,8 +138,12 @@ function filmLinks(){
   positionPreview(thumbnail,n)
   return '<button data-action="film-at" data-value="'+id+'">'+thumbnail.outerHTML+'<b>'+pad(n+1)+'</b><span>'+label+'</span>'+icon('play')+'</button>'
  }).join('')
- return '<section class="film-links" aria-label="動画で予習"><h3>動画で予習<span>'+(guide.benchAfter?'作業する側を選択':'全'+guide[phase].length+'工程')+'</span></h3>'+
+ return (filmSeries[guide.key]?sideSwitch(selectedSide):'')+
+  '<section class="film-links" aria-label="動画で予習"><h3>動画で予習<span>'+(guide.benchAfter?'作業する側を選択':'全'+guide[phase].length+'工程')+'</span></h3>'+
   '<p class="film-safety">形状や動きは推定。現車と違えば中止</p>'+buttons+'</section>'
+}
+function sideSwitch(selected:Step['side']){
+ return '<div class="switch" role="group" aria-label="乗車姿勢での作業側">'+(['R','L'] as const).map(side=>'<button data-action="work-side" data-value="'+side+'" aria-pressed="'+(selected===side)+'">'+sideText[side]+'カウル</button>').join('')+'</div>'
 }
 // A detached component can be serviced on either side independently.
 const prerequisite=()=>guides.find(g=>g.key===guide.benchAfter)
@@ -155,7 +168,7 @@ function hero(){
  const last=memory.last
  const prev=last&&guides.find(g=>g.key===last.guide)
  const prevIndex=prev&&last?prev[last.phase].findIndex(s=>s.id===last.step):-1
- const prevStep=prev&&prevIndex>=0?prev[last!.phase][prevIndex]:undefined
+ const prevStep=prev&&prevIndex>=0?stepForSide(prev[last!.phase][prevIndex],selectedSide):undefined
  const picked=guides.indexOf(guide)
  const heading=preview?'<button class="course-picker" data-action="courses" aria-haspopup="dialog" aria-label="作業部位を選ぶ　'+guide.name+'">'+guide.name+icon('down')+'</button>':'<h2>外装整備</h2>'
  detail.innerHTML='<div class="top">'+heading+(preview?btn('prepare','準備','tool','plain'):'')+btn('oem','品番検索','search','plain')+'</div>'+
@@ -193,6 +206,7 @@ function go(i:number,keepPlaying=false,keepUndo=false){
  stage?.reset();document.body.classList.add('working')
  const s=step(),list=targets(s,phase)
  updatePreview()
+ if(filmSeries[guide.key]&&memory.note('view:side')!==selectedSide)memory.record('view:side',selectedSide)
  memory.visit(guide.key,phase,s.id)
  const n=steps().filter(done).length
  const label=phaseText[phase]+'　'+(guide.benchAfter?'片側ずつ':pad(index+1)+' / '+pad(steps().length))
@@ -214,7 +228,7 @@ function go(i:number,keepPlaying=false,keepUndo=false){
  '<input id="time" type="range" min="0" max="1000" step="1" value="0" aria-label="工程の再生位置">'+
  '<select id="speed" aria-label="再生速度">'+[.25,.5,1,2].map(v=>'<option value="'+v+'" '+(speed===v?'selected':'')+'>'+v+'×</option>').join('')+'</select></div>'+
  '<div class="options">'+btn('loop',['単発','反復','連続'][loop],'repeat')+btn('ghost','透過','ghost')+btn('flip','裏側','flip')+btn('cut','断面','cut')+'</div>'
- const sidePicker=s.selectSide?'<div class="switch" role="group" aria-label="取り外したカウルの側">'+(['R','L'] as const).map(side=>'<button data-action="work-side" data-value="'+side+'" aria-pressed="'+(s.side===side)+'">'+sideText[side]+'カウル</button>').join('')+'</div>':''
+ const sidePicker=s.selectSide?sideSwitch(s.side):''
  const otherSide=guide.benchAfter?steps().findIndex(row=>row.side!==s.side):-1
  const nav=otherSide>=0
   ?btn('jump',sideText[steps()[otherSide].side]+'側を見る','','',String(otherSide))+
@@ -387,10 +401,11 @@ document.addEventListener('click',async e=>{
  const b=(e.target as Element).closest<HTMLButtonElement>('button[data-action]')
  if(!b)return
  const {action:a,value:v}=b.dataset
- if(a==='work-side'&&work&&step().selectSide&&(v==='R'||v==='L')){
+ if(a==='work-side'&&(work?step().selectSide:filmSeries[guide.key])&&(v==='R'||v==='L')){
   selectedSide=v
   memory.record('view:side',v)
-  go(index)
+  if(work)go(index)
+  else hero()
   detail.querySelector<HTMLButtonElement>('[data-action="work-side"][data-value="'+v+'"]')?.focus({preventScroll:true})
   return
  }
@@ -426,13 +441,17 @@ document.addEventListener('click',async e=>{
    index=chapter
   }
   if(a==='film-start')index=0
-  const video=clip()
-  if(!video)return
-  const rows=steps()
+  const initial=clip()
+  if(!initial)return
+  let video=initial
+  const rows=guide[phase].map(row=>stepForSide(row,selectedSide))
+  const parts=initial.label?[clip(0)!,clip(rows.length-1)!]:[initial]
+  const downloads=parts.map(part=>'<a class="primary" href="'+part.src+'" download>'+part.label+'MP4を保存</a>').join('')
   sheet(phaseText[phase]+'　/　全工程',filmPreparation(guide,phase)+'<div class="film"><video controls playsinline preload="metadata" aria-label="全工程動画"></video><section>'+
    '<div class="film-picker"><span aria-hidden="true"></span><select aria-label="動画の工程">'+rows.map((s,i)=>'<option value="'+i+'">'+pad(i+1)+'　'+s.title+'</option>').join('')+'</select></div>'+
+   (initial.label?'<small class="film-part"></small>':'')+
    '<strong class="film-alert"></strong><div class="film-action"></div><div class="film-note"></div></section></div>'+
-   '<p>形状・工具の向き・動作量は推定です。現車と異なる場合は作業を止めてください。動画は通信が必要です。3D手順は保存後にオフラインで使えます。</p><a class="primary" href="'+video.src+'" download>MP4を保存</a>')
+   '<p>形状・工具の向き・動作量は推定です。現車と異なる場合は作業を止めてください。動画は通信が必要です。3D手順は保存後にオフラインで使えます。</p>'+downloads)
   downloadStatus()
   const el=modal.querySelector('video')!
   const chapters=modal.querySelector('select')!
@@ -444,6 +463,8 @@ document.addEventListener('click',async e=>{
    if(still)positionPreview(still,i)
    chapters.selectedIndex=i
    modal.querySelector('.film-picker span')!.textContent=chapters.options[i].text
+   if(video.label)modal.querySelector('.film-part')!.textContent='全体 '+pad(i+1)+' / '+rows.length+'　映像 '+video.label+
+    (video.starts.length>1?' '+pad(i-video.first+1)+' / '+video.starts.length:'')
    const row=rows[i]
    modal.querySelector('.film-alert')!.textContent=row.alert||row.loc
    modal.querySelector('.film-action')!.textContent=row.body
@@ -456,23 +477,40 @@ document.addEventListener('click',async e=>{
   // honouring any chapter selected while the browser loaded the file.
   el.onloadedmetadata=()=>{
    if(!modal.open||!el.isConnected||el.error)return
-   if(current>0)el.currentTime=video.starts[current]
+   const start=video.starts[current-video.first]
+   if(start)el.currentTime=start
    ready=true
   }
-  chapters.onchange=()=>{
-   const i=chapters.selectedIndex
-   if(ready)opening=false
-   if(ready&&!el.error)el.currentTime=video.starts[i]
+  const selectChapter=(i:number,advance=false)=>{
+   const part=parts.find(p=>i>=p.first&&i<p.first+p.starts.length)
+   if(!part)return
+   const changed=part.src!==video.src
+   video=part
    showChapter(i)
+   if(still)return
+   opening=true
+   if(changed){
+    const resume=advance||!el.paused
+    const rate=el.playbackRate
+    ready=false
+    el.src=video.src
+    el.defaultPlaybackRate=el.playbackRate=rate
+    if(resume)void el.play().catch(()=>{})
+   }else if(ready&&!el.error)el.currentTime=video.starts[i-video.first]
+  }
+  chapters.onchange=()=>selectChapter(chapters.selectedIndex)
+  el.onended=()=>{
+   const next=video.first+video.starts.length
+   if(ready&&modal.open&&el.isConnected&&el.ended&&next<rows.length)selectChapter(next,true)
   }
   const syncChapter=()=>{
    if(!ready||!modal.open||!el.isConnected||el.error||el.readyState<1||el.seeking)return
    // Some media backends emit a time update at zero before the opening
    // seek settles. Keep the requested instructions visible through it.
-   if(opening&&el.currentTime+0.001<video.starts[current])return
+   if(opening&&el.currentTime+0.001<video.starts[current-video.first])return
    opening=false
    const next=video.starts.findIndex(t=>t>el.currentTime+0.001)
-   showChapter(next<0?rows.length-1:Math.max(0,next-1))
+   showChapter(video.first+(next<0?video.starts.length-1:Math.max(0,next-1)))
   }
   el.ontimeupdate=el.onseeked=syncChapter
   el.onerror=()=>{
@@ -494,7 +532,7 @@ document.addEventListener('click',async e=>{
   // A direct chapter link has no user gesture. The published films are silent.
   el.muted=true
   el.src=video.src
-  el.playbackRate=speed
+  el.defaultPlaybackRate=el.playbackRate=speed
   void el.play().catch(()=>{})
  }
  if(a==='source')sheet('対象と精度','<h3>'+vehicle.maker+' '+vehicle.name+'　'+vehicle.year+'</h3><p>VIN '+vehicle.vin+' 以降の'+vehicle.trim+'。左右は乗車姿勢を基準とします。社外品・年式違いには使用できません。</p><p>'+vehicle.reference+'</p><p>3Dは位置と動きの参考です。穴の位置・厚み・工具形状・配線経路・ロックの向きは推定です。加工には使えません。実物に違いがあるときは作業を止めて整備書に戻ってください。</p><p id="cacheState"></p>'+btn('oem','品番検索','search','plain'))
@@ -591,7 +629,7 @@ document.addEventListener('click',async e=>{
  }
  if(a==='finish'){modal.close();if(phase==='off'){phase='on';go(0)}else hero()}
  if(a==='steps'){
-  sheet('工程一覧','<p>'+guide.name+'　/　'+phaseText[phase]+'</p>'+steps().map((s,j)=>'<div class="steprow">'+btn('jump',pad(j+1)+'　'+s.title,'',j===index?'current':'',String(j))+(done(s)?btn('undo','完了を取り消す','check','checked',String(j),true):'')+'</div>').join(''))
+  sheet('工程一覧','<p>'+guide.name+'　/　'+phaseText[phase]+'</p>'+guide[phase].map(s=>stepForSide(s,selectedSide)).map((s,j)=>'<div class="steprow">'+btn('jump',pad(j+1)+'　'+s.title,'',j===index?'current':'',String(j))+(done(s)?btn('undo','完了を取り消す','check','checked',String(j),true):'')+'</div>').join(''))
   modal.querySelector('.steprow .current')?.setAttribute('aria-current','step')
  }
  if(a==='undo'){memory.mark(key(steps()[Number(v)]),false);modal.close();go(index)}
@@ -623,8 +661,7 @@ document.addEventListener('click',async e=>{
  }
 })
 function downloadStatus(){
- const link=modal.querySelector<HTMLAnchorElement>('a[download]')
- if(link)link.hidden=navigator.onLine===false
+ modal.querySelectorAll<HTMLAnchorElement>('a[download]').forEach(link=>{link.hidden=navigator.onLine===false})
 }
 window.addEventListener('offline',downloadStatus)
 window.addEventListener('online',downloadStatus)
@@ -648,8 +685,8 @@ async function init(){
   const previous=last&&guides.find(g=>g.key===last.guide&&g[last.phase].some(s=>s.id===last.step))
   if(previous&&last){guide=previous;phase=last.phase}
  }
+ if(!watch&&requestedGuide&&params.get('phase')==='on')phase='on'
  if(!watch&&params.has('guide')&&requestedGuide){
-  if(params.get('phase')==='on')phase='on'
   const at=guide.benchAfter?guide[phase].findIndex(row=>row.side===params.get('side')):0
   go(Math.max(0,at))
  }

@@ -17,6 +17,7 @@ const vehicle=await json('vehicles/daytona-675r-2014/vehicle.json')
 const scope=vehicle.route+'side/'
 const master=await json('vehicles/daytona-675r-2014/procedures.json')
 const keys=await json('vehicles/daytona-675r-2014/guides.json')
+const series=await json('vehicles/daytona-675r-2014/film-series.json')
 const notes=await json('vehicles/daytona-675r-2014/preparation.json')
 const preparation=Object.fromEntries(keys.map(key=>{
   assert.ok(notes[key], 'Missing preparation for '+key)
@@ -29,18 +30,48 @@ const ids=new Set(courses.flatMap(g=>[...g.off,...g.on]))
 const steps=master.steps.filter(row=>ids.has(row.id))
 const delivered=await json('out/files.json')
 const mainMovie=await json('out/media/chapters.json')
-const collection=Object.fromEntries(await Promise.all(keys.slice(1).map(async k=>[k,await guideMedia(k)])))
+const collection=Object.fromEntries(await Promise.all(keys.slice(1).filter(k=>!series[k]).map(async k=>[k,await guideMedia(k)])))
+const clips=new Map()
+// Keep the shared course in one MP4. Each side-specific addition must be
+// a complete chapter at the beginning or end, with its own verified file.
+for(const [key,{base,detail}] of Object.entries(series)){
+  const course=courses.find(c=>c.key===key)
+  const shared=courses.find(c=>c.key===base)
+  for(const phase of ['off','on']){
+    const ids=course[phase],index=phase==='off'?ids.length-1:0
+    assert.deepEqual(ids.filter((_,i)=>i!==index),shared[phase])
+    const step=steps.find(s=>s.id===ids[index])
+    assert.ok(step.selectSide)
+    for(const side of ['R','L']){
+      const variant=steps.find(s=>s.id===step.sideSteps[side])
+      assert.equal(variant.side,side)
+      assert.ok(collection[detail].phases[phase].chapters.some(c=>c.id===variant.id))
+      const dir=path.join('render/guides',key,'sides',side,'clips',phase,step.id)
+      const meta=await json(path.join(dir,'chapters.json'))
+      const part=meta.phases[phase]
+      assert.deepEqual([meta.guide,meta.side,meta.width,meta.height,meta.fps],[key,side,1920,1080,30])
+      assert.equal(part.file,phase+'.mp4')
+      assert.equal(part.chapters.length,1)
+      const c=part.chapters[0]
+      assert.deepEqual([c.id,c.title,c.startFrame,c.endFrame,c.frameCount],[step.id,variant.title,0,part.frames,part.frames])
+      assert.ok(part.frames>0)
+      clips.set('media/guides/'+key+'/'+side+'-'+part.file,path.join(dir,part.file))
+    }
+  }
+}
 const shortcuts=await json('vehicles/daytona-675r-2014/film-focus.json')
 const seen=new Set()
 for(const course of courses)for(const phase of ['off','on']){
   const movie=course.key==='side'?mainMovie:collection[course.key]
-  const chapters=movie.phases[phase].chapters
-  assert.deepEqual(chapters.map(c=>c.id),course[phase])
+  if(!series[course.key]){
+    const chapters=movie.phases[phase].chapters
+    assert.deepEqual(chapters.map(c=>c.id),course[phase])
+    for(const c of chapters)assert.equal(c.title,steps.find(row=>row.id===c.id).title)
+  }
   for(const [id,label] of shortcuts[course.key][phase]){
     assert.ok(course[phase].includes(id) && !seen.has(id) && label.trim(), 'Invalid film shortcut: '+id)
     seen.add(id)
   }
-  for(const c of chapters)assert.equal(c.title,steps.find(row=>row.id===c.id).title)
 }
 assert.equal(steps.length,ids.size)
 // Delta-code corresponding bytes before gzip. The GLB JSON prefix remains
@@ -91,6 +122,7 @@ const base=['cad.html','bench.css','hero.webp','locator.webp','mark.svg','index.
 const offline=[...base,...packed,'bench.js','media.js']
 const media=['media/off.mp4','media/on.mp4','media/chapters.json','media/preview.webp']
 const extras=Object.fromEntries(packed.map(file=>[file,'application/octet-stream']))
+for(const file of clips.keys())extras[file]='video/mp4'
 for(const k of Object.keys(collection)){
   const dir='media/guides/'+k+'/'
   offline.push(dir+'preview.webp')
@@ -117,6 +149,11 @@ const [bundle]=await Promise.all([
   writeFile(path.join(out,frameName),script),
   ...base.map(f=>copyFile('public/'+f,path.join(out,f))),
   ...media.map(f=>copyFile('out/'+f,path.join(out,f))),
+  ...Array.from(clips,async ([file,src])=>{
+    const dest=path.join(out,file)
+    await mkdir(path.dirname(dest),{recursive:true})
+    await copyFile(src,dest)
+  }),
   ...Object.keys(collection).map(async k=>{
     const dir='render/guides/'+k
     const dest=path.join(out,'media/guides',k)

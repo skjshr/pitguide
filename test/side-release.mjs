@@ -18,7 +18,10 @@ const blocks=new Map()
 const expected=['bench.css','bench.js','cad.html','cad/chassis-groups.json','cad/index.json','garage.html','hero.webp','locator.webp','index.html',
   'mark.svg','media.js','media/chapters.json','media/off.mp4','media/on.mp4','media/preview.webp','sw.js']
 const guides=JSON.parse(await readFile('vehicles/daytona-675r-2014/guides.json','utf8'))
-const extras=guides.slice(1).map(k=>'media/guides/'+k+'/')
+const series=JSON.parse(await readFile('vehicles/daytona-675r-2014/film-series.json','utf8'))
+const extras=guides.slice(1).filter(k=>!series[k]).map(k=>'media/guides/'+k+'/')
+const variants=Object.keys(series).flatMap(k=>['R','L'].map(side=>'media/guides/'+k+'/'+side+'-'))
+for(const prefix of variants)expected.push(prefix+'off.mp4',prefix+'on.mp4')
 const offline=await readFile(out+'sw.js','utf8')
 const mediaCode=await readFile(out+'media.js','utf8')
 const movie=JSON.parse(mediaCode.split('\n')[0].slice('window.pitMovies='.length,-1))
@@ -191,7 +194,8 @@ globalThis.FixedLengthStream=class extends TransformStream {
     })
   }
 }
-for(const dir of ['media/',...extras])for(const phase of ['off','on']){
+const sources=['media/',...extras,...variants]
+for(const dir of sources)for(const phase of ['off','on']){
   const path=dir+phase+'.mp4'
   const probe=await request(side+path,{headers:{Range:'bytes=0-1'}})
   assert.equal(probe.status,206)
@@ -201,5 +205,5 @@ for(const dir of ['media/',...extras])for(const phase of ['off','on']){
   assert.equal(r.headers.get('content-type'),'video/mp4')
   assert.deepEqual(Buffer.from(await r.arrayBuffer()),(await readFile(out+path)).subarray(689974,690114))
 }
-assert.deepEqual(lengths,guides.flatMap(()=>[2,140,2,140]))
+assert.deepEqual(lengths,sources.flatMap(()=>[2,140,2,140]))
 console.log('PASS side routing, movie ranges, legacy URLs, allowlist and hashes:',blocks.size,'KV blocks')
