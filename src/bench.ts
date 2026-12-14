@@ -3,8 +3,9 @@ import {loadCad} from './load-cad'
 import {lookup} from './oem'
 import {parts} from './catalog/parts'
 import {progress} from './progress'
+import {trayContent,traySummary,recall} from './tray'
 import {preparation} from './preparation'
-import {vehicle,catalog,targets,sideText,phaseText,anchors,fieldMarks,filmFocus} from './catalog/vehicle'
+import {vehicle,catalog,targets,sideText,phaseText,filmFocus} from './catalog/vehicle'
 import {icon,button as btn} from './icons'
 import type {Phase, Step} from './types'
 
@@ -225,7 +226,7 @@ function go(i:number,keepPlaying=false,keepUndo=false){
  '<div class="readout"><span>'+label+'</span><button class="more-content" data-action="more" aria-controls="step-text" hidden>続きを読む ↓</button>'+counter+'</div>'+
  '<div class="segments">'+steps().map((v,j)=>'<i class="'+(j===i?'now':done(v)?'ok':'')+'"></i>').join('')+'</div>'+
  '<div class="text" id="step-text" tabindex="0" aria-label="作業内容・注意・完了条件"><h2 tabindex="-1">'+s.title+'</h2><div class="location">'+icon('reset')+s.loc+'</div>'+sidePicker+
- (connector?markers:'')+'<p class="instruction">'+s.body+'</p>'+(connector?'':markers)+
+ (connector?markers:'')+'<p class="instruction">'+s.body+'</p>'+(connector?'':markers)+traySummary(list)+
  (s.legend?'<p class="legend">'+s.legend+'</p>':'')+'<div class="tools">'+icon('tool')+'<span>'+s.tool+'</span>'+(s.torque?'<strong>'+s.torque+'</strong>':'')+'</div>'+
  (s.partNo?btn('oem','純正品番　'+s.partNo,'search','partno',s.partNo):'')+
  '<div class="warning">'+icon('warning')+'<span>'+s.note+'</span></div>'+
@@ -235,6 +236,7 @@ function go(i:number,keepPlaying=false,keepUndo=false){
  '<small class="estimate">形状・位置・動作量は推定。実車と合わなければ中止。'+(s.confidence==='unverified'?' この工程は実車未検証。':'')+'</small>'+
  (guide.benchAfter?btn('base-guide','カウルを外す手順へ','prev','course-link','off'):'')+'</div>'+
  '<div class="bottom"><div class="nav">'+nav+'</div></div>'
+ recall(detail,list,memory.notes())
  const content=detail.querySelector<HTMLElement>('.text')!
  if(!stage){
   if(clip())player.insertAdjacentHTML('beforeend',btn('preview-movie','この工程から動画を再生','play','primary'))
@@ -348,25 +350,22 @@ function togglePlay(){
 }
 function tray(){
  const items=work?targets(step(),phase):[]
- const fasteners=anchors.filter(a=>['screw','rivet','terminal'].includes(a.kind))
- const current=items.filter(a=>fasteners.includes(a))
- const other=fasteners.filter(a=>!current.includes(a))
- const fields=(list:typeof fasteners)=>list.map(a=>{
-  const number=items.indexOf(a)
-  const mark=fieldMarks.get(a.key)
-  const position=mark?'<span class="field-mark">記録票 '+mark+'</span>':''
-  return '<label class="note">'+(number<0?'':'<b>'+(number+1)+'</b>')+sideText[a.side]+'　'+a.label+position+'<input data-key="'+a.key+'" maxlength="200" placeholder="例　短いねじ・右の袋"></label>'
- }).join('')
- const content='<p>元の場所ごとに長さ・色・保管先を記録。取り付け時も同じメモを表示します。記録票の記号は位置の目印です。</p>'+
-  (work?'<h3>この工程の固定具</h3>'+(current.length?'<div class="tray-current">'+fields(current)+'</div>':'<p>この工程にねじ・リベット・端子の記録対象はありません。</p>')+
-   '<details><summary>その他の固定具（'+other.length+'）</summary>'+fields(other)+'</details>'
-   :'<p>工程を選択していません。保存済みメモを確認できます。</p><details><summary>全固定具（'+fasteners.length+'）</summary>'+fields(fasteners)+'</details>')
- sheet('パーツトレー',content)
- modal.querySelectorAll('input').forEach(el=>{
+ const notes=memory.notes()
+ sheet('パーツトレー',trayContent(items,notes,work,!!stage))
+ modal.querySelectorAll<HTMLInputElement>('input[data-key]').forEach(el=>{
   const k=el.dataset.key!
-  el.value=memory.note(k)
-  el.oninput=()=>{memory.record(k,el.value);if(!memory.available)toast('メモはこの画面のみで保持します')}
+  el.value=notes[k]??''
+  el.oninput=()=>{
+   memory.record(k,el.value)
+   if(!memory.available)toast('メモはこの画面のみで保持します')
+  }
  })
+ modal.addEventListener('close',()=>{
+  if(work){
+   recall(detail,targets(step(),phase),memory.notes())
+   syncReadingCue()
+  }
+ },{once:true})
 }
 async function wake(){
  try{
@@ -509,7 +508,7 @@ document.addEventListener('click',async e=>{
   if(reading)body.querySelector('.location')!.after(warning,check,tools)
   else {
    body.querySelector('.tool-check,small')!.before(warning,check)
-   ;(body.querySelector('.legend')||body.querySelector('.targets:not(.connector)')||body.querySelector('.instruction')!).after(tools)
+   ;(body.querySelector('.legend')||body.querySelector('.step-tray')||body.querySelector('.targets:not(.connector)')||body.querySelector('.instruction')!).after(tools)
   }
   body.scrollTop=0
   syncReadingCue()
@@ -582,7 +581,16 @@ document.addEventListener('click',async e=>{
  }
  if(a==='undo'){memory.mark(key(steps()[Number(v)]),false);modal.close();go(index)}
  if(a==='jump'){modal.close();go(Number(v))}
- if(a==='tray')tray()
+ if(a==='tray'||a==='step-tray')tray()
+ if(a==='tray-focus'&&stage&&work){
+  modal.close()
+  if(document.body.classList.contains('reading'))action('read')!.click()
+  stage.clearSelection()
+  stage.choose(Number(v))
+  const target=detail.querySelector<HTMLButtonElement>('.targets [aria-pressed="true"]')
+  target?.focus({preventScroll:true})
+  target?.scrollIntoView({block:'nearest',inline:'nearest'})
+ }
  if(a==='focus'){if(document.body.classList.contains('reading'))action('read')!.click();stage?.choose(Number(v))}
  if(a==='accent'){const on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',String(on));if(on)stage?.highlight(guide.highlightGroup||guide.key);else {stage?.reset();render()}}
  if(a==='wake'){wantWake=!wantWake;await wake()}

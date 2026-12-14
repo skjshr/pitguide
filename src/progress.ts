@@ -80,6 +80,9 @@ export function progress(vehicleId: string) {
   const memory = emptyVehicle()
   let storageAvailable = false
   let persistenceDirty = false
+  // A step renders many completion flags and notes. Parse a given snapshot
+  // once while still noticing writes made in a second tab.
+  let lastRead: string | undefined
 
   const load = (): VehicleState => {
     if (persistenceDirty) {
@@ -92,13 +95,16 @@ export function progress(vehicleId: string) {
       return memory
     }
     try {
-      const data = parseData(storage.getItem(STORAGE_KEY))
+      const raw = storage.getItem(STORAGE_KEY)
+      if (raw === lastRead && storageAvailable) return memory
+      const data = parseData(raw)
       if (!data) {
         storageAvailable = false
         persistenceDirty = true
         return memory
       }
       storageAvailable = true
+      lastRead = raw ?? undefined
       const stored = data.vehicles[vehicleId]
       if (!stored) return memory
       memory.last = stored.last
@@ -131,7 +137,9 @@ export function progress(vehicleId: string) {
         done: { ...memory.done },
         notes: { ...memory.notes },
       }
-      storage.setItem(STORAGE_KEY, JSON.stringify(data))
+      const encoded = JSON.stringify(data)
+      storage.setItem(STORAGE_KEY, encoded)
+      lastRead = encoded
       storageAvailable = true
       persistenceDirty = false
     } catch {
@@ -165,6 +173,10 @@ export function progress(vehicleId: string) {
 
     note(key: string): string {
       return current().notes[key] ?? ''
+    },
+
+    notes(): Readonly<Record<string, string>> {
+      return { ...current().notes }
     },
 
     record(key: string, value: string): void {

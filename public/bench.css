@@ -90,7 +90,21 @@ dialog{width:min(92vw,510px);max-height:85dvh;border:0;border-radius:10px;color:
 dialog::backdrop{background:#0c0f15a6}.sheetbar{position:sticky;top:0;background:white;padding:10px 0;z-index:2;border-bottom:1px solid var(--edge);margin-bottom:16px}.sheetbar h2{font-size:20px}
 dialog p{line-height:1.7;margin:12px 0}.steprow{border-bottom:1px solid var(--edge)}.steprow button:first-child{flex:1;text-align:left;justify-content:flex-start;min-height:52px}.current{color:var(--red);background:#fff0f2}.checked{color:#00724c}
 .field-mark{display:inline-block;margin-left:8px;padding:2px 6px;font-size:13px;font-weight:700;letter-spacing:.03em;color:#303841;background:#edf0f4;border-radius:3px;white-space:nowrap}
-.note{display:block;font-size:14px;margin:16px 0}.note input{display:block;border:1px solid #b8bdc6;border-radius:5px;min-height:46px;width:100%;margin-top:6px;padding:8px;font-size:16px}
+.step-tray{margin:0 0 12px;border-radius:6px;background:#f1f3f5}
+.step-tray button{width:100%;justify-content:flex-start;font-size:14px;padding:0 10px}
+.step-tray button svg:last-child{margin-left:auto;width:17px;transform:rotate(-90deg)}
+.step-tray ul{list-style:none;padding:0 10px 6px;margin:0}
+.step-tray ul:empty{display:none}
+.step-tray li{display:grid;grid-template-columns:21px auto 1fr;align-items:baseline;gap:6px;padding:8px 0;border-top:1px solid #d5d9de;font-size:13px;line-height:1.5}
+.step-tray li b{background:#21252b;color:white;line-height:21px;text-align:center;border-radius:50%}
+.step-tray li span{overflow-wrap:anywhere;font-size:15px;font-weight:650;margin-left:5px}
+.tray-hint{font-size:14px;color:#434b56;margin:0 0 15px}
+.note{display:flex;flex-wrap:wrap;align-items:center;font-size:14px;margin:8px 0 14px;gap:4px}
+.note label{flex:1;min-width:0;font-weight:650}
+.note button{scroll-margin-top:72px;border:1px solid #ccd1d7;padding:0 10px;gap:5px}
+.note input{scroll-margin:98px 0 12px;min-width:0;flex-basis:100%;border:1px solid #aab0ba;border-radius:5px;min-height:46px;padding:8px 10px;font-size:16px}
+.note input::placeholder{color:#646c77}
+@media(max-width:460px){.step-tray li{grid-template-columns:21px 1fr;row-gap:3px}.step-tray li span{grid-column:2;margin-left:0}}
 #toast:not(:empty){position:fixed;bottom:90px;left:50%;transform:translateX(-50%);width:max-content;max-width:92vw;font-size:14px;background:#15181eef;color:white;padding:14px 20px;border-radius:8px;z-index:5}
 #workshop.expanded{position:fixed;inset:0;z-index:10}
 @media(max-width:1070px){#player{padding:8px 14px;gap:3px}.hint{display:none}.timeline,.options{flex-basis:100%}#utilities button span{display:none}#utilities button{padding:0}#player>a{margin-left:auto}}
