@@ -6,7 +6,9 @@ import {chassisSections,prepareChassis} from './chassis'
 import {loadCad} from './load-cad'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { harness, batteryHarness, frameHarness } from './harness'
-import { frontGuard, guardEar, guardCaps } from './mudguard'
+import {brakeLink,hoseGuides} from './front-hose'
+import {frontGuard} from './mudguard'
+import {fenderEar,lowerForkMount,guardBolt} from './front-mount'
 import { indicator } from './indicator'
 import { regulator } from './regulator'
 import { regulatorBracket } from './regulator-bracket'
@@ -20,7 +22,7 @@ import {seatLock,seatLockMount} from './seat-lock'
 import { mirror, shield, returnPanel } from './canopy'
 import {chainArm,chainGuard,leftHanger} from './chain-guard'
 import {rearHugger,huggerFinish,huggerSeats,fitCastingRail} from './hugger'
-import { screw,chainScrew,chainBit,huggerScrew,huggerDriver,driver,connector,fairingMount,mirrorNut,mirrorSocket,mirrorCap } from './hardware'
+import { screw,chainScrew,chainBit,huggerScrew,huggerDriver,frontGuardDriver,driver,connector,fairingMount,mirrorNut,mirrorSocket,mirrorCap } from './hardware'
 import { anchors,vehicle,studPosition } from './catalog/vehicle'
 import type {Point} from './types'
 
@@ -217,7 +219,18 @@ export async function assemble(scene:T.Scene,includeDetail=true,signal?:AbortSig
   if(o.id==='front'){
    const material=paint(0xe5e4e6,.29,.12)
    material.map=carbonMap
-   add(o.id+o.side,o.g,new T.Mesh(frontGuard(pos),material))
+   const guard=new T.Mesh(frontGuard(pos),material)
+   guard.add(hoseGuides(pos))
+   add(o.id+o.side,o.g,guard)
+   add('frontBrakeLink','frame',brakeLink(pos)).userData.slot='frontSuspension'
+   continue
+  }
+  if(o.id==='frontEar'){
+   const sign=o.side==='R'?1:-1
+   const carbon=paint(0xdedee1,.27,.1)
+   carbon.map=carbonMap
+   add(o.id+o.side,o.g,fenderEar(pos,sign,carbon))
+   add('frontGuardMount'+o.side,'frame',lowerForkMount(pos,sign)).userData.slot='frontSuspension'
    continue
   }
   if(o.id==='radUpper'){
@@ -243,7 +256,7 @@ export async function assemble(scene:T.Scene,includeDetail=true,signal?:AbortSig
   for(let i=0;i<f.length;i++){
    const j=f[i]
    let x=p[j*3]/20,h=p[j*3+1]/20
-   if(o.id==='frontEar')[x,h]=guardEar(x,h)
+
    pos(x,h,p[j*3+2]/20).toArray(positions,i*3)
    if(i&&i%24000===0&&performance.now()>deadline)await pause()
   }
@@ -253,14 +266,13 @@ export async function assemble(scene:T.Scene,includeDetail=true,signal?:AbortSig
   if(['screen','lens'].includes(o.id)){
    mat.transparent=true;mat.depthWrite=false;mat.opacity=o.id==='screen'?.32:.24;mat.color.setHex(0x9eb8c8);mat.roughness=.1
   }
-  if(['frontEar','trim'].includes(o.id)){
+  if(o.id==='trim'){
    const uv=new Float32Array(positions.length/3*2)
    for(let k=0;k<positions.length;k+=3){uv[k/3*2]=positions[k]/34;uv[k/3*2+1]=(positions[k+1]+positions[k+2]*.53)/34}
-   geo.setAttribute('uv',new T.BufferAttribute(uv,2));mat.map=carbonMap;mat.color.setHex(o.id==='frontEar'?0xe5e4e6:0xb5b7bc);mat.roughness=o.id==='frontEar'?.29:.52;mat.metalness=.08
+   geo.setAttribute('uv',new T.BufferAttribute(uv,2));mat.map=carbonMap;mat.color.setHex(0xb5b7bc);mat.roughness=.52;mat.metalness=.08
   }
   const obj=new T.Mesh(geo,mat)
-  if(o.id==='frontEar')guardCaps(obj,o.side==='R'?1:-1,pos)
-
+  if(o.id==='tailTongue')geo.translate(0,0,(o.side==='R'?-1:1)*23)
   add(o.id+o.side,o.g,obj)
  }
  // Prepare independent surfaces while the chassis and panel files stream.
@@ -421,9 +433,9 @@ export async function assemble(scene:T.Scene,includeDetail=true,signal?:AbortSig
    const pad=new T.Mesh(new RoundedBoxGeometry(31,11,29,2,2),paint(a.position[2]<0?0xc82925:0x13151b))
    add('pad'+a.key,'frame',pad,home.clone().add(new T.Vector3(0,-5,0)))
   }
-  const bolt=add(a.key,'fastener',a.motion==='fend-chain'?hardwareInstance('chain-screw',chainScrew):a.motion==='fend-rear'?hardwareInstance('hugger-screw',huggerScrew):a.kind==='nut'?hardwareInstance('mirror-nut',mirrorNut):hardwareInstance('screw-'+a.kind,()=>screw(a.kind as 'screw'|'rivet'|'terminal')),home);bolt.quaternion.copy(q)
+  const bolt=add(a.key,'fastener',a.motion==='fend-chain'?hardwareInstance('chain-screw',chainScrew):a.motion==='fend-rear'?hardwareInstance('hugger-screw',huggerScrew):a.motion==='fend-front'?hardwareInstance('guard-bolt',guardBolt):a.kind==='nut'?hardwareInstance('mirror-nut',mirrorNut):hardwareInstance('screw-'+a.kind,()=>screw(a.kind as 'screw'|'rivet'|'terminal')),home);bolt.quaternion.copy(q)
   if(a.kind==='nut')bolt.add(hardwareInstance('mirror-cap',mirrorCap))
-  const tool=a.motion==='fend-chain'?hardwareInstance('chain-axis',chainBit):a.motion==='fend-rear'?hardwareInstance('hugger-driver',huggerDriver):a.kind==='nut'?hardwareInstance('mirror-socket',mirrorSocket):hardwareInstance('driver-'+a.kind,()=>driver(a.kind as 'screw'|'rivet'|'terminal'));tool.quaternion.copy(q);scene.add(tool);tools.set(a.key,tool)
+  const tool=a.motion==='fend-front'?hardwareInstance('front-guard-driver',frontGuardDriver):a.motion==='fend-chain'?hardwareInstance('chain-axis',chainBit):a.motion==='fend-rear'?hardwareInstance('hugger-driver',huggerDriver):a.kind==='nut'?hardwareInstance('mirror-socket',mirrorSocket):hardwareInstance('driver-'+a.kind,()=>driver(a.kind as 'screw'|'rivet'|'terminal'));tool.quaternion.copy(q);scene.add(tool);tools.set(a.key,tool)
   // A physical bore on the moving hanger replaces the static locator ring.
   if(a.motion==='tail-03')continue
   const well=new T.Mesh(wellGeometry,wellMaterial)

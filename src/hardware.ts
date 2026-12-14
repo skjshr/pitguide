@@ -153,15 +153,19 @@ export function chainBit(){
 }
 // The longitudinal index and split end cap make axial rotation visible
 // on a phone. This is an illustrative driver, not a specified bit size.
-export function huggerDriver(){
+export function indexedDriver(tipDepth:number){
   const tool=driver('screw')
-  tool.getObjectByName('hex-bit')!.position.z=4.39
+  tool.getObjectByName('hex-bit')!.position.z=1.6+tipDepth
+  if(tipDepth>3)tool.getObjectByName('shaft')!.position.z=11.7+tipDepth
   const paint=new T.MeshStandardMaterial({color:0xffb321,roughness:.56,emissive:0x662000})
   addBox(tool,[.86,2.8,22.6],[5.13,0,33.4],paint,'turn-index')
   addBox(tool,[5.6,2.8,.42],[2.6,0,44.88],paint,'cap-index')
   addCylinder(tool,1.06,.55,45.1,brightSteel,16).name='cap-pivot'
   return tool
 }
+
+export const huggerDriver=()=>indexedDriver(2.79)
+export const frontGuardDriver=()=>indexedDriver(3.34)
 
 export function huggerScrew(){
   const group=new T.Group()

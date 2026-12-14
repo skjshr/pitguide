@@ -11,7 +11,7 @@
     "oblique": "2014 dealer photos, separate fitted cameras, see docs/visual-evidence.md",
     "unmeasured": ["skin thickness","depth","concealed edges","boss centres","harness routing","insertion travel"]
   },
-  "legacyShellMeshes": ["trim", "frontEar"],
+  "legacyShellMeshes": ["trim"],
   "assets": {
     "frame":"cad/chassis.bin","ranges":"cad/chassis-groups.json","shell":"cad/body.bin",
     "index":"cad/index.json","panels":"cad/fairing.glb","detail":"cad/detail.glb"

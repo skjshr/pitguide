@@ -1,0 +1,12 @@
+{
+  "confidence": "estimated",
+  "reference": "3856909 12.9–11, 14.7 and 14.17. Brake hose link and retention are schematic. Coordinates are in the wheelbase registration grid, not in mm.",
+  "fixings": [
+    {"label":"上側の固定（位置推定）","point":[1094,425,53]},
+    {"label":"下側の固定（位置推定）","point":[1113,473,54]}
+  ],
+  "loopHalf": [[977,363,0],[977,364,14],[977,368,26],[977,377,33],[977,389,33.5],[978,405,35],[987,427,52],[1007,449,71],[1014,478,80]],
+  "clipCentre":[977,389,33.5],
+  "hoseRadiusMm":4.2,
+  "clipBoreMm":5.0
+}

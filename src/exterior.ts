@@ -1,5 +1,6 @@
 import chain from '../vehicles/daytona-675r-2014/chain-guard.json'
 import { baseSeats, sideSeats, topSeat, onSide, locating } from './tail-fit'
+import guard from '../vehicles/daytona-675r-2014/front-guard.json'
 import type { Anchor } from './catalog/vehicle'
 import type { Point, Side } from './types'
 import hugger from '../vehicles/daytona-675r-2014/hugger.json'
@@ -89,10 +90,7 @@ for(const mount of hugger.mounts){
   add('fend-rear',mount.side as Side,mount.label,mount.center as Point,'screw')
 }
 for(const [s,side] of [[1,'R'],[-1,'L']] as const){
-  for(const motion of ['fend-front','fend-front-hole']){
-    add(motion,side,'フェンダー・上側',[1094,425,53*s],'screw',[0,0,s])
-    add(motion,side,'フェンダー・下側',[1113,473,54*s],'screw',[0,0,s])
-  }
+  for(const {label,point:[x,h,z]} of guard.fixings)add('fend-front',side,label,[x,h,z*s],'screw',[0,0,s])
 }
 
 // Rear bodywork counts and engagements follow Service Manual 16.19, 16.21–16.23.
@@ -138,6 +136,7 @@ export const exteriorShots: Record<string, Shot> = {
   'fend-rear':{center:[420,373,0],dir:[.42,1,-.43],span:345},
   'fend-front':{center:[1141,413,0],dir:[.59,.33,1],span:508},
   'fend-front-hole':{center:[1141,413,0],dir:[.59,.33,1],span:508},
+  'fend-hose':{center:[992,381,0],dir:[-1,.64,.25],span:410},
   mirror: { center: [1036, 72, 0], dir: [0.87, 0.32, 1], span: 540 },
   glass: { center: [996, 101, 0], dir: [0.35, 0.32, 1], span: 494 },
   'tail-01': { center: [246, 146, 0], dir: [-0.66, 0.34, 1], span: 370 },
