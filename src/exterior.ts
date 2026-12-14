@@ -1,3 +1,4 @@
+import chain from '../vehicles/daytona-675r-2014/chain-guard.json'
 import { baseSeats, sideSeats, topSeat, onSide, locating } from './tail-fit'
 import type { Anchor } from './catalog/vehicle'
 import type { Point, Side } from './types'
@@ -76,6 +77,12 @@ for (const [side, sign] of [['R', 1], ['L', -1]] as const) {
   add('glass', side, 'スクリーン固定・外側', [1093, 150, sign * 86], 'screw')
 }
 
+// Both fasteners belong to the left-hand part. Facing is independent
+// of vehicle side. Which face is used on the actual bike needs inspection.
+for(const mount of chain.mounts){
+  add('fend-chain','L',mount.label,mount.center as Point,'screw',mount.axis as Point)
+}
+
 // Three screws in the workshop diagram. These estimated seats follow
 // the loose part. The outlying tab's handedness is not verified on a bike.
 for(const mount of hugger.mounts){
@@ -125,9 +132,9 @@ export const exteriorShots: Record<string, Shot> = {
   looml:{center:[1010,253,81],dir:[-.6,1,.24],span:132},
   nose:{center:[913,245,0],dir:[-.69,.7,1],span:510},
   rubber:{center:[1142,229,0],dir:[.37,.25,1],span:696},
-  'chain-check':{center:[350,448,84],dir:[.22,.48,1],span:490},
-  'fend-chain':{center:[350,402,114],dir:[-.34,.4,1],span:480},
-  'fend-chain-hole':{center:[350,402,114],dir:[-.34,.4,1],span:480},
+  'chain-check':{center:[377,454,78],dir:[.22,.48,1],span:490},
+  'fend-chain':{center:[349,439,75],dir:[-.34,.4,1],span:480},
+  'fend-chain-hole':{center:[349,439,75],dir:[-.34,.4,1],span:480},
   'fend-rear':{center:[420,373,0],dir:[.42,1,-.43],span:345},
   'fend-front':{center:[1141,413,0],dir:[.59,.33,1],span:508},
   'fend-front-hole':{center:[1141,413,0],dir:[.59,.33,1],span:508},

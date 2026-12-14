@@ -123,6 +123,34 @@ function addHelicalThread(group: T.Group, rootRadius: number, crestRadius: numbe
 /** M6-class fasteners, plastic body rivets, and a battery cable eyelet. */
 // T3330941. The nominal diameter and length are catalogued. The button
 // profile, socket and thread crest are visual estimates, not tool sizing.
+// M6 x 20 as listed for the swingarm. Socket shape, head contour and
+// thread pitch are illustrative. There is no verified bit size.
+export function chainScrew(){
+ const group=new T.Group()
+ group.name='chain-guard-M6x20'
+ addCylinder(group,2.42,20,-10,steel,24).name='chain-core'
+ addHelicalThread(group,2.42,2.72,-19.8,-.55,1,brightSteel,'thread-estimate')
+ const section=[[0,0],[5.13,0],[5.41,.18],[5.41,.75],[4.96,1.6],[4.14,2.42],[3.43,2.94],[2.33,3.22],[1.8,3.22],[1.8,1.89],[0,1.89]]
+ const head=new T.Mesh(new T.LatheGeometry(section.map(([r,z])=>new T.Vector2(r,z)),40),brightSteel)
+ head.rotation.x=Math.PI/2
+ group.add(head)
+ addCylinder(group,1.92,.18,2.13,dark,6).name='socket-estimate'
+ return group
+}
+export function chainBit(){
+ // Short axis cue only. Do not depict a full tool passing through the tyre.
+ const group=new T.Group()
+ addCylinder(group,1.74,5.4,4.90,steel,6).name='bit-tip'
+ addCylinder(group,2.86,4.6,9.95,brightSteel,16)
+ addCylinder(group,2.93,.95,11.48,dark,32)
+ // Inset amber index on the tip, inside the existing diameter envelope.
+ const mark=new T.MeshStandardMaterial({color:0xffb125,emissive:0x662600})
+ addBox(group,[2.52,1.12,.18],[1.24,0,12.30],mark,'rotation-index')
+ const band=new T.Mesh(new T.CylinderGeometry(2.94,2.94,3.5,10,1,true,1.31,.52),mark)
+ band.rotation.x=Math.PI/2;band.position.z=10.24
+ group.add(band)
+ return group
+}
 // The longitudinal index and split end cap make axial rotation visible
 // on a phone. This is an illustrative driver, not a specified bit size.
 export function huggerDriver(){

@@ -18,8 +18,9 @@ import {hangerCentre,hangerPlate} from './hanger-plate'
 import { tailLoom } from './tail-loom'
 import {seatLock,seatLockMount} from './seat-lock'
 import { mirror, shield, returnPanel } from './canopy'
+import {chainArm,chainGuard,leftHanger} from './chain-guard'
 import {rearHugger,huggerFinish,huggerSeats,fitCastingRail} from './hugger'
-import { screw,huggerScrew,huggerDriver,driver,connector,fairingMount,mirrorNut,mirrorSocket,mirrorCap } from './hardware'
+import { screw,chainScrew,chainBit,huggerScrew,huggerDriver,driver,connector,fairingMount,mirrorNut,mirrorSocket,mirrorCap } from './hardware'
 import { anchors,vehicle,studPosition } from './catalog/vehicle'
 import type {Point} from './types'
 
@@ -204,6 +205,10 @@ export async function assemble(scene:T.Scene,includeDetail=true,signal?:AbortSig
   offset+=(o.n+o.t)*6
   // Replaced legacy geometry is not part of the compact transfer.
   // Procedural parts below still need their catalog identity and side.
+  if(o.id==='chain'){
+   add(o.id+o.side,o.g,chainGuard(pos))
+   continue
+  }
   if(o.id==='rear'){
    add(o.id+o.side,o.g,new T.Mesh(rearHugger(pos),huggerFinish()))
    add('huggerSeats','frame',huggerSeats(pos)).userData.slot='swingarm'
@@ -276,6 +281,11 @@ export async function assemble(scene:T.Scene,includeDetail=true,signal?:AbortSig
  const rearLight=new T.Group()
  await pause()
  for(const {id,positions,rgb,normals} of sections){
+  if(id==='swingarm'){
+   add(id,'frame',chainArm(pos))
+   add('leftHanger','frame',leftHanger(pos))
+   continue
+  }
   if(performance.now()>deadline)await pause()
   const geo=new T.BufferGeometry()
   geo.setAttribute('position',new T.BufferAttribute(positions,3))
@@ -411,9 +421,9 @@ export async function assemble(scene:T.Scene,includeDetail=true,signal?:AbortSig
    const pad=new T.Mesh(new RoundedBoxGeometry(31,11,29,2,2),paint(a.position[2]<0?0xc82925:0x13151b))
    add('pad'+a.key,'frame',pad,home.clone().add(new T.Vector3(0,-5,0)))
   }
-  const bolt=add(a.key,'fastener',a.motion==='fend-rear'?hardwareInstance('hugger-screw',huggerScrew):a.kind==='nut'?hardwareInstance('mirror-nut',mirrorNut):hardwareInstance('screw-'+a.kind,()=>screw(a.kind as 'screw'|'rivet'|'terminal')),home);bolt.quaternion.copy(q)
+  const bolt=add(a.key,'fastener',a.motion==='fend-chain'?hardwareInstance('chain-screw',chainScrew):a.motion==='fend-rear'?hardwareInstance('hugger-screw',huggerScrew):a.kind==='nut'?hardwareInstance('mirror-nut',mirrorNut):hardwareInstance('screw-'+a.kind,()=>screw(a.kind as 'screw'|'rivet'|'terminal')),home);bolt.quaternion.copy(q)
   if(a.kind==='nut')bolt.add(hardwareInstance('mirror-cap',mirrorCap))
-  const tool=a.motion==='fend-rear'?hardwareInstance('hugger-driver',huggerDriver):a.kind==='nut'?hardwareInstance('mirror-socket',mirrorSocket):hardwareInstance('driver-'+a.kind,()=>driver(a.kind as 'screw'|'rivet'|'terminal'));tool.quaternion.copy(q);scene.add(tool);tools.set(a.key,tool)
+  const tool=a.motion==='fend-chain'?hardwareInstance('chain-axis',chainBit):a.motion==='fend-rear'?hardwareInstance('hugger-driver',huggerDriver):a.kind==='nut'?hardwareInstance('mirror-socket',mirrorSocket):hardwareInstance('driver-'+a.kind,()=>driver(a.kind as 'screw'|'rivet'|'terminal'));tool.quaternion.copy(q);scene.add(tool);tools.set(a.key,tool)
   // A physical bore on the moving hanger replaces the static locator ring.
   if(a.motion==='tail-03')continue
   const well=new T.Mesh(wellGeometry,wellMaterial)
@@ -431,6 +441,8 @@ export async function assemble(scene:T.Scene,includeDetail=true,signal?:AbortSig
    if(detailIndex%12===0&&performance.now()>deadline)await pause()
    const child=attachments[detailIndex]
    const label=String(child.userData.name||child.name)
+   // Rebuilt against the left subframe and the open chain run.
+   if(label==='drivetrain.chain_guide'||(label.startsWith('swingarm.pillion_')&&label.endsWith('_L')))continue
    if(label==='swingarm.cast_shell'&&child instanceof T.Mesh)fitCastingRail(child.geometry)
    const parent=pieces.find(p=>label.startsWith(p.id+'.')||label.startsWith(p.id+'frameFixing'))
    if(parent){
