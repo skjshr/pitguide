@@ -4,7 +4,7 @@
 
 [カウル脱着を開く](https://pitguide.skjshr.com/triumph/daytona-675r/2014/side/) · [取り外しの第1工程](https://pitguide.skjshr.com/triumph/daytona-675r/2014/side/?guide=side) · [全外装メニュー](https://pitguide.skjshr.com/triumph/daytona-675r/2014/) · [検証状況](docs/STATUS.md)
 
-部位名の横の矢印で作業を切り替えます。「準備」で必要なもの、中止条件、取り付けの締付値を確認できます。先行版で選べる作業は次の8つです。
+部位名の横の矢印で作業を切り替えます。「準備」で必要なもの、中止条件、取り付けの締付値を確認できます。先行版で選べる作業は次の9つです。
 
 | 作業 | 取り外し | 取り付け |
 | --- | ---: | ---: |
@@ -16,6 +16,9 @@
 | [テールカウル（実車未検証）](https://pitguide.skjshr.com/triumph/daytona-675r/2014/side/?course=tail) | 12 | 12 |
 | [リアハガー（実車未検証）](https://pitguide.skjshr.com/triumph/daytona-675r/2014/side/?course=rear) | 3 | 4 |
 | [チェーンガード（実車未検証）](https://pitguide.skjshr.com/triumph/daytona-675r/2014/side/?course=chain) | 3 | 4 |
+| [フロントフェンダー単体（実車未検証）](https://pitguide.skjshr.com/triumph/daytona-675r/2014/side/?course=front) | 4 | 4 |
+
+[前輪まわりの作業条件](https://pitguide.skjshr.com/triumph/daytona-675r/2014/side/?guide=front) · [固定具4本の動画](https://pitguide.skjshr.com/triumph/daytona-675r/2014/side/?film=front-off-fend-front) · [位置合わせから取り付け](https://pitguide.skjshr.com/triumph/daytona-675r/2014/side/?guide=front&phase=on)。前輪とキャリパーの脱着は対象外です。前部を支持し、前輪・キャリパーを取り外し、キャリパーを独立して支持できない場合は始めないでください。前輪・キャリパーの復旧とブレーキ点検が終わるまでは走行不可です。[資料と再生成手順](docs/front-mudguard.md)。
 
 [長いチェーンガードと短い擦れ止めを見分ける](https://pitguide.skjshr.com/triumph/daytona-675r/2014/side/?guide=chain) · [ガードを支えて2本を外す動画](https://pitguide.skjshr.com/triumph/daytona-675r/2014/side/?film=chain-off-fend-chain) · [取り付けの位置合わせから](https://pitguide.skjshr.com/triumph/daytona-675r/2014/side/?guide=chain&phase=on)。擦れ止めは車体に残します。現車で2脚を特定できない、工具がまっすぐ入らない、手で動かすと抵抗がある場合は中止してください。[資料と再生成手順](docs/chain-guard.md)。
 

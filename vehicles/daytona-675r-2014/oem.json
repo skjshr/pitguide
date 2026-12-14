@@ -137,7 +137,9 @@
     "name": "レギュレーター取付金具",
     "guide": "side",
     "side": "L",
-    "pieces": ["regulatorBracketL"],
+    "pieces": [
+      "regulatorBracketL"
+    ],
     "note": "数量1。左ウインカーと固定具を共用（整備書17.29）。カウル脱着時は金具を残す。曲げ形状、穴位置と取付角度は推定。",
     "source": "https://us.fowlersparts.co.uk/parts/5596132/daytona-675r-from-vin-564948/starter-alternator",
     "vinFrom": 564948
@@ -147,7 +149,9 @@
     "name": "レギュレーター／レクチファイア ASSY（40A）",
     "guide": "side",
     "side": "L",
-    "pieces": ["regL"],
+    "pieces": [
+      "regL"
+    ],
     "note": "適用EPCはVIN 564948以降の675R（2013–2016）、数量1。整備書では左カウル内の部品。手順に記載のマルチプラグ2個は別売部品番号として確認できません。",
     "source": "https://us.fowlersparts.co.uk/parts/5596132/daytona-675r-from-vin-564948/starter-alternator",
     "vinFrom": 564948
@@ -562,7 +566,9 @@
     "name": "リアハガー",
     "guide": "rear",
     "side": "C",
-    "pieces": ["rearC"],
+    "pieces": [
+      "rearC"
+    ],
     "note": "2014 VIN別EPC 24番、1個。形状は推定。後輪の上にある幅広のカバー。標準675用のT2309465と区別。",
     "source": "https://oem-bike-parts.at/cz/parts/triumph/2014/daytona-675r-from-vin-564948-2014/rear-bodywork-seat-4199059",
     "vinFrom": 564948
@@ -572,7 +578,11 @@
     "name": "ボタン頭ソケットねじ M5×16（シルバー）",
     "guide": "rear",
     "side": "U",
-    "pieces": ["ex-fend-rear-R-0","ex-fend-rear-L-0","ex-fend-rear-L-1"],
+    "pieces": [
+      "ex-fend-rear-R-0",
+      "ex-fend-rear-L-0",
+      "ex-fend-rear-L-1"
+    ],
     "note": "VIN別EPC 25番、3本。左右と取付位置は推定。M5はねじの呼び径。工具サイズは現物で確認。",
     "source": "https://oem-bike-parts.at/cz/parts/triumph/2014/daytona-675r-from-vin-564948-2014/rear-bodywork-seat-4199059",
     "vinFrom": 564948
@@ -693,7 +703,10 @@
     "name": "チェーンガードの固定ねじ M6×20",
     "guide": "chain",
     "side": "L",
-    "pieces": ["ex-fend-chain-L-0","ex-fend-chain-L-1"],
+    "pieces": [
+      "ex-fend-chain-L-0",
+      "ex-fend-chain-L-1"
+    ],
     "note": "Rear Swingarm図の合計3本のうち、長いガードの2本を表示。残る1本は擦れ止め用です。頭の形と工具の適合は現車で確認してください。",
     "source": "https://www.adeptpowersports.com/oem-parts/0000-triumph-daytona-675r-from-vin-564948-rear-swingarm-2-assembly.html",
     "vinFrom": 564948
@@ -718,6 +731,48 @@
     ],
     "note": "2014 Daytona 675R VIN 564948以降のRear Swingarm図 item 7、数量1。2013年675Rから外した中古品の8方向写真を形状照合に使用。前後の脚にねじ各1本。短いチェーン擦れ止め（T2050410）は車体に残す。現物のねじ位置・向きは未確認。",
     "source": "https://www.adeptpowersports.com/oem-parts/0000-triumph-daytona-675r-from-vin-564948-rear-swingarm-2-assembly.html",
+    "vinFrom": 564948
+  },
+  {
+    "number": "T2302345",
+    "name": "前フェンダー（カーボン）",
+    "guide": "front",
+    "side": "C",
+    "pieces": [
+      "frontC"
+    ],
+    "note": "VIN別EPCで2014 Daytona 675R VIN 564948+に適合。Front Mudguard, Carbon Fibre。旧675の一部VINにも共用されるためR専用品とは断定しない。",
+    "source": "https://www.motorcyclespareparts.eu/en/triumph-parts/t2302345",
+    "vinFrom": 564948
+  },
+  {
+    "number": "T3330848",
+    "name": "肩付きボルト M6×21",
+    "guide": "front",
+    "side": "U",
+    "pieces": [],
+    "note": "2014 RのVIN別EPC転記。市場仕様により図示数量は2本または4本。個々の穴・左右位置には割り当てない。",
+    "source": "https://www.motorcycledb.com/triumph/daytona675r/2014/parts/",
+    "vinFrom": 564948
+  },
+  {
+    "number": "T2307557",
+    "name": "フォークプロテクター モールディング 左",
+    "guide": "front",
+    "side": "L",
+    "pieces": [],
+    "note": "2014 RのVIN別EPC転記。LHの別体フォークプロテクターモールディング。現モデルのfrontEarLは推定フェンダー取付部で、当該別体部品との同一性を確認できないため3D部品には割り当てない。",
+    "source": "https://partsss.com/en/triumph/spareparts/models/daytona-675r/bastidor-a-partir-de-564948/front-mudguard/pid409342.html",
+    "vinFrom": 564948
+  },
+  {
+    "number": "T2307558",
+    "name": "フォークプロテクター モールディング 右",
+    "guide": "front",
+    "side": "R",
+    "pieces": [],
+    "note": "2014 RのVIN別EPC転記。RHの別体フォークプロテクターモールディング。現モデルのfrontEarRは推定フェンダー取付部で、当該別体部品との同一性を確認できないため3D部品には割り当てない。",
+    "source": "https://partsss.com/en/triumph/spareparts/models/daytona-675r/bastidor-a-partir-de-564948/front-mudguard/pid409342.html",
     "vinFrom": 564948
   }
 ]
