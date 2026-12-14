@@ -4,5 +4,11 @@
     "piece": "upperR",
     "label": "右上カウル",
     "evidence": "docs/upper-panel-evidence.md"
+  },
+  {
+    "mark": "2309446",
+    "piece": "tailBaseC",
+    "label": "テール下側パネル",
+    "evidence": "docs/tail-identification.md"
   }
 ]

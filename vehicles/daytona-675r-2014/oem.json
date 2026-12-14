@@ -584,5 +584,88 @@
     "vinFrom": 636142,
     "note": "日本仕様専用図20番、1式。VIN 636142以降。VINだけでは仕向地を判定できません。日本仕様固有の形状は3D未確認です。",
     "source": "https://oem-bike-parts.at/en/parts/triumph/2014/daytona-675r-from-vin-564948-2014/exhaust-system-jp-only-636142-4199072"
+  },
+  {
+    "number": "T2309584NW",
+    "name": "テール下側パネル（白）",
+    "guide": "tail",
+    "side": "C",
+    "pieces": [
+      "tailBaseC"
+    ],
+    "note": "図4番。Crystal White、インド向けを除く、VIN 713760まで。裏面の成形刻印だけで注文しない。",
+    "source": "https://www.adeptpowersports.com/oem-parts/0000-triumph-daytona-675r-from-vin-564948-rear-bodywork-seat-assembly.html",
+    "vinTo": 713760
+  },
+  {
+    "number": "T2309585NW",
+    "name": "テール上側パネル（白）",
+    "guide": "tail",
+    "side": "C",
+    "pieces": [
+      "tailTopC"
+    ],
+    "note": "図5番。Crystal White。色と現物の形を照合。",
+    "source": "https://www.adeptpowersports.com/oem-parts/0000-triumph-daytona-675r-from-vin-564948-rear-bodywork-seat-assembly.html"
+  },
+  {
+    "number": "T2309568NW",
+    "name": "テール左側パネル（白）",
+    "guide": "tail",
+    "side": "L",
+    "pieces": [
+      "tailL"
+    ],
+    "note": "図6番。Crystal White。シートロックのワイヤーがある側。",
+    "source": "https://www.adeptpowersports.com/oem-parts/0000-triumph-daytona-675r-from-vin-564948-rear-bodywork-seat-assembly.html"
+  },
+  {
+    "number": "T2309569NW",
+    "name": "テール右側パネル（白）",
+    "guide": "tail",
+    "side": "R",
+    "pieces": [
+      "tailR"
+    ],
+    "note": "図7番。Crystal White。色と現物の形を照合。",
+    "source": "https://www.adeptpowersports.com/oem-parts/0000-triumph-daytona-675r-from-vin-564948-rear-bodywork-seat-assembly.html"
+  },
+  {
+    "number": "T2309653",
+    "name": "テール右前端の支持ステー",
+    "guide": "tail",
+    "side": "R",
+    "pieces": [],
+    "note": "図26番。技術通報146でVIN 601623から導入。装着車のみ。向きは現車で確認。",
+    "source": "https://www.adeptpowersports.com/oem-parts/0000-triumph-daytona-675r-from-vin-564948-rear-bodywork-seat-assembly.html",
+    "vinFrom": 601623
+  },
+  {
+    "number": "T2309652",
+    "name": "テール左前端の支持ステー",
+    "guide": "tail",
+    "side": "L",
+    "pieces": [],
+    "note": "図27番。技術通報146でVIN 601623から導入。装着車のみ。ワイヤーの外筒受けとは別。",
+    "source": "https://www.adeptpowersports.com/oem-parts/0000-triumph-daytona-675r-from-vin-564948-rear-bodywork-seat-assembly.html",
+    "vinFrom": 601623
+  },
+  {
+    "number": "T2505540",
+    "name": "テールのシートロックワイヤー",
+    "guide": "tail",
+    "side": "L",
+    "pieces": [],
+    "note": "ロック部品図11番。左側の作業。配線経路や先端の形は現物で照合。",
+    "source": "https://oem.jcsmotorcycles.com.au/partFinder/fiche/triumph/0/daytona-675r-from-564948/ignition-switch-lockset"
+  },
+  {
+    "number": "T2505617",
+    "name": "テールのシートロックワイヤー用ブラケット",
+    "guide": "tail",
+    "side": "L",
+    "pieces": [],
+    "note": "ロック部品図18番。左外筒受けの候補。図の名称だけでは実車の取付位置を特定できません。",
+    "source": "https://oem.jcsmotorcycles.com.au/partFinder/fiche/triumph/0/daytona-675r-from-564948/ignition-switch-lockset"
   }
 ]
