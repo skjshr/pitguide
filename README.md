@@ -4,7 +4,7 @@
 
 [カウル脱着を開く](https://pitguide.skjshr.com/triumph/daytona-675r/2014/side/) · [取り外しの第1工程](https://pitguide.skjshr.com/triumph/daytona-675r/2014/side/?guide=side) · [全外装メニュー](https://pitguide.skjshr.com/triumph/daytona-675r/2014/) · [検証状況](docs/STATUS.md)
 
-部位名の横の矢印で作業を切り替えます。「準備」で必要なもの、中止条件、取り付けの締付値を確認できます。先行版で選べる作業は次の6つです。
+部位名の横の矢印で作業を切り替えます。「準備」で必要なもの、中止条件、取り付けの締付値を確認できます。先行版で選べる作業は次の7つです。
 
 | 作業 | 取り外し | 取り付け |
 | --- | ---: | ---: |
@@ -14,6 +14,9 @@
 | [スクリーン・ミラー](https://pitguide.skjshr.com/triumph/daytona-675r/2014/side/?course=screen) | 2 | 2 |
 | [前ウインカー単体](https://pitguide.skjshr.com/triumph/daytona-675r/2014/side/?course=lamp) | 左右各1 | 左右各1 |
 | [テールカウル（実車未検証）](https://pitguide.skjshr.com/triumph/daytona-675r/2014/side/?course=tail) | 12 | 12 |
+| [リアハガー（実車未検証）](https://pitguide.skjshr.com/triumph/daytona-675r/2014/side/?course=rear) | 3 | 4 |
+
+[後輪上のハガーを見分ける](https://pitguide.skjshr.com/triumph/daytona-675r/2014/side/?guide=rear) · [3本のねじを外す動画](https://pitguide.skjshr.com/triumph/daytona-675r/2014/side/?film=rear-off-fend-rear) · [取り付けの位置合わせから](https://pitguide.skjshr.com/triumph/daytona-675r/2014/side/?guide=rear&phase=on)。位置、工具の向き、脱着経路は推定です。現車で3か所を特定できなければ中止してください。[根拠と3Dの再生成手順](docs/rear-hugger.md)。
 
 テールの[左ロックワイヤーの取り外し](https://pitguide.skjshr.com/triumph/daytona-675r/2014/side/?film=tail-off-tail-08)と[左パネルの取り付け](https://pitguide.skjshr.com/triumph/daytona-675r/2014/side/?film=tail-on-tail-08)を章から再生できます。ツメ・配線・カプラーの向きや位置は推定です。現車と異なるときは作業を中止してください。[出典、VINによる違い、形状の限界](docs/tail-identification.md)を確認できます。
 

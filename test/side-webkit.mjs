@@ -15,6 +15,8 @@ try {
     { guide: 'lamp', phase: 'on', id: 'lamp-on-r' },
     { guide: 'tail', phase: 'off', id: 'tail-off-tail-08' },
     { guide: 'tail', phase: 'on', id: 'tail-on-tail-08' },
+    { guide: 'rear', phase: 'off', id: 'rear-off-clear' },
+    { guide: 'rear', phase: 'on', id: 'rear-on-fend-rear-hole' },
   ]
   for (const { guide, phase, id } of cases) {
     const url = new URL(base)

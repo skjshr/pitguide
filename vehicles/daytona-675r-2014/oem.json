@@ -558,6 +558,26 @@
     "vinFrom": 564948
   },
   {
+    "number": "T2309365",
+    "name": "リアハガー",
+    "guide": "rear",
+    "side": "C",
+    "pieces": ["rearC"],
+    "note": "2014 VIN別EPC 24番、1個。形状は推定。後輪の上にある幅広のカバー。標準675用のT2309465と区別。",
+    "source": "https://oem-bike-parts.at/cz/parts/triumph/2014/daytona-675r-from-vin-564948-2014/rear-bodywork-seat-4199059",
+    "vinFrom": 564948
+  },
+  {
+    "number": "T3330941",
+    "name": "ボタン頭ソケットねじ M5×16（シルバー）",
+    "guide": "rear",
+    "side": "U",
+    "pieces": ["ex-fend-rear-R-0","ex-fend-rear-L-0","ex-fend-rear-L-1"],
+    "note": "VIN別EPC 25番、3本。左右と取付位置は推定。M5はねじの呼び径。工具サイズは現物で確認。",
+    "source": "https://oem-bike-parts.at/cz/parts/triumph/2014/daytona-675r-from-vin-564948-2014/rear-bodywork-seat-4199059",
+    "vinFrom": 564948
+  },
+  {
     "number": "T2202081",
     "name": "サイレンサー一式（純正マフラー）",
     "guide": null,
