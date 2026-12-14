@@ -121,6 +121,22 @@ function addHelicalThread(group: T.Group, rootRadius: number, crestRadius: numbe
 }
 
 /** M6-class fasteners, plastic body rivets, and a battery cable eyelet. */
+// T3330941. The nominal diameter and length are catalogued. The button
+// profile, socket and thread crest are visual estimates, not tool sizing.
+export function huggerScrew(){
+  const group=new T.Group()
+  group.name='rear-hugger-M5x16'
+  addCylinder(group,1.99,16,-8,steel,24).name='shank-core'
+  addHelicalThread(group,1.99,2.26,-15.75,-.5,.8,brightSteel,'approximate-thread')
+  const arc=[[0,0],[4.42,0],[4.58,.2],[4.58,.54],[4.41,.94],[4.13,1.36],[3.69,1.81],[3.06,2.27],[2.34,2.62],[1.55,2.76],[0,2.76]]
+  const head=new T.Mesh(new T.LatheGeometry(arc.map(([x,y])=>new T.Vector2(x,y)),40),brightSteel)
+  head.rotation.x=Math.PI/2
+  head.name='button-head'
+  group.add(head)
+  addCylinder(group,1.53,.07,2.77,dark,6).name='drive-recess-estimate'
+  return group
+}
+
 export function screw(kind: 'screw' | 'rivet' | 'terminal'): T.Group {
   const group = new T.Group()
   group.name = `${kind}-hardware`

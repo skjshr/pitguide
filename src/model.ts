@@ -18,7 +18,8 @@ import {hangerCentre,hangerPlate} from './hanger-plate'
 import { tailLoom } from './tail-loom'
 import {seatLock,seatLockMount} from './seat-lock'
 import { mirror, shield, returnPanel } from './canopy'
-import { screw,driver,connector,fairingMount,mirrorNut,mirrorSocket,mirrorCap } from './hardware'
+import {rearHugger,huggerFinish,huggerSeats,fitCastingRail} from './hugger'
+import { screw,huggerScrew,driver,connector,fairingMount,mirrorNut,mirrorSocket,mirrorCap } from './hardware'
 import { anchors,vehicle,studPosition } from './catalog/vehicle'
 import type {Point} from './types'
 
@@ -144,7 +145,7 @@ function project(geo:T.BufferGeometry,logo:string,scale:number){
  }
  geo.setAttribute('uv',new T.BufferAttribute(uv,2))
 }
-function carbon(){
+export function carbon(){
  const canvas=document.createElement('canvas');canvas.width=canvas.height=64
  const c=canvas.getContext('2d')!
  for(let i=0;i<8;i++)for(let j=0;j<8;j++){
@@ -203,6 +204,11 @@ export async function assemble(scene:T.Scene,includeDetail=true,signal?:AbortSig
   offset+=(o.n+o.t)*6
   // Replaced legacy geometry is not part of the compact transfer.
   // Procedural parts below still need their catalog identity and side.
+  if(o.id==='rear'){
+   add(o.id+o.side,o.g,new T.Mesh(rearHugger(pos),huggerFinish()))
+   add('huggerSeats','frame',huggerSeats(pos)).userData.slot='swingarm'
+   continue
+  }
   if(o.id==='front'){
    const material=paint(0xe5e4e6,.29,.12)
    material.map=carbonMap
@@ -242,7 +248,7 @@ export async function assemble(scene:T.Scene,includeDetail=true,signal?:AbortSig
   if(['screen','lens'].includes(o.id)){
    mat.transparent=true;mat.depthWrite=false;mat.opacity=o.id==='screen'?.32:.24;mat.color.setHex(0x9eb8c8);mat.roughness=.1
   }
-  if(['rear','frontEar','trim'].includes(o.id)){
+  if(['frontEar','trim'].includes(o.id)){
    const uv=new Float32Array(positions.length/3*2)
    for(let k=0;k<positions.length;k+=3){uv[k/3*2]=positions[k]/34;uv[k/3*2+1]=(positions[k+1]+positions[k+2]*.53)/34}
    geo.setAttribute('uv',new T.BufferAttribute(uv,2));mat.map=carbonMap;mat.color.setHex(o.id==='frontEar'?0xe5e4e6:0xb5b7bc);mat.roughness=o.id==='frontEar'?.29:.52;mat.metalness=.08
@@ -405,7 +411,7 @@ export async function assemble(scene:T.Scene,includeDetail=true,signal?:AbortSig
    const pad=new T.Mesh(new RoundedBoxGeometry(31,11,29,2,2),paint(a.position[2]<0?0xc82925:0x13151b))
    add('pad'+a.key,'frame',pad,home.clone().add(new T.Vector3(0,-5,0)))
   }
-  const bolt=add(a.key,'fastener',a.kind==='nut'?hardwareInstance('mirror-nut',mirrorNut):hardwareInstance('screw-'+a.kind,()=>screw(a.kind as 'screw'|'rivet'|'terminal')),home);bolt.quaternion.copy(q)
+  const bolt=add(a.key,'fastener',a.motion==='fend-rear'?hardwareInstance('hugger-screw',huggerScrew):a.kind==='nut'?hardwareInstance('mirror-nut',mirrorNut):hardwareInstance('screw-'+a.kind,()=>screw(a.kind as 'screw'|'rivet'|'terminal')),home);bolt.quaternion.copy(q)
   if(a.kind==='nut')bolt.add(hardwareInstance('mirror-cap',mirrorCap))
   const tool=a.kind==='nut'?hardwareInstance('mirror-socket',mirrorSocket):hardwareInstance('driver-'+a.kind,()=>driver(a.kind as 'screw'|'rivet'|'terminal'));tool.quaternion.copy(q);scene.add(tool);tools.set(a.key,tool)
   // A physical bore on the moving hanger replaces the static locator ring.
@@ -425,6 +431,7 @@ export async function assemble(scene:T.Scene,includeDetail=true,signal?:AbortSig
    if(detailIndex%12===0&&performance.now()>deadline)await pause()
    const child=attachments[detailIndex]
    const label=String(child.userData.name||child.name)
+   if(label==='swingarm.cast_shell'&&child instanceof T.Mesh)fitCastingRail(child.geometry)
    const parent=pieces.find(p=>label.startsWith(p.id+'.')||label.startsWith(p.id+'frameFixing'))
    if(parent){
     child.traverse(o=>{o.userData.pid=parent.id;o.userData.group=parent.group})

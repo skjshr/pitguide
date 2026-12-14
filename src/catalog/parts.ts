@@ -31,7 +31,7 @@ export function parts(model:Model){
   const pos=index.find(obj=>obj.id+obj.side===id)
   const name=tail?.[1]||a?.label||pos?.name||labels[id.slice(0,-1)]
   if(!name||!(side in sideText))return []
-  const groupKey=tail?'tail':a?(a.key.startsWith('ex-')?(a.motion.startsWith('tail-')?'tail':a.motion==='fend-front'?'front':a.motion==='nose'?'nose':'screen'):['low','high'].includes(a.motion)?'rad':a.motion==='trim'?'trim':'side'):id.startsWith('receiver')||id.startsWith('guard')?'side':group
+  const groupKey=tail?'tail':a?(a.key.startsWith('ex-')?(a.motion.startsWith('tail-')?'tail':a.motion==='fend-rear'?'rear':a.motion==='fend-front'?'front':a.motion==='nose'?'nose':'screen'):['low','high'].includes(a.motion)?'rad':a.motion==='trim'?'trim':'side'):id.startsWith('receiver')||id.startsWith('guard')?'side':group
   // A bench-only course can represent a vehicle group without publishing
   // the entire procedure for that group. Keep its physical offset.
   const guide=menu.find(g=>g.key===groupKey)??menu.find(g=>g.highlightGroup===groupKey)

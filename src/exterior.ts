@@ -1,6 +1,7 @@
 import { baseSeats, sideSeats, topSeat, onSide, locating } from './tail-fit'
 import type { Anchor } from './catalog/vehicle'
 import type { Point, Side } from './types'
+import hugger from '../vehicles/daytona-675r-2014/hugger.json'
 
 /** Close-up camera definition compatible with motion.ts's focus table. */
 export interface Shot {
@@ -75,8 +76,11 @@ for (const [side, sign] of [['R', 1], ['L', -1]] as const) {
   add('glass', side, 'スクリーン固定・外側', [1093, 150, sign * 86], 'screw')
 }
 
-// Only the front guard has paired bore centres in the model. The
-// chain guard and rear hugger show travel without guessed screw positions.
+// Three screws in the workshop diagram. These estimated seats follow
+// the loose part. The outlying tab's handedness is not verified on a bike.
+for(const mount of hugger.mounts){
+  add('fend-rear',mount.side as Side,mount.label,mount.center as Point,'screw')
+}
 for(const [s,side] of [[1,'R'],[-1,'L']] as const){
   for(const motion of ['fend-front','fend-front-hole']){
     add(motion,side,'フェンダー・上側',[1094,425,53*s],'screw',[0,0,s])
@@ -124,8 +128,7 @@ export const exteriorShots: Record<string, Shot> = {
   'chain-check':{center:[350,448,84],dir:[.22,.48,1],span:490},
   'fend-chain':{center:[350,402,114],dir:[-.34,.4,1],span:480},
   'fend-chain-hole':{center:[350,402,114],dir:[-.34,.4,1],span:480},
-  'fend-rear':{center:[342,324,0],dir:[-.5,.55,-1],span:470},
-  'fend-rear-hole':{center:[342,324,0],dir:[-.5,.55,-1],span:470},
+  'fend-rear':{center:[420,373,0],dir:[.42,1,-.43],span:345},
   'fend-front':{center:[1141,413,0],dir:[.59,.33,1],span:508},
   'fend-front-hole':{center:[1141,413,0],dir:[.59,.33,1],span:508},
   mirror: { center: [1036, 72, 0], dir: [0.87, 0.32, 1], span: 540 },
