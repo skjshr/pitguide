@@ -23,6 +23,18 @@ const browser = await chromium.launch({channel: process.env.PITGUIDE_RENDER_CHRO
 const act = (page, name) => page.locator(`[data-action="${name}"]:visible`).first()
 try {
   const page = await browser.newPage({viewport: {width: 320, height: 568}, hasTouch: true, serviceWorkers: 'block'})
+  await page.goto(url.href,{waitUntil:'domcontentloaded'})
+  await act(page,'oem').click()
+  for (const part of ['T2050400','T2050410','T3330727']){
+    await page.locator('#number-search').fill(part)
+    const first=page.locator('#oem-list article').first()
+    assert.equal(await first.getAttribute('data-number'),part,'exact part number precedes references in notes')
+    if(part==='T2050410'){
+      assert.match(await first.innerText(),/車体に残す/)
+      assert.equal(await first.locator('a[href*="cad.html"]').count(),0)
+    }
+  }
+  await page.keyboard.press('Escape')
   page.setDefaultTimeout(15000)
   const errors = []
   page.on('pageerror', error => errors.push(error.message))

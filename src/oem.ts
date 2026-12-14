@@ -38,6 +38,12 @@ export function lookup(element:HTMLElement, query:string, parts:Part[]){
    keywords.every(t=>names.includes(t))&&(!serial||(
     Number(serial)>=(record.vinFrom??vehicle.vin)&&Number(serial)<=(record.vinTo??Infinity)
    )))
+  // Notes mention adjacent parts too. Put the requested part ahead of
+  // those cross-references while preserving VIN and casting filters.
+  if(!marking&&terms.length===1){
+   const exact=matches.findIndex(({record})=>normalize(record.number)===terms[0])
+   if(exact>0)matches.unshift(...matches.splice(exact,1))
+  }
   count.textContent=matches.length+' 件　/　'+vehicle.year+' 年式　VIN '+(serial||vehicle.vin+' 以降')
   if(marking){
    const note=document.createElement('p')
