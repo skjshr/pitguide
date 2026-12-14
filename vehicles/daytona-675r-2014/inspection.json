@@ -5,6 +5,16 @@
     "note": "上縁の位置決め用フックは推定。クリップや取付座は適合未確認で一部省略。"
   },
   {
+    "roots": ["lampBack"],
+    "include": ["lampPins"],
+    "note": "電球カバーと位置決め部4か所。突起の形・位置・長さは推定です。"
+  },
+  {
+    "roots": ["noseStay"],
+    "include": ["lampSeats", "mirrorPads"],
+    "note": "車体側の4か所の受けと左右ミラー用ゴム。位置と形は推定です。"
+  },
+  {
     "roots": ["frontC"],
     "include": ["frontEarR", "frontEarL"],
     "note": "フェンダーの裏側と左右の脚。穴・ホース保持部の形状と位置は推定です。ABS配線は省略しています。"

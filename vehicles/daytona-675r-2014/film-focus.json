@@ -41,6 +41,10 @@
     "off": [["screen-off-mirror","ミラー"],["screen-off-glass","スクリーン"]],
     "on": [["screen-on-glass","スクリーン"],["screen-on-mirror","ミラー"]]
   },
+  "nose": {
+    "off": [["nose-off-mirror","ミラー"],["nose-off-glass","スクリーン"],["nose-off-sensor","気圧とライト"],["nose-off-loomr","左右の結束と右配線"],["nose-off-looml","左配線とホーン"],["nose-off-nose","後端ねじ2本"],["nose-off-rubber","2人で前方へ"]],
+    "on": [["nose-on-rubber","位置決め4か所"],["nose-on-nose","仮掛けと本締め"],["nose-on-looml","配線と新品バンド"],["nose-on-sensor","カプラー2対"],["nose-on-glass","スクリーン"],["nose-on-mirror","ミラー"],["nose-on-check","灯火とホーン"]]
+  },
   "front": {
     "off": [["front-off-fend-front-view","前輪まわりの作業条件"],["front-off-fend-hose","ホース保持部"],["front-off-fend-front","固定具4本"],["front-off-clear","本体を取り出す"]],
     "on": [["front-on-align","左右4穴を合わせる"],["front-on-start","4本を手掛け"],["front-on-fend-front-hole","4本の本締め"],["front-on-fend-hose","ホース保持部"]]

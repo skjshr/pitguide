@@ -4,7 +4,7 @@ import {lookup} from './oem'
 import {parts} from './catalog/parts'
 import {progress} from './progress'
 import {trayContent,traySummary,recall} from './tray'
-import {preparation} from './preparation'
+import {filmPreparation,preparation} from './preparation'
 import {vehicle,catalog,targets,sideText,phaseText,filmFocus} from './catalog/vehicle'
 import {icon,button as btn} from './icons'
 import type {Phase, Step} from './types'
@@ -205,8 +205,8 @@ function go(i:number,keepPlaying=false,keepUndo=false){
  const upperJoint=['hook','hookin','stud'].includes(s.motion)
  const lugs=['tail-06','tail-07','tail-08'].includes(s.motion)
  const orientation=guide.key==='chain'?'乗車左・位置は推定':guide.key==='front'&&s.motion.startsWith('fend-')?'前輪を外した状態':s.clip?'後輪上・位置は推定':lugs?(s.motion==='tail-08'?'左':'右')+'　/　乗車基準':upperJoint?'乗車時の'+sideText[s.side]:
-  underView?'底面図　作業は横から':s.motion==='reg'?sideText[s.side]+'カウル裏':s.motion==='lift'?'左右・片側ずつ':sideText[s.side]+'　/　乗車基準'
- const hasCue=upperJoint||['both','reg','indicator','indy','mirror','tail-02','tail-03','tail-06','tail-07','tail-08','tail-10','fend-rear','fend-rear-hole','chain-check','fend-chain','fend-chain-hole','fend-hose','fend-front','fend-front-hole','fend-front-view'].includes(s.motion)
+  underView?'底面図　作業は横から':s.motion==='loomr'||s.motion==='looml'&&phase==='on'?'乗車時の左右':s.motion==='nose'?'乗車基準・位置推定':s.motion==='reg'?sideText[s.side]+'カウル裏':s.motion==='lift'?'左右・片側ずつ':sideText[s.side]+'　/　乗車基準'
+ const hasCue=upperJoint||['both','reg','indicator','indy','mirror','sensor','loomr','looml','nose','rubber','cockpit-check','tail-02','tail-03','tail-06','tail-07','tail-08','tail-10','fend-rear','fend-rear-hole','chain-check','fend-chain','fend-chain-hole','fend-hose','fend-front','fend-front-hole','fend-front-view'].includes(s.motion)
  $('status').classList.toggle('upper-joint',upperJoint)
  $('status').innerHTML='<span class="plate">'+orientation+'</span>'+(hasCue?'<span class="joint-action" id="joint-action"></span>':'')
  $('views').innerHTML=(clip()?btn('movie','MP4','play','glass video-trigger'):'')+btn('reset','視点を戻す','reset','glass','',true)+btn('full','全画面','full','glass','',true)
@@ -222,12 +222,13 @@ function go(i:number,keepPlaying=false,keepUndo=false){
   :btn('back','前の工程','prev','','',true)+btn('done',done(s)?'確認済み・次へ':i===steps().length-1?'完了を記録':'確認して次へ','check','primary')+btn('next','次の工程','next','','',true)
  const connector=list.length===1&&list[0].kind==='coupler'
  const zoom=connector?'<span class="zoom-in">'+icon('zoomIn')+'接続部を拡大</span><span class="zoom-out">'+icon('zoomOut')+'拡大を解除</span>':''
- const markers=list.length?'<div class="targets'+(connector?' connector':'')+'">'+list.map((a,j)=>'<button data-action="focus" data-value="'+j+'"><b>'+(j+1)+'</b>'+(a.motion==='fend-rear'&&a.label.startsWith(sideText[a.side])?a.label:sideText[a.side]+' '+(lugs&&a.label.startsWith(sideText[a.side])?a.label.slice(1):a.label))+zoom+'</button>').join('')+'</div>':''
+ const rearPair=s.motion==='nose'
+ const markers=list.length?'<div class="targets'+(connector?' connector':rearPair?' rear-pair':'')+'">'+list.map((a,j)=>'<button data-action="focus" data-value="'+j+'"><b>'+(j+1)+'</b>'+(rearPair?sideText[a.side]+'後端':a.motion==='fend-rear'&&a.label.startsWith(sideText[a.side])?a.label:sideText[a.side]+' '+(lugs&&a.label.startsWith(sideText[a.side])?a.label.slice(1):a.label))+zoom+'</button>').join('')+'</div>':''
  detail.innerHTML='<div class="top">'+btn('home','戻る','prev','plain')+btn('read','工具・注意','warning','read')+btn('steps','工程一覧','list','plain')+'</div>'+
  '<div class="readout"><span>'+label+'</span><button class="more-content" data-action="more" aria-controls="step-text" hidden>続きを読む ↓</button>'+counter+'</div>'+
  '<div class="segments">'+steps().map((v,j)=>'<i class="'+(j===i?'now':done(v)?'ok':'')+'"></i>').join('')+'</div>'+
  '<div class="text" id="step-text" tabindex="0" aria-label="作業内容・注意・完了条件"><h2 tabindex="-1">'+s.title+'</h2><div class="location">'+icon('reset')+s.loc+'</div>'+sidePicker+
- (connector?markers:'')+'<p class="instruction">'+s.body+'</p>'+(connector?'':markers)+traySummary(list)+
+ (connector||rearPair?markers:'')+'<p class="instruction">'+s.body+'</p>'+(connector||rearPair?'':markers)+traySummary(list)+
  (s.legend?'<p class="legend">'+s.legend+'</p>':'')+'<div class="tools">'+icon('tool')+'<span>'+s.tool+'</span>'+(s.torque?'<strong>'+s.torque+'</strong>':'')+'</div>'+
  (s.partNo?btn('oem','純正品番　'+s.partNo,'search','partno',s.partNo):'')+
  '<div class="warning">'+icon('warning')+'<span>'+s.note+'</span></div>'+
@@ -308,7 +309,7 @@ function render(){
    const direction=(r.t<.35?'右':'左')+'　/　乗車基準'
    if(plate&&plate.textContent!==direction)plate.textContent=direction
   }
-  const follow=playing||r.k==='chain-check'||r.k==='fend-chain'||r.k==='both'||r.k==='hook'||r.k==='stud'&&r.on||r.k==='seat'&&!r.on||r.k==='fend-rear'||r.k==='fend-identify'&&r.moves.has('fend-rear')||r.k==='fend-front'||r.k==='fend-hose'||r.k==='fend-front-view'
+  const follow=playing||r.k==='loomr'||r.k==='looml'||r.k==='nose'||r.k==='rubber'||r.k==='sensor'||r.k==='chain-check'||r.k==='fend-chain'||r.k==='both'||r.k==='hook'||r.k==='stud'&&r.on||r.k==='seat'&&!r.on||r.k==='fend-rear'||r.k==='fend-identify'&&r.moves.has('fend-rear')||r.k==='fend-front'||r.k==='fend-hose'||r.k==='fend-front-view'
   stage?.draw(r,follow&&!matchMedia('(prefers-reduced-motion: reduce)').matches)
  }else stage?.draw(null)
 }
@@ -428,8 +429,8 @@ document.addEventListener('click',async e=>{
   const video=clip()
   if(!video)return
   const rows=steps()
-  sheet(phaseText[phase]+'　/　全工程','<div class="film"><video controls playsinline preload="metadata" aria-label="全工程動画"></video><section>'+
-   '<select aria-label="動画の工程">'+rows.map((s,i)=>'<option value="'+i+'">'+pad(i+1)+'　'+s.title+'</option>').join('')+'</select>'+
+  sheet(phaseText[phase]+'　/　全工程',filmPreparation(guide,phase)+'<div class="film"><video controls playsinline preload="metadata" aria-label="全工程動画"></video><section>'+
+   '<div class="film-picker"><span aria-hidden="true"></span><select aria-label="動画の工程">'+rows.map((s,i)=>'<option value="'+i+'">'+pad(i+1)+'　'+s.title+'</option>').join('')+'</select></div>'+
    '<strong class="film-alert"></strong><div class="film-action"></div><div class="film-note"></div></section></div>'+
    '<p>形状・工具の向き・動作量は推定です。現車と異なる場合は作業を止めてください。動画は通信が必要です。3D手順は保存後にオフラインで使えます。</p><a class="primary" href="'+video.src+'" download>MP4を保存</a>')
   downloadStatus()
@@ -442,6 +443,7 @@ document.addEventListener('click',async e=>{
    current=i
    if(still)positionPreview(still,i)
    chapters.selectedIndex=i
+   modal.querySelector('.film-picker span')!.textContent=chapters.options[i].text
    const row=rows[i]
    modal.querySelector('.film-alert')!.textContent=row.alert||row.loc
    modal.querySelector('.film-action')!.textContent=row.body

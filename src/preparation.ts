@@ -1,10 +1,11 @@
-import type { Guide } from './types'
+import type { Guide, Phase } from './types'
 import source from '../vehicles/daytona-675r-2014/preparation.json'
 
 type PreparationNotes = {
   tools: string[]
   checks: string[]
   conditions: string[]
+  filmNotice?: Partial<Record<Phase,string>>
 }
 
 const notes = source as Record<string, PreparationNotes>
@@ -45,4 +46,15 @@ export function preparation(guide: Guide): string {
     torqueSection +
     '<h3>条件・中止の目安</h3>' + list(info.conditions) +
     '</div>'
+}
+
+export function filmPreparation(guide: Guide, phase: Phase): string {
+  const info = notes[guide.key]
+  const prompt = info?.filmNotice?.[phase]
+  const notice = prompt
+    ? '<p class="film-preflight" role="note"><strong>再生前に確認</strong><span>' + escapeHtml(prompt) + '</span></p>'
+    : ''
+  return '<section class="film-preparation" aria-label="作業前の準備と中止条件">' + notice +
+    '<details class="film-prep-details"><summary>準備・中止条件</summary>' + preparation(guide) + '</details>' +
+    '</section>'
 }

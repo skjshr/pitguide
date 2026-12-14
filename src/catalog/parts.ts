@@ -8,6 +8,16 @@ const labels:Record<string,string>={
  regulatorBracket:'レギュレーター取付金具（形状推定）',harness:'ウインカー配線',mirror:'ミラー',receiver:'ゴム受け',guard:'純正フレームプロテクター'
 }
 // These parts share the packed chassis geometry but are serviced with the tail.
+const noseParts:Record<string,[Side,string,boolean?]>={
+ lampBack:['C','ヘッドライト背面と電球カバー'],
+ lampPins:['C','ライト側の位置決め部4か所（推定）'],
+ noseStay:['C','フロントサブフレーム（推定）',true],
+ lampSeats:['C','車体側の受け4か所（推定）',true],
+ mirrorPads:['C','ミラー用ゴムの位置（推定）',true],
+ frontMask:['C','ライト裏の側板（推定）'],
+ noseEarR:['R','カウル後端の取付耳（推定）'],noseEarL:['L','カウル後端の取付耳（推定）'],
+ noseReceiverR:['R','後端のねじ受け（推定）',true],noseReceiverL:['L','後端のねじ受け（推定）',true],
+}
 const tailParts:Record<string,[Side,string]>={
  tailLamp:['C','後部ウインカーステー'],
  tailLens:['C','尾灯レンズとケース'],
@@ -25,20 +35,20 @@ export function parts(model:Model){
   const a=anchors.find(a=>a.key===id)
   // The same four bores serve both procedures. List each exactly once.
   if(a?.motion==='fend-front-hole')return []
-  const tail=tailParts[id]
-  if(!tail&&(group==='hole'||a?.motion==='battery'||(group==='frame'&&!id.startsWith('receiver'))))return []
-  const side=(tail?.[0]||a?.side||id.slice(-1)) as Side
+  const tail=tailParts[id],nose=noseParts[id]
+  if(!tail&&!nose&&(group==='hole'||a?.motion==='battery'||(group==='frame'&&!id.startsWith('receiver'))))return []
+  const side=(nose?.[0]||tail?.[0]||a?.side||id.slice(-1)) as Side
   const pos=index.find(obj=>obj.id+obj.side===id)
-  const name=tail?.[1]||a?.label||pos?.name||labels[id.slice(0,-1)]
+  const name=nose?.[1]||tail?.[1]||a?.label||pos?.name||labels[id.slice(0,-1)]
   if(!name||!(side in sideText))return []
-  const groupKey=tail?'tail':a?(a.key.startsWith('ex-')?(a.motion.startsWith('tail-')?'tail':a.motion==='fend-chain'?'chain':a.motion==='fend-rear'?'rear':a.motion==='fend-front'?'front':a.motion==='nose'?'nose':'screen'):['low','high'].includes(a.motion)?'rad':a.motion==='trim'?'trim':'side'):id.startsWith('receiver')||id.startsWith('guard')?'side':group
+  const groupKey=nose?'nose':tail?'tail':a?(a.key.startsWith('ex-')?(a.motion.startsWith('tail-')?'tail':a.motion==='fend-chain'?'chain':a.motion==='fend-rear'?'rear':a.motion==='fend-front'?'front':a.motion==='nose'?'nose':'screen'):['low','high'].includes(a.motion)?'rad':a.motion==='trim'?'trim':'side'):id.startsWith('receiver')||id.startsWith('guard')?'side':group
   // A bench-only course can represent a vehicle group without publishing
   // the entire procedure for that group. Keep its physical offset.
   const guide=menu.find(g=>g.key===groupKey)??menu.find(g=>g.highlightGroup===groupKey)
   if(!guide)return []
   const key=guide.key
   const dir=offsets[groupKey]||offsets.side
-  const move:Point=[dir[0],dir[1],dir[2]*(side==='C'?0:side==='L'?-1:1)]
+  const move:Point=nose?.[2]?[0,0,0]:groupKey==='nose'&&!a?[dir[0],dir[1],0]:[dir[0],dir[1],dir[2]*(side==='C'?0:side==='L'?-1:1)]
   return [{key,id,side,label:a?.motion==='fend-rear'&&name.startsWith(sideText[side])?name:sideText[side]+'　'+name,move,fastener:!!a,kind:a?.kind}]
  }).sort((a,b)=>Number(!a.id.startsWith('upper'))-Number(!b.id.startsWith('upper')))
 }

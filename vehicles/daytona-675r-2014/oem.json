@@ -65,6 +65,15 @@
     "source": "https://oem-bike-parts.hr/en/parts/triumph/2014/daytona-675r-from-vin-564948-2014/side-fairings-4199131"
   },
   {
+    "number": "T2301295",
+    "name": "フロントサブフレーム",
+    "guide": "nose",
+    "side": "C",
+    "pieces": ["noseStay"],
+    "note": "VIN 564948以降675Rのコックピット部品図23番、1点。ステーの形状・受け穴の位置は推定です。",
+    "source": "https://oem.jcsmotorcycles.com.au/partFinder/fiche/triumph/0/daytona-675r-from-564948/cockpit"
+  },
+  {
     "number": "T2701601",
     "name": "ヘッドライトASSY（対称配光・ポジション灯付き）",
     "guide": "nose",
