@@ -1,7 +1,7 @@
 import type {Step,Point} from './types'
 import {exteriorShots} from './exterior'
 
-export const alias=(k:string)=>({'fend-chain-hole':'fend-chain','fend-rear-hole':'fend-rear',seatback:'seat',hookin:'hook'} as Record<string,string>)[k]||k
+export const alias=(k:string)=>({'fend-chain-hole':'fend-chain','fend-rear-hole':'fend-rear','fend-front-hole':'fend-front',seatback:'seat',hookin:'hook'} as Record<string,string>)[k]||k
 export type Shot={center:Point,dir:Point,span:number}
 export const whole:Shot={center:[670,381,0],dir:[.55,.215,1],span:1480}
 

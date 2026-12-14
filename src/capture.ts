@@ -44,7 +44,8 @@ export function capture(stage:Awaited<ReturnType<typeof studio>>,gl:HTMLCanvasEl
    if(lugs)stage.lock({center:[320,211,0],dir:[-.26,.37,workingSide==='L'?-1:1],span:665})
    if(r.k==='fend-rear')stage.lock(focus(r.step))
    if(r.k==='fend-chain')stage.lock({center:[350,439,-78],span:434,dir:[-.32,.35,-1]})
-   stage.draw(state(guide[phase],phase,index,lugs&&workingSide==='L'&&r.k==='tail-07'?.44:separated?.655:r.k==='indicator'&&r.on?.215:(r.k==='fend-rear'||r.k==='fend-chain')&&r.on?1:0))
+   if(r.k==='fend-front')stage.lock({center:[1100,430,0],dir:[1,.27,.22],span:362})
+   stage.draw(state(guide[phase],phase,index,lugs&&workingSide==='L'&&r.k==='tail-07'?.44:separated?.655:r.k==='indicator'&&r.on?.215:(r.k==='fend-rear'||r.k==='fend-chain'||r.k==='fend-front')&&r.on?1:0))
    stage.reset()
    ix.fillStyle='#f4f6f8';ix.fillRect(0,0,560,288)
    ix.drawImage(gl,0,0);ix.drawImage(ink,0,0)
@@ -55,6 +56,7 @@ export function capture(stage:Awaited<ReturnType<typeof studio>>,gl:HTMLCanvasEl
    const shot=focus(r.step)
    if(r.k==='fend-chain'){shot.span=595;shot.center=[275,393,-88];shot.dir=[-.21,.36,-1]}
    if(r.k==='fend-rear')shot.span=520
+   if(r.k==='fend-front'){shot.span=630;shot.center=[1183,452,0];shot.dir=[.54,.23,1]}
    if(r.k==='indicator'||r.k==='reg'){
     const sign=r.step.side==='L'?-1:1
     shot.center=r.k==='reg'?[889,355,126*sign]:[830,403,250*sign]
@@ -129,7 +131,7 @@ export function capture(stage:Awaited<ReturnType<typeof studio>>,gl:HTMLCanvasEl
   const tailWiring=r.k==='tail-09'&&(r.on?t<.27:t>.8)
   const turnPlug=r.k==='tail-02'&&!r.on||r.k==='tail-03'&&r.on&&t>=.71
   const lampCheck=r.k==='tail-02'&&r.on
-  const tool=r.k==='fend-chain'&&r.on&&r.step.clip?.parked===undefined&&!r.step.torque?'手で2本を仮掛け':turnPlug?'配線を引かない':lampCheck?'点灯を現車で確認':r.k==='tail-03'&&r.on?'固定ねじ4本　'+r.step.torque:tailWiring?'配線を挟まない':r.k==='fend-rear'&&r.step.clip?.parked===undefined&&!r.step.torque?(r.on?'手で掛ける':'適合工具・現物確認'):r.k==='tail-08'||r.k==='tail-10'?'手作業・現物確認':r.step.torque||r.step.tool
+  const tool=r.k==='fend-chain'&&r.on&&r.step.clip?.parked===undefined&&!r.step.torque?'手で2本を仮掛け':r.k==='fend-front'&&r.on&&r.step.clip?.parked===undefined&&!r.step.torque?'4本を手で仮掛け':turnPlug?'配線を引かない':lampCheck?'点灯を現車で確認':r.k==='tail-03'&&r.on?'固定ねじ4本　'+r.step.torque:tailWiring?'配線を挟まない':r.k==='fend-rear'&&r.step.clip?.parked===undefined&&!r.step.torque?(r.on?'手で掛ける':'適合工具・現物確認'):r.k==='tail-08'||r.k==='tail-10'?'手作業・現物確認':r.step.torque||r.step.tool
   text(tool,1395,975,36,470,'#ffccc1')
   const head=r.list.find(a=>r.bolt(a).u>0&&r.bolt(a).u<1)
   const live=head&&r.k!=='rad'&&head.kind!=='point'?'【'+(r.list.indexOf(head)+1)+'】 '+sideText[head.side]+' ／ '+head.label+'    '+(head.kind==='nut'?(r.bolt(head).hand?(r.on?'キャップを戻す':'キャップを外す'):r.on?(r.bolt(head).u<.45?'手で掛ける':'規定値で締める'):'ミラーを支えて外す'):r.on&&head.kind==='screw'?(r.bolt(head).u<.72?'手でねじを掛ける':'締め付けを確認'):''):null
@@ -142,6 +144,7 @@ export function capture(stage:Awaited<ReturnType<typeof studio>>,gl:HTMLCanvasEl
    :r.k==='fend-identify'&&guide.key==='rear'?'キーを抜き車体を安定させ、排気系が冷えるまで待つ。赤い幅広のカバーを確認'
    :r.k==='fend-chain'&&r.step.clip?.parked===false?'停止した状態で緩みと接触を点検。不明点があれば走行しない'
    :r.k==='fend-chain'&&r.step.clip?.parked?jointCue(r)+'　／　'+(r.on?'ねじで引き寄せない':'経路は一例。引っ掛かれば中止')
+   :r.k==='fend-front'&&r.step.clip?.parked?jointCue(r)+'　／　'+(r.on?'左右4穴を合わせる。ねじで引き寄せない':'軌跡は一例。抵抗があれば止める')
    :r.step.clip?.parked===false?'ひび・ガタ・タイヤ接触を点検。異常や不明点が残る場合は走行しない'
    :r.step.clip?.parked?jointCue(r)+'　／　'+(r.on?'3か所を合わせる。ねじで引き寄せない':'取り出す方向は一例。干渉したら中止')
    :r.k==='fend-rear'?jointCue(r)+'　／　'+(head?head.label+(r.on&&!r.step.torque?'・抵抗があれば中止':'・工具の向きは現物で確認'):'固定位置・動かす方向は現物で確認')
@@ -154,16 +157,17 @@ export function capture(stage:Awaited<ReturnType<typeof studio>>,gl:HTMLCanvasEl
    :r.k==='reg'&&!head?(r.on?'金具と本体を支えたまま、記録した配線経路を確認':'本体と取付金具は外さない。配線経路を記録する')
    :r.k==='reg'&&head?'【'+(r.list.indexOf(head)+1)+'】 '+(r.on?'相手の形を確認。合わなければ押し込まず中止':'ロックを現物で確認。電線を引かず、樹脂の外殻を持つ')
    :r.k==='fend-front-view'?'前部を支持し、前輪を外した状態。キャリパーをホースで吊らない'
-   :r.k==='fend-front'||r.k==='fend-front-hole'?(r.on?'締結後、記録した経路へホースを戻す。保持部は映像外':'ホースの経路を記録。保持部が不明なら中止。継手は緩めない')
+   :r.k==='fend-hose'?jointCue(r)+'　／　青はブレーキホース。保持位置は推定。ABS線は省略'
+   :r.k==='fend-front'?jointCue(r)+'　／　'+(head?head.label+'。工具は現品と照合':r.on?'4本を掛けてから本締め。ねじで引き寄せない':'他の固定や引っ掛かりがあれば中止')
    :r.k==='both'?(r.on?(t<.5?'左右の穴を合わせ、2本とも手で掛ける。ねじで引き寄せない':'2本が掛かったことを確認して、1本ずつ規定値で締める'):'車体の横から下端を支える。色分けした左右の境目に2本。車体の下に入らない')
    :r.k==='stud'?(r.on?(t<.5?'赤いフックを前へ送り、青い受けに掛ける。配線を挟まない':'下側の突起をゴム受けに合わせる。無理に押さない'):'突起はカウル側、ゴム受けは車体側。抜く向きは現物で確認')
    :r.k==='lift'?(!head?'左右は片側ずつ。前端の受け位置を現物で確認':sideText[head.side]+'側　'+(r.on?(r.amount('lift',head.side)>.45?'ツメを受けに合わせる。抵抗があれば中止':'前端のはまりを確認して後端を下ろす'):(r.amount('lift',head.side)<.36?'後端だけを持ち上げる。前端はこじらない':'後方へ引き、前端のツメをゴム受けから外す')))
    :r.k==='hook'?(r.on?'前後のフック（図の赤）を受け（図の青）の入口に合わせる':'前後のフック（図の赤）を受け（図の青）から車体後方へ抜く')
    :r.step.alert&&hint===r.step.loc?hint+'　／　'+r.step.alert:hint
   const prompt=r.k==='indy'?jointCue(r)+'　／　'+(r.step.side==='L'?'金具と灯体は共締め。レギュレーター本体のねじには触れない':'通し方が不明な場合や抵抗があれば止める'):r.k==='both'&&head?jointCue(r)+'　／　'+cue:cue
-  const checkAt=r.k==='fend-chain'?.957:turnPlug||lampCheck?.98:r.k==='fend-rear'?.94:r.k==='both'?.94:.86
+  const checkAt=r.k==='fend-chain'?.957:turnPlug||lampCheck?.98:r.k==='fend-rear'?.94:r.k==='fend-front'?.962:r.k==='both'?.94:.86
   text(t>checkAt?r.step.check:prompt,55,1042,32,1290,'#dfe2e7')
-  const caption=guide.key==='chain'?'位置・向き・経路は推定':guide.key==='rear'?'位置・方向・形状は推定':turnPlug?'色・ロック・動きは模式':lampCheck?'点灯は例・番号灯は現車確認':r.k==='tail-03'?'外装透過・取付板と位置は推定':r.k==='indy'?'形状は推定・配線端子は省略':r.k==='reg'||r.k==='indicator'
+  const caption=guide.key==='chain'?'位置・向き・経路は推定':guide.key==='rear'?'位置・方向・形状は推定':r.k==='fend-hose'?'継手は接続中・両端は表示省略':turnPlug?'色・ロック・動きは模式':lampCheck?'点灯は例・番号灯は現車確認':r.k==='tail-03'?'外装透過・取付板と位置は推定':r.k==='indy'?'形状は推定・配線端子は省略':r.k==='reg'||r.k==='indicator'
    ? !r.on&&head&&couplerMoving(r,head)?'矢印は外殻の動きの例':r.k==='reg'?'金具・配線・ロック形状は推定':'配線経路・ロック形状は推定'
    : '形状・工具・動作量は推定'
   text(caption,1460,1041,29,398,'#bec4cb')
@@ -172,7 +176,7 @@ export function capture(stage:Awaited<ReturnType<typeof studio>>,gl:HTMLCanvasEl
  }
  function view(dir:Point,mode='',part='R',camera?:Pick<Shot,'center'|'span'>){
   if(gl.width!==w||gl.height!==h)stage.resize(w,h,1)
-  const shot:Shot=camera?{...camera,dir}:mode==='solo'?{center:[810,430,part==='L'?-105:105],dir,span:830}:{...whole,dir,span:mode==='explode'?1790:1480}
+  const shot:Shot=camera?{...camera,dir}:part==='front'?{center:[1084,413,0],dir,span:365}:mode==='solo'?{center:[810,430,part==='L'?-105:105],dir,span:830}:{...whole,dir,span:mode==='explode'?1790:1480}
   stage.test(shot,mode,part);paper();c.drawImage(gl,0,0)
   return out.toDataURL('image/jpeg',.97)
  }

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {hoseRelease,setBrakeLink} from './front-hose'
 import {setNoseLoom} from './nose-loom'
 import {indicatorLead} from './indicator-lead'
 import {trimPose} from './trim-motion'
@@ -13,7 +14,7 @@ import {setTailLoom} from './tail-loom'
 import {poseSeatLock} from './seat-lock'
 
 export const ease=(t:number,a=0,b=1)=>T.MathUtils.smoothstep(t,a,b)
-export const duration=(s:Step,p:Phase)=>s.clip?s.clip.seconds:alias(s.motion)==='fend-chain'?(p==='on'?21:17):s.motion==='chain-check'?7:s.motion==='indy'?10:s.motion==='mirror'?24:s.motion==='tail-08'?14:s.motion==='tail-07'&&p==='off'?13:s.motion==='rad'?8:Math.max(s.motion==='indicator'?8:6,3+2.25*targets(s,p).length)
+export const duration=(s:Step,p:Phase)=>s.clip?s.clip.seconds:alias(s.motion)==='fend-front'?(p==='on'?26:20):s.motion==='fend-hose'?11:alias(s.motion)==='fend-chain'?(p==='on'?21:17):s.motion==='chain-check'?7:s.motion==='indy'?10:s.motion==='mirror'?24:s.motion==='tail-08'?14:s.motion==='tail-07'&&p==='off'?13:s.motion==='rad'?8:Math.max(s.motion==='indicator'?8:6,3+2.25*targets(s,p).length)
 // Most fixings are stationary during a step. Share their endpoint
 // records, keeping fractional sibling motions on the regular path.
 type BoltPose=Readonly<{active:boolean,u:number,n:number,hand:boolean,turn?:number,cover?:number}>
@@ -70,6 +71,7 @@ export function state(steps:Step[],phase:Phase,i:number,t:number){
  const q=on&&k==='stud'
   ?.46*ease(t,.09,.405)+.06*ease(t,.42,.65)+.48*ease(t,.68,.95)
   :ease(t,.14,.93)
+ const frontHand=on&&k==='fend-front'&&(clip?.to??t)<=.59
  const hanger=on&&k==='tail-03'
  const join=on&&k==='both'
  const stages=new Map<string,number>()
@@ -104,6 +106,16 @@ export function state(steps:Step[],phase:Phase,i:number,t:number){
   if(k==='fend-rear'&&on){
    const from=(t<.65?.36:.67)+.092*index
    return {from,to:from+.092}
+  }
+  if(!on&&k==='fend-front'){
+   const from=.078+.13*index+(index>=2?.057:0)
+   return {from,to:from+.118}
+  }
+  if(on&&k==='fend-front'){
+   // Start all four by hand, then make a separate pass with the tool.
+   // Between the second and third head the camera can cross the fork.
+   const from=(frontHand?.277:.601)+(frontHand?.066:.082)*index+(index>=2?.035:0)
+   return {from,to:from+(frontHand?.066:.082)}
   }
   if(join){
    const from=t<.5?.08:.55
@@ -145,6 +157,7 @@ export function state(steps:Step[],phase:Phase,i:number,t:number){
    if(m==='tail-07')n=on?stroke(.08,.92):side==='L'?stroke(.43,.94):stroke(.04,.27)
    if(m==='tail-08')n=on?stroke(.025,.43):ease(t,.82,.98)
    if(m==='fend-chain')n=on?ease(t,.035,.294):ease(t,.665,.96)
+   if(m==='fend-front'&&on)n=ease(t,.05,.257)
    if(m==='mirror'){
     const local=t-mirrorStart(side)
     n=on?ease(local,.012,.085):ease(local,.406,.469)
@@ -204,14 +217,16 @@ export function state(steps:Step[],phase:Phase,i:number,t:number){
    const n=!on?ease(u,.214,.812):hand?1-.68*ease(u,.19,.814):.32*(1-ease(u,.218,.785))
    return {active,u,n,hand}
   }
-  if(active&&(join||on&&k==='fend-rear')){
+  if(active&&(join||on&&(k==='fend-rear'||k==='fend-front'))){
    const {from,to}=segment(serial(a))!
    const u=T.MathUtils.clamp((t-from)/(to-from),0,1)
-   const hand=t<(join?.5:.65)
-   const n=hand?1-.92*ease(u,.08,.95):.08*(1-ease(u,.24,.82))
+   const hand=k==='fend-front'?frontHand:t<(join?.5:.65)
+   const gap=k==='fend-front'?.23:.08
+   const n=hand?1-(1-gap)*ease(u,.08,.95):gap*(1-ease(u,.24,.82))
    return {active,u,n,hand}
   }
-  const u=active?sequence(a):0
+  const slot=active&&k==='fend-front'?segment(serial(a)):null
+  const u=slot?T.MathUtils.clamp((t-slot.from)/(slot.to-slot.from),0,1):active?sequence(a):0
   if(active&&k==='fend-rear'&&!on){
    // Show the shaft emerging before moving the screw clear of the part.
    const threaded=16/47
@@ -293,6 +308,12 @@ export function chainTravel(n:number,on:boolean){
  const out=ease(n,on?.78:.72,1)
  return delta(-187*slide-26*clear,-111*clear,-72*out)
 }
+export function frontTravel(n:number){
+ // Model-space clearance illustration with wheel already out. Travel is
+ // not a measured extraction vector. The movement eases off the mounts
+ // before dropping into the free space below the nose.
+ return delta(218*n,96*ease(n,.58,1),0)
+}
 export function pose(model:Model,r:State|null,mode:string,part:string){
  const {pieces,tools}=model
  for(const tool of tools.values())tool.visible=false
@@ -303,6 +324,14 @@ export function pose(model:Model,r:State|null,mode:string,part:string){
   const side=id.endsWith('L')?'L':'R',s=side==='L'?-1:1
   mesh.position.copy(home)
   mesh.visible=true
+  if(!r&&part==='front'&&(mode==='solo'||mode==='explode')){
+   const link=hardware.get(id)
+   const bolt=link?.motion==='fend-front'&&group==='fastener'
+   mesh.visible=group==='front'||mode==='explode'&&bolt
+   for(const child of mesh.children)if(child.name==='guard-witness')child.visible=false
+   if(bolt)mesh.position.z+=s*61
+   continue
+  }
   if(id==='seatLockDetail'){
    mesh.visible=r?.k==='tail-08'
    if(mesh.visible&&r){
@@ -326,7 +355,12 @@ export function pose(model:Model,r:State|null,mode:string,part:string){
    }
    continue
   }
-  const frontService=r?.k==='fend-front-view'||r?.k==='fend-front'||r?.k==='fend-front-hole'
+  const frontService=r?.k==='fend-front-view'||r?.k==='fend-front'||r?.k==='fend-hose'
+  if(id==='frontBrakeLink'){
+   mesh.visible=!!frontService
+   if(frontService&&r)setBrakeLink(mesh,pos,r.k==='fend-hose'?hoseRelease(r.t,r.on):am('fend-hose'))
+   continue
+  }
   if(id.startsWith('frontEar'))for(const child of mesh.children)if(child.name==='guard-witness')child.visible=!frontService
   if(frontService&&(id==='frontWheel'||/^detail-(Front twin|Wheel hubs|front tire)/i.test(id)||['side','rad','indicator','connector'].includes(group))){
    mesh.visible=false;continue
@@ -429,7 +463,8 @@ export function pose(model:Model,r:State|null,mode:string,part:string){
    }else{
     const chain=a.motion==='fend-chain'
     const rear=a.motion==='fend-rear'
-    const progress=chain?Math.min(1,n*22/20):rear?(n<=.08?4.5*n:.36+.64*ease(n,.08,16/47)):r.on&&current&&r.k==='both'?n:r.on?1-.86*ease(u,.06,.67)-.14*ease(u,.75,.94):ease(u,.1,.75)
+    const guard=a.motion==='fend-front'
+    const progress=guard?n:chain?Math.min(1,n*22/20):rear?(n<=.08?4.5*n:.36+.64*ease(n,.08,16/47)):r.on&&current&&r.k==='both'?n:r.on?1-.86*ease(u,.06,.67)-.14*ease(u,.75,.94):ease(u,.1,.75)
     mesh.quaternion.copy(orientation)
     if(a.kind==='rivet'||a.kind==='terminal'){
      const pin=mesh.getObjectByName('pin')
@@ -437,7 +472,7 @@ export function pose(model:Model,r:State|null,mode:string,part:string){
      if(pin){pin.position.z=2.6+3*released;pin.rotation.z=released*Math.PI*3}
      mesh.position.addScaledVector(axis,36*(a.kind==='rivet'?ease(n,.36,1):n))
     }else{
-     mesh.rotateZ(chain?progress*6*Math.PI:(current?progress:n)*Math.PI*5)
+     mesh.rotateZ(guard?Math.min(1,progress*47/21)*Math.PI*9:chain?progress*6*Math.PI:(current?progress:n)*Math.PI*5)
      mesh.position.addScaledVector(axis,(chain?22:47)*n)
      if(rear)mesh.position.add(delta(0,-95*ease(n,.63,1),(a.side==='L'?-85:85)*ease(n,.56,1)))
     }
@@ -445,15 +480,15 @@ export function pose(model:Model,r:State|null,mode:string,part:string){
     if(current&&!hand&&u>0&&u<1&&(a.kind==='screw'||a.kind==='rivet')){
      tool.visible=true
      const rivet=a.kind==='rivet'
-     const approach=r.k==='both'||rear||chain?0:rivet&&r.on?.42:r.on?.48:0
-     const leave=chain&&!r.on?.795:rear&&!r.on?.67:rivet&&!r.on?.36:.87
+     const approach=r.k==='both'||rear||chain||guard?0:rivet&&r.on?.42:r.on?.48:0
+     const leave=guard&&!r.on?.65:chain&&!r.on?.795:rear&&!r.on?.67:rivet&&!r.on?.36:.87
      const away=1-ease(u,approach,approach+.115)+ease(u,leave,leave+.12)
      tool.visible=away<.999
      tool.position.copy(mesh.position).addScaledVector(axis,(chain?3:55)*away+(rivet?3*ease(n,0,.37):0))
      tool.quaternion.copy(mesh.quaternion)
      if(rivet)tool.rotateZ(ease(n,0,.37)*Math.PI*3)
     }
-    mesh.visible=n<.999||current&&!rear&&!chain
+    mesh.visible=n<.999||current&&!guard&&!rear&&!chain
     if(chain){
      // The short axial gap beside the tyre rules out a long outward
      // slide. Fade only after the tip has fully cleared the mounting ear.
@@ -521,11 +556,11 @@ export function pose(model:Model,r:State|null,mode:string,part:string){
    if(group==='nose'||['headlight','ramAir','frontMask'].includes(id)){m='rubber';d=delta(210,-15,0).multiplyScalar(am(m))}
    if(id==='tailLamp'||id.startsWith('rearSignal')){m='tail-03';d=delta(-78,52,0).multiplyScalar(am(m))}
    if(['front','rear','chain'].includes(group)){
-    m='fend-'+group+(r?.on&&group==='front'?'-hole':'')
+    m='fend-'+group
     const n=am(m,group==='chain'?'L':'C')
     // Start the front illustration with the wheel and calipers already off.
     // These short clearance poses do not prescribe a measured removal path.
-    d=group==='rear'?huggerTravel(n,!!r?.on):group==='front'?delta(107,36,0).multiplyScalar(n):chainTravel(n,!!r?.on)
+    d=group==='rear'?huggerTravel(n,!!r?.on):group==='front'?frontTravel(n):chainTravel(n,!!r?.on)
     if(group==='chain'&&r?.k==='chain-check'||group==='rear'&&r?.k==='fend-identify'&&r.moves.has('fend-rear')||group==='front'&&r?.k==='fend-front-view')active.add(id)
    }
    if(m){

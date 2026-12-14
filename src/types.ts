@@ -14,6 +14,7 @@ export interface Step {
   tool: string
   torque?: string
   partNo?: string
+  handoff?: string
   selectSide?: boolean
   // One authored movement can have multiple separately checked chapters.
   // parked is defined when all fasteners stay off (true) or seated (false).

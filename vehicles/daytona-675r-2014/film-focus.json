@@ -40,5 +40,9 @@
   "screen": {
     "off": [["screen-off-mirror","ミラー"],["screen-off-glass","スクリーン"]],
     "on": [["screen-on-glass","スクリーン"],["screen-on-mirror","ミラー"]]
+  },
+  "front": {
+    "off": [["front-off-fend-front-view","前輪まわりの作業条件"],["front-off-fend-hose","ホース保持部"],["front-off-fend-front","固定具4本"],["front-off-clear","本体を取り出す"]],
+    "on": [["front-on-align","左右4穴を合わせる"],["front-on-start","4本を手掛け"],["front-on-fend-front-hole","4本の本締め"],["front-on-fend-hose","ホース保持部"]]
   }
 }

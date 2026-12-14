@@ -14,7 +14,9 @@ import type {CadInput} from './load-cad'
 import {anchors,upperInfillAxis,vehicle} from './catalog/vehicle'
 import {mirrorMount} from './exterior'
 import {lockTiming} from './seat-lock'
-import {pose,marker,ease,couplerMoving,whole,focus,infillTravel,chainTravel,huggerTravel,type Shot,type State} from './motion'
+import {hoseCentre,hoseRelease} from './front-hose'
+import {frontShot} from './front-shot'
+import {pose,marker,frontTravel,ease,couplerMoving,whole,focus,infillTravel,chainTravel,huggerTravel,type Shot,type State} from './motion'
 import type {Point} from './types'
 import type {Part} from './catalog/parts'
 
@@ -207,6 +209,28 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
  }
  function annotate(r:State){
   hits.length=0
+  if(r.k==='fend-hose'){
+   const n=hoseRelease(r.t,r.on),sz=T.MathUtils.clamp(w/55,10,30)
+   for(const sign of [-1,1]){
+    const [x,y]=project(hoseCentre(pos,sign,0)),[u,v]=project(hoseCentre(pos,sign,n))
+    c.save()
+    c.beginPath();c.arc(x,y,sz,0,2*Math.PI)
+    c.lineWidth=sz*.41;c.strokeStyle='#fff';c.stroke()
+    c.lineWidth=sz*.19;c.strokeStyle='#bf1527';c.stroke()
+    if(Math.hypot(u-x,v-y)>sz*1.7){
+     c.beginPath();c.setLineDash([5,5]);c.moveTo(x,y);c.lineTo(u,v)
+     c.lineWidth=2;c.strokeStyle='#951729';c.stroke()
+     c.setLineDash([])
+     c.translate(r.on?x:u,r.on?y:v)
+     c.rotate(Math.atan2(v-y,u-x)+(r.on?Math.PI:0))
+     c.translate(r.on?-sz:0,0)
+     c.beginPath();c.moveTo(0,0);c.lineTo(-sz*.75,-sz*.46);c.lineTo(-sz*.75,sz*.46);c.closePath()
+     c.strokeStyle='#fff';c.stroke();c.fillStyle='#d11e36';c.fill()
+    }
+    c.restore()
+   }
+   return
+  }
   if(r.k==='tail-09'&&selected<0&&(r.on?r.t<.27:r.t>.8))return
   if(r.k==='indy'&&!manual&&!fixed&&!flip&&!cut){
    const lamp=model.pieces.find(p=>p.id==='blinker'+r.step.side)?.mesh
@@ -250,9 +274,15 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
    return
   }
   const radius=w<500?11:Math.min(24,Math.max(14,w/87))
+  const front=r.k==='fend-front'
   const chain=r.k==='fend-chain'
   const hugger=r.k==='fend-rear'
-  const movingPanel=chain?(r.on?r.t<.3:r.t>.66):(r.k==='high'||r.k==='low'||hugger)&&(r.on?r.t<.36:r.t>.68)
+  const movingPanel=front?(r.on?r.t<.263:r.t>.68):chain?(r.on?r.t<.3:r.t>.66):(r.k==='high'||r.k==='low'||hugger)&&(r.on?r.t<.36:r.t>.68)
+  if(front&&movingPanel&&selected<0){
+   const [x,y]=project(pos(1124,363,34).add(frontTravel(r.amount(r.k))))
+   const size=T.MathUtils.clamp(w*.059,31,70)
+   if(x>size&&x<w-size&&y>size*.7&&y<h-size)drawSupport(c,x,y,size,'R')
+  }
   if(fixed&&fixed.span===1040&&['hook','indicator','stud','reg'].includes(r.k)){
    const side=r.step.side==='L'?'L':'R'
    const {offset,rotation}=r.panelPose(side)
@@ -344,7 +374,7 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
   const travelArrow=(centre:T.Vector3,at:(t:number)=>T.Vector3)=>{
    const t=r.amount(r.k,chain?'L':'C')
    const d=at(t+.025).sub(at(t-.025))
-   if((chain||hugger)&&(t===0||t===1||d.lengthSq()<1e-10))return
+   if((chain||hugger||front)&&(t===0||t===1||d.lengthSq()<1e-10))return
    const [x,y]=project(centre.add(at(t)))
    const [xx,yy]=project(centre.clone().addScaledVector(d,r.on?-1:1))
    const angle=Math.atan2(yy-y,xx-x)
@@ -356,6 +386,10 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
   }
   // The panel has its own chapter with no selectable screw targets.
   // Track its movement directly, clear of the supporting-hand reminder.
+  if(front&&movingPanel){
+   travelArrow(pos(1098,418,0),time=>frontTravel(T.MathUtils.clamp(time,0,1)))
+   return
+  }
   if(chain&&movingPanel){
    travelArrow(pos(309,440,-75),time=>chainTravel(time,r.on))
    return
@@ -399,6 +433,13 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
    const p=marker(a,r,model)
    const [x,y]=project(p)
    if(x<0||x>w||y<0||y>h)return
+   if(front){
+    if(selected>=0&&index!==selected)return
+    if(!r.on&&r.bolt(a).n>=.999)return
+    if(!fixed&&selected<0&&r.list.some(o=>o!==a&&r.bolt(o).u>0&&r.bolt(o).u<1))return
+    const z=cam.position.z-control.target.z
+    if(selected<0&&Math.abs(z)>1900&&(z>0)!==(a.side==='R'))return
+   }
    if(r.k==='mirror'){
     const track=r.bolt(a)
     if(selected>=0&&index!==selected)return
@@ -418,8 +459,8 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
    const smallPair=r.k==='reg'&&w<=500&&!fixed
    if(smallPair&&selected>=0&&selected!==index)return
    const rivet=selected===index&&a.kind==='rivet'
-   const rearDetail=(chain||hugger)&&(selected===index||!fixed&&r.bolt(a).u>0&&r.bolt(a).u<1)
-   const clear=rearDetail?Math.max(12,Math.min(h*.18,8*w*cam.zoom/(cam.right-cam.left))):r.k==='hook'&&introShot&&selected<0?radius*1.15:connector&&selected<0?
+   const jointDetail=(chain||hugger||front)&&(selected===index||!fixed&&r.bolt(a).u>0&&r.bolt(a).u<1)
+   const clear=jointDetail?Math.max(12,Math.min(h*.18,8*w*cam.zoom/(cam.right-cam.left))):r.k==='hook'&&introShot&&selected<0?radius*1.15:connector&&selected<0?
     Math.max(10,Math.min(h*.1,10*w*cam.zoom/(cam.right-cam.left))):
     selected===index?Math.max(rivet?20:16,Math.min(h*(connector?.23:.18),(connector?13:rivet?8:7)*w*cam.zoom/(cam.right-cam.left))):0
    const active=selected===index||(selected<0&&(r.k==='rad'?Math.floor(r.t*r.list.length)===index:r.bolt(a).u>0&&r.bolt(a).u<1))
@@ -461,7 +502,7 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
    }
    let [ax,ay]=project(p.clone().addScaledVector(dir,70))
    const d=Math.hypot(ax-x,ay-y)
-   if(d>4&&!rearDetail&&!upperClose&&(!compact&&!smallStay||active)&&a.motion!=='tail-08'&&r.k!=='rad'&&r.k!=='stud'&&a.kind!=='coupler'&&(a.kind!=='nut'||active&&r.bolt(a).hand)){
+   if(d>4&&!jointDetail&&!upperClose&&(!compact&&!smallStay||active)&&a.motion!=='tail-08'&&r.k!=='rad'&&r.k!=='stud'&&a.kind!=='coupler'&&(a.kind!=='nut'||active&&r.bolt(a).hand)){
     const dx=(ax-x)/d,dy=(ay-y)/d,len=clear+radius*(tab||r.k==='hook'&&introShot?4.5:2.35)
     ax=x+dx*len;ay=y+dy*len
     c.beginPath();c.moveTo(x+clear*dx,y+clear*dy);c.lineTo(ax,ay);c.moveTo(ax-dx*8-dy*5,ay-dy*8+dx*5);c.lineTo(ax,ay);c.lineTo(ax-dx*8+dy*5,ay-dy*8-dx*5)
@@ -469,8 +510,15 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
    }
    const sign=a.side==='L'?-1:1
    let bx=x+sign*(radius*1.85+clear*.7),by=y-radius*1.8-clear*.7
-   if(rearDetail){
+   if(jointDetail){
     bx=x+sign*(clear+radius*2.3);by=y+radius*.86
+    if(front){
+     // Keep the number and its leader perpendicular to the driver, with
+     // room below the view controls when the mobile canvas is short.
+     bx=x+sign*radius*.7
+     const gap=clear+radius*2.1
+     by=y+(interactive&&w<1000&&y-gap<69?gap:-gap)
+    }
    }
    if(tab){
     bx=x+sign*(radius*2.95+clear)
@@ -556,7 +604,7 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
      const dx=sx*clear,dy=sy*clear
      c.moveTo(x+dx*.58,y+dy);c.lineTo(x+dx,y+dy);c.lineTo(x+dx,y+.58*dy)
     }
-   }else if(!rearDetail)c.arc(x,y,clear||(active?9:6),0,Math.PI*2)
+   }else if(!jointDetail)c.arc(x,y,clear||(active?9:6),0,Math.PI*2)
    c.strokeStyle='#fff';c.lineWidth=rivet?6:4;c.stroke();c.strokeStyle='#c61026';c.lineWidth=2;c.stroke()
    c.beginPath();c.arc(bx,by,radius,0,Math.PI*2);c.fillStyle=active?'#cf1027':'#171b20';c.fill()
    c.strokeStyle='#fff';c.lineWidth=1.5;c.stroke()
@@ -676,6 +724,7 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
      shot.span=345+118*u
     }
    }
+   if(r&&!a&&(r.k==='fend-front'||r.k==='fend-hose'||r.k==='fend-front-view'))shot=frontShot(r)
    if(a&&r){
     const p=marker(a,r,model)
     const dir=vec(a.axis)
@@ -725,7 +774,7 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
     shot={center:new T.Vector3(...shot.center).lerp(target,zoom).toArray(),span:T.MathUtils.lerp(shot.span,81,zoom),
      dir:vec(shot.dir).normalize().lerp(view,zoom).add(through).normalize().toArray()}
    }
-   if(r&&intro&&!a&&r.k!=='rad'&&r.k!=='mirror'&&r.k!=='fend-chain'){
+   if(r&&intro&&!a&&r.k!=='rad'&&r.k!=='mirror'&&r.k!=='fend-chain'&&r.k!=='fend-front'){
     // The interactive guide already opens on the seat. Move continuously
     // from that view into the first fixing, including during a paused seek.
     const first=interactive&&r.k==='seat'&&!r.on?r.segment(0):undefined
@@ -867,6 +916,9 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
     continue
    }
    const infill=r&&['low','high','rad'].includes(r.k)
+   if(r?.k==='fend-hose'&&group!=='front'&&!['frontSuspension','frontWheel'].includes(mesh.userData.slot||id)&&group!=='fastener'){
+    mesh.visible=false;continue
+   }
    if(infill&&['frontWheel','frontSuspension','frontC','frontEarR','frontEarL','rearWheel','swingarm','drivetrain','rearSuspension','tailBody','frame','engine'].includes(mesh.userData.slot||id)){mesh.visible=false;continue}
    if(infill&&(group==='connector'||mesh.userData.slot==='exhaust'||/^(loom|harness|regL|regulatorBracketL|blinker|stud|receiver|guard|tail|seat|battery|exhaust|cockpit|passenger|subframe|chain|rearC)/.test(id))){mesh.visible=false;continue}
    // A plug on the far side must fade with its loom. Otherwise the cutaway
@@ -962,6 +1014,15 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
      const mobile=o.parent?.name.includes('panel-side-half')
      const socket=o.parent?.name.includes('frame-side-half')
      m.emissive.setHex(mobile?0x962510:socket?0x174359:0)
+     return
+    }
+    if(r?.k==='fend-hose'&&m.emissive&&(id==='frontBrakeLink'||o.name.startsWith('front-retainer'))){
+     m.emissive.setHex(id==='frontBrakeLink'?0x235572:0xb21a0b)
+     return
+    }
+    if(group==='front'&&m.emissive&&(r?.k==='fend-front'||r?.k==='fend-front-view'||r?.k==='fend-hose')){
+     const raise=r.k==='fend-front-view'?1:ease(r.amount('fend-front'),0,.2)
+     m.emissive.setRGB(.002+.27*raise,.002+.014*raise,.003+.006*raise)
      return
     }
     if(r?.k==='reg'&&m.emissive){

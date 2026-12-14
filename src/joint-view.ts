@@ -121,6 +121,16 @@ export function jointCue(r:State){
   if(r.on)return r.step.clip?.parked?'両脚を合わせる':r.step.torque?'2本を本締め':'手で2本掛ける'
   return r.step.clip?.parked?'支えて取り出す':'ガードを支える'
  }
+ if(r.k==='fend-hose'){
+  if(r.on)return r.t<.18?'記録した経路と照合':r.t<.78?'保持部に戻す':'復旧・点検まで走行不可'
+  return r.t<.27?'取り回しを撮影':r.t<.8?'保持部だけを外す':'引っ掛かりを確認'
+ }
+ if(r.k==='fend-front'){
+  const i=r.list.findIndex(a=>{const u=r.bolt(a).u;return u>0&&u<1})
+  if(i>=0)return (i+1)+' / 4　'+(r.list[i].side==='L'?'左':'右')+'・'+(!r.on?'外す':r.bolt(r.list[i]).hand?'仮掛け':'本締め')
+  if(r.on)return r.step.clip?.parked?'穴と受けを合わせる':!r.step.torque?'4本とも手で掛ける':r.t<.964?'本締め':'次はホースを復旧'
+  return r.t<.68?'本体を支える':r.t<.95?'支えて取り出す':'本体の離脱を確認'
+ }
  if(r.k==='indy'){
   const left=r.step.side==='L'
   if(r.on)return r.t<.3?'配線を元の経路へ':r.t<.7?(left?'金具を受け突起へ':'挟み込みを確認'):r.t<.96?'根元の1本を締める':'固定を確認'
