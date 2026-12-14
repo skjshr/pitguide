@@ -192,6 +192,8 @@ dialog p{line-height:1.7;margin:12px 0}.steprow{border-bottom:1px solid var(--ed
 #local-views{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:14px 0}
 #local-views button{border:1px solid var(--edge)}
 .diagram[data-scoped] [aria-pressed]{transition-property:transform}
+.diagram[data-scoped] #status{max-width:calc(100% - 132px)}
+.diagram .locating .plate:after{content:'位置は目安・赤い輪で拡大';display:block;font-weight:600;color:#a90c25;margin-top:2px}
 .diagram[data-scoped] .cad-list{display:flex;flex-direction:column}
 .diagram[data-scoped] .cad-list>*{flex-shrink:0}
 .diagram[data-scoped] #local-views{order:-1;margin:4px 0}

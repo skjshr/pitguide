@@ -31,7 +31,7 @@ export async function diagram(){
   return
  }
  let picked=initial||items[0]
- let mode=scoped&&picked.id===query.get('piece')?'solo':'bike',angle='diagonal',fraction=.36,only=false
+ let mode=scoped&&picked.id===query.get('piece')?'solo':'bike',angle='diagonal',fraction=scoped?0:.36,only=false
  el('loading').hidden=true
  el('player').innerHTML='<div class="options cad-options">'+['diagonal','right','front','left','top','bottom','back'].map((d,i)=>'<button data-dir="'+d+'">'+['斜め','右','前','左','上','下','後'][i]+'</button>').join('')+'</div>'
  el('detail').innerHTML='<div class="top"><h2>外装の分解図</h2>'+(scoped?'':'<a href="cad/Daytona675R-reference.zip" download>旧版 STEP ↓</a>')+'</div>'+
@@ -47,6 +47,11 @@ export async function diagram(){
  const input=el('gap') as HTMLInputElement
  const region=el('region') as HTMLSelectElement
  const piece=el('piece') as HTMLSelectElement
+ function openPart(){
+  stop()
+  mode='solo';angle='face'
+  update(true)
+ }
  function update(reset=false){
   const solo=mode==='solo'
   el('stage').classList.toggle('white-shell',solo&&(!scoped||angle!=='reverse')&&/^(upper|nose|tail)/.test(picked.id))
@@ -56,7 +61,9 @@ export async function diagram(){
   el('part-note').textContent=note||''
   el('local-views').hidden=!solo
   if(!solo&&el('local-views').querySelector('[data-dir="'+angle+'"]'))angle=picked.side==='L'?'left':'diagonal'
-  v.diagram({items,picked,angle,mode,fraction,only},reset)
+  el('status').classList.toggle('locating',scoped&&!solo)
+  if(scoped)gl.setAttribute('aria-label',(solo?'部品の3Dモデル。':'赤い輪をタップして単体表示。')+'ドラッグで回転、ピンチで拡大')
+  v.diagram({items,picked,angle,mode,fraction,only,locate:scoped?openPart:undefined},reset)
   input.value=String(Math.round(fraction*100))
   el('percent').textContent=input.value+'%'
   for(const id of ['run','gap','only'])(el(id) as HTMLInputElement).disabled=mode==='solo'

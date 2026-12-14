@@ -97,6 +97,26 @@ try {
   assert.equal(await page.locator('[data-dir="reverse"]').getAttribute('aria-pressed'), 'true')
   await shot('cad-offline.png')
   result.checks.offlinePart = page.url()
+  // An assembled view locates the selected part. Tapping the ring must
+  // reopen that part even if another surface occludes it at this angle.
+  await page.locator('[data-style="bike"]').click()
+  assert.equal(await page.locator('#gap').inputValue(), '0')
+  const marker = await page.locator('#overlay').evaluate(canvas => {
+    const { width, height } = canvas
+    const { data } = canvas.getContext('2d').getImageData(0, 0, width, height)
+    let n = 0, x = 0, y = 0
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i + 3] < 128 || data[i] < 160 || data[i + 1] > 90) continue
+      n++
+      x += (i / 4) % width
+      y += Math.floor(i / 4 / width)
+    }
+    if (!n) throw new Error('No part marker on the assembled motorcycle')
+    return { x: x / n * canvas.clientWidth / width, y: y / n * canvas.clientHeight / height }
+  })
+  await page.locator('#gl').click({ position: marker })
+  assert.equal(await page.locator('[data-style="solo"]').getAttribute('aria-pressed'), 'true')
+  assert.equal(await page.locator('#piece').inputValue(), 'tailR')
   await Promise.all([page.waitForURL('**/side/?guide=tail'), page.locator('#how').click()])
   await page.locator('.readout').waitFor()
   await page.locator('[data-action="home"]').click()

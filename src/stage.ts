@@ -18,7 +18,7 @@ import {pose,marker,ease,couplerMoving,whole,focus,infillTravel,type Shot,type S
 import type {Point} from './types'
 import type {Part} from './catalog/parts'
 
-interface Diagram {items:Part[],picked:Part,angle:string,mode:string,fraction:number,only:boolean}
+interface Diagram {items:Part[],picked:Part,angle:string,mode:string,fraction:number,only:boolean,locate?:()=>void}
 const directions:Record<string,Point>={'right-front':[1,.35,1],'left-front':[1,.35,-1],'right-rear':[-1,.35,1],'left-rear':[-1,.35,-1],diagonal:whole.dir,right:[0,0,1],left:[0,0,-1],front:[1,0,0],back:[-1,0,0],top:[0,1,.001],bottom:[0,-1,.001]}
 
 // Use the outward normal of the selected component. A vehicle side view
@@ -154,6 +154,7 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
  let mode='',part='',fixed:Shot|null=null
  let locator=false
  let inspection:Diagram|null=null
+ const selectedCenter=new T.Vector3()
  const pointer=new T.Vector2(),ray=new T.Raycaster()
  const ctx=()=>({w,h,selected,flip,ghost,cut,mode,overview:fixed===whole})
  const hits:{x:number,y:number,index:number}[]=[]
@@ -526,15 +527,16 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
      const [x,y,z]=part.move
      mesh.position.addScaledVector(new T.Vector3(x,y,z),v.fraction*(part.fastener?1.34:1))
     }
-    if(hit&&!manual){
+    if(hit&&(!manual||v.locate)){
      const bounds=new T.Box3().setFromObject(mesh),size=bounds.getSize(new T.Vector3())
-     const center=bounds.getCenter(new T.Vector3())
+     const center=bounds.getCenter(selectedCenter)
+     if(manual)continue
      const local=v.angle==='face'||v.angle==='reverse'
      const dir=local?surfaceView(part,v.angle==='reverse'):directions[v.angle]
      // Keep the two bores level when matching the upper panel to a loose-part photo.
      if(local&&id.startsWith('radUpper'))cam.up.set(-.569,.689,part.side==='R'?-.449:.449).normalize()
      else cam.up.set(0,1,0)
-     fixed=v.mode==='solo'?{center:[center.x/mm+260,533-center.y/mm,center.z/mm],span:Math.max(40,size.length()/mm*(local?1.14:1.34)),dir}
+     fixed=v.mode==='solo'?{center:[center.x/mm+260,533-center.y/mm,center.z/mm],span:Math.max(v.locate&&part.fastener?8:40,size.length()/mm*(local?1.14:1.34)),dir}
       :{...whole,dir,span:1780}
     }
    }
@@ -981,6 +983,17 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
   }
   c.clearRect(0,0,w,h);hits.length=0
   if(r&&labels)annotate(r)
+  // Project the component itself after separation, not its original mount.
+  // Orbit-only frames skip draw(), but still come through present().
+  if(inspection?.locate&&inspection.mode!=='solo'){
+   const [x,y]=project(selectedCenter)
+   if(x<0||x>w||y<0||y>h)return
+   c.save()
+   c.beginPath();c.arc(x,y,12,0,2*Math.PI)
+   c.strokeStyle='white';c.lineWidth=6;c.stroke()
+   c.strokeStyle='#cf1833';c.lineWidth=3;c.stroke()
+   c.restore()
+  }
  }
  function choose(index:number){
   // The player resolves the segment time and renders the selection once.
@@ -1002,6 +1015,10 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
   if(!tap)return
   tap=null
   const b=canvas.getBoundingClientRect(),x=e.clientX-b.left,y=e.clientY-b.top
+  if(inspection?.locate&&inspection.mode!=='solo'){
+   const [u,v]=project(selectedCenter)
+   if(u>=0&&u<=w&&v>=0&&v<=h&&Math.hypot(x-u,y-v)<22){inspection.locate();return}
+  }
   const hit=hits.find(p=>Math.hypot(p.x-x,p.y-y)<22)
   if(hit){choose(hit.index);return}
   pointer.set(x/w*2-1,1-y/h*2)
