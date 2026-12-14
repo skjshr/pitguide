@@ -15,7 +15,7 @@ const {restoreCad}=await import('data:text/javascript;base64,'+Buffer.from(compi
 const vehicle=JSON.parse(await readFile('vehicles/daytona-675r-2014/vehicle.json','utf8'))
 assert.throws(()=>restoreCad(new ArrayBuffer(4)),/transport/)
 const blocks=new Map()
-const expected=['bench.css','bench.js','cad/chassis-groups.json','cad/index.json','garage.html','hero.webp','locator.webp','index.html',
+const expected=['bench.css','bench.js','cad.html','cad/chassis-groups.json','cad/index.json','garage.html','hero.webp','locator.webp','index.html',
   'mark.svg','media.js','media/chapters.json','media/off.mp4','media/on.mp4','media/preview.webp','sw.js']
 const guides=JSON.parse(await readFile('vehicles/daytona-675r-2014/guides.json','utf8'))
 const extras=guides.slice(1).map(k=>'media/guides/'+k+'/')
@@ -52,6 +52,11 @@ const modules=['chunk','studio'].map(label=>{
 })
 assert.ok(entry.includes('import("./'+modules[1]+'")'),'3D is loaded on demand')
 expected.push(...modules)
+const diagram=await readFile(out+'cad.html','utf8')
+assert.ok(offline.includes('"./cad.html"'))
+assert.ok(diagram.includes('<body class="diagram" data-scoped>'))
+assert.ok(diagram.includes('<script type="module" src="'+modules[1]+'">'))
+assert.ok(!diagram.includes('diagram.js'))
 const workers=Object.keys(files).filter(f=>/^frame-[a-f0-9]{16}\.js$/.test(f))
 assert.equal(workers.length,1)
 const [frameWorker]=workers
@@ -122,8 +127,8 @@ for(const p of [route,route+'cad.html',route+'side-guide.mp4',route+'hero.webp',
 }
 assert.equal((await request(side.slice(0,-1))).status,308)
 assert.ok((await (await request('/')).text()).includes('href="'+side+'"'))
-for(const p of [side,side+'?guide=side',side+'bench.js',side+'sw.js'])assert.equal((await request(p)).status,200)
-for(const p of ['worker.mjs','files.json','side.mjs','cad.html','original.mjs','media/all.mp4','.local/'])assert.equal((await request(side+p)).status,404)
+for(const p of [side,side+'?guide=side',side+'cad.html?part=tail&side=R&piece=tailR',side+'bench.js',side+'sw.js'])assert.equal((await request(p)).status,200)
+for(const p of ['worker.mjs','files.json','side.mjs','diagram.js','cad/Daytona675R-reference.zip','original.mjs','media/all.mp4','.local/'])assert.equal((await request(side+p)).status,404)
 assert.equal((await request(side,{method:'POST'})).status,405)
 const navigate={headers:{'Sec-Fetch-Mode':'navigate'}}
 const meshPreloads=packedCad.filter(name=>name.includes('.bin.')).map(name=>
@@ -164,7 +169,7 @@ for(const file of packedCad){
   assert.equal(Number(response.headers.get('content-length')),files[file].s,file+' content length')
   assert.deepEqual(Buffer.from(await response.arrayBuffer()),await readFile(out+file),file+' GET bytes')
 }
-for(const file of ['index.html','garage.html','bench.js','media.js',...modules]){
+for(const file of ['index.html','cad.html','garage.html','bench.js','media.js',...modules]){
   const response=await request(side+file)
   assert.equal(response.status,200,file+' GET')
   assert.equal(response.headers.get('cache-control'),'public, max-age=0, must-revalidate',file+' revalidation cache')

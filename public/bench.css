@@ -191,6 +191,12 @@ dialog p{line-height:1.7;margin:12px 0}.steprow{border-bottom:1px solid var(--ed
 #stage.white-shell{background:linear-gradient(#495159,#6c7378 60%,#5e6369)}
 #local-views{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:14px 0}
 #local-views button{border:1px solid var(--edge)}
+.diagram[data-scoped] [aria-pressed]{transition-property:transform}
+.diagram[data-scoped] .cad-list{display:flex;flex-direction:column}
+.diagram[data-scoped] .cad-list>*{flex-shrink:0}
+.diagram[data-scoped] #local-views{order:-1;margin:4px 0}
+.diagram[data-scoped] #part-note{order:-1}
+.diagram[data-scoped] .switch button{padding:0 6px}
 .cad-options button{min-width:36px;padding:0 3px}.bottom #how{width:100%}
 dialog:has(video){width:min(94vw,1050px)}dialog video{display:block;width:100%;max-height:58dvh;background:#16191e}
 .course-link{display:flex;width:100%;min-height:46px;border:1px solid var(--edge);margin-top:9px;text-align:left;white-space:normal;line-height:1.45;font-size:14px}

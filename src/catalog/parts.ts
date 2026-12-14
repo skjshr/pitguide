@@ -1,5 +1,5 @@
 import index from '../../public/cad/index.json'
-import {anchors,sideText} from './vehicle'
+import {anchors,catalog,sideText} from './vehicle'
 import type {Side,Point} from '../types'
 import type {Model} from '../model'
 
@@ -20,6 +20,7 @@ const offsets:Record<string,Point>={
  rear:[-92,98,0],chain:[-60,57,110]
 }
 export function parts(model:Model){
+ const menu=catalog()
  return model.pieces.flatMap(({id,group})=>{
   const a=anchors.find(a=>a.key===id)
   // The same four bores serve both procedures. List each exactly once.
@@ -30,8 +31,13 @@ export function parts(model:Model){
   const pos=index.find(obj=>obj.id+obj.side===id)
   const name=tail?.[1]||a?.label||pos?.name||labels[id.slice(0,-1)]
   if(!name||!(side in sideText))return []
-  const key=tail?'tail':a?(a.key.startsWith('ex-')?(a.motion.startsWith('tail-')?'tail':a.motion==='fend-front'?'front':a.motion==='nose'?'nose':'screen'):['low','high'].includes(a.motion)?'rad':a.motion==='trim'?'trim':'side'):id.startsWith('receiver')||id.startsWith('guard')?'side':group
-  const dir=offsets[key]||offsets.side
+  const groupKey=tail?'tail':a?(a.key.startsWith('ex-')?(a.motion.startsWith('tail-')?'tail':a.motion==='fend-front'?'front':a.motion==='nose'?'nose':'screen'):['low','high'].includes(a.motion)?'rad':a.motion==='trim'?'trim':'side'):id.startsWith('receiver')||id.startsWith('guard')?'side':group
+  // A bench-only course can represent a vehicle group without publishing
+  // the entire procedure for that group. Keep its physical offset.
+  const guide=menu.find(g=>g.key===groupKey)??menu.find(g=>g.highlightGroup===groupKey)
+  if(!guide)return []
+  const key=guide.key
+  const dir=offsets[groupKey]||offsets.side
   const move:Point=[dir[0],dir[1],dir[2]*(side==='C'?0:side==='L'?-1:1)]
   return [{key,id,side,label:sideText[side]+'　'+name,move,fastener:!!a,kind:a?.kind}]
  }).sort((a,b)=>Number(!a.id.startsWith('upper'))-Number(!b.id.startsWith('upper')))

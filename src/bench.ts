@@ -397,8 +397,8 @@ document.addEventListener('click',async e=>{
  if(a==='prepare')sheet('作業前の準備',preparation(guide))
  if(a==='oem'){
   sheet('純正品番を探す','<div class="oem-search"><input id="number-search" type="search" placeholder="品番・部品名・左右で検索" aria-label="品番・部品名・左右で検索" autocomplete="off" spellcheck="false"><label>VIN下6桁で絞り込む<input id="oem-vin" type="text" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="任意"></label><output id="oem-count" for="number-search oem-vin"></output></div>'+
-   '<p class="oem-disclaimer">販売店の部品表から抜粋。左右は乗車基準で、3Dは位置の目安です。色・仕向地・現物は発注前に別途照合してください。</p><div id="oem-list"></div>')
-  lookup(modal,v||'',stage&&!preview?parts(stage.model):[])
+   '<p class="oem-disclaimer">販売店の部品表から抜粋。左右は乗車基準で、3Dは位置の目安です。色・仕向地・現物は発注前に別途照合してください。部品表を開くには通信が必要です。</p><div id="oem-list"></div>')
+  lookup(modal,v||'',stage?parts(stage.model):[])
  }
  if(a==='oem-step'){
   const {guide:id,side,phase:direction,step:target}=b.dataset

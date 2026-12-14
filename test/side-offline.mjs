@@ -77,6 +77,30 @@ try {
   await shot('movie-notice-offline.png')
   await page.keyboard.press('Escape')
 
+  // Search, inspect and return to the matching guide with no network. The
+  // front lamp has two side-specific workbench entries in the scoped build.
+  await page.locator('[data-action="oem"]').first().click()
+  const search = page.locator('#number-search')
+  await search.fill('T2701037')
+  const left = page.locator('#oem-list a[href*="cad.html"]')
+  const lamp = new URL(await left.getAttribute('href'), guideUrl)
+  assert.equal(lamp.searchParams.get('part'), 'lamp')
+  assert.equal(lamp.searchParams.get('side'), 'L')
+  await search.fill('T2309569NW')
+  const link = page.locator('#oem-list a[href*="cad.html"]')
+  await Promise.all([page.waitForURL('**/side/cad.html?*'), link.click()])
+  await page.locator('#piece').waitFor({state:'visible'})
+  assert.equal(await page.locator('#piece').inputValue(), 'tailR')
+  assert.equal(await page.locator('[data-style="solo"]').getAttribute('aria-pressed'), 'true')
+  assert.equal(await page.locator('a[download]').count(), 0)
+  await page.locator('[data-dir="reverse"]').click()
+  assert.equal(await page.locator('[data-dir="reverse"]').getAttribute('aria-pressed'), 'true')
+  await shot('cad-offline.png')
+  result.checks.offlinePart = page.url()
+  await Promise.all([page.waitForURL('**/side/?guide=tail'), page.locator('#how').click()])
+  await page.locator('.readout').waitFor()
+  await page.locator('[data-action="home"]').click()
+
   // Restoring network must allow the same preview movie to load and play.
   await context.setOffline(false)
   await page.locator('[data-action="film-start"]').click()

@@ -87,7 +87,7 @@ for(const key of ['shell','panels','detail','frame']){
   packed.push(name)
   vehicle.assets[key]=name
 }
-const base=['bench.css','hero.webp','locator.webp','mark.svg','index.html',vehicle.assets.ranges,vehicle.assets.index]
+const base=['cad.html','bench.css','hero.webp','locator.webp','mark.svg','index.html',vehicle.assets.ranges,vehicle.assets.index]
 const offline=[...base,...packed,'bench.js','media.js']
 const media=['media/off.mp4','media/on.mp4','media/chapters.json','media/preview.webp']
 const extras=Object.fromEntries(packed.map(file=>[file,'application/octet-stream']))
@@ -142,6 +142,15 @@ const page=(await readFile(path.join(out,'index.html'),'utf8')).replaceAll('\r\n
 assert.ok(page.includes('<script src="bench.js">'))
 await writeFile(path.join(out,'index.html'),page.replace('</head>',preload.join('')+'</head>')
   .replace('<script src="bench.js">','<script type="module" src="bench.js">'))
+const studio=offline.find(file=>/^studio-.*\.js$/.test(file))
+assert.ok(studio)
+const diagram=(await readFile(path.join(out,'cad.html'),'utf8')).replaceAll('\r\n','\n')
+assert.ok(diagram.includes('<body class="diagram">') && diagram.includes('<script src="diagram.js">'))
+await writeFile(path.join(out,'cad.html'),diagram.replace('<body class="diagram">','<body class="diagram" data-scoped>')
+  .replace('</head>',preload.join('')+'</head>')
+  .replace('<script src="diagram.js">','<script type="module" src="'+studio+'">'))
+const css=path.join(out,'bench.css')
+await writeFile(css,(await readFile(css,'utf8')).replaceAll('\r\n','\n'))
 // Serve one row on the first visit: the opening chapter and its four
 // shortcuts. Keep the original atlas online for tabs running the old UI.
 const previews=[]
