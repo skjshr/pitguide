@@ -47,7 +47,8 @@
 追加コースは `vehicles/daytona-675r-2014/guides.json` の掲載範囲に限定します。通常のローカルプレビューをポート8000で起動し、別のターミナルで次の順に実行してください。各コースを収録した後は `render/guides/<部位ID>/` の動画と章情報を再利用できます。
 
 ```powershell
-foreach ($key in @('trim','rad','screen','lamp','tail')) {
+$guides = Get-Content -Raw vehicles/daytona-675r-2014/guides.json | ConvertFrom-Json
+foreach ($key in $guides | Where-Object { $_ -ne 'side' }) {
   node tools/render.mjs --guide $key
   if ($LASTEXITCODE) { throw "Rendering failed for $key" }
   $env:PITGUIDE_RENDER_DIR="render/guides/$key"

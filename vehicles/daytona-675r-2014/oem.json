@@ -699,6 +699,16 @@
     "vinFrom": 564948
   },
   {
+    "number": "T2050410",
+    "name": "チェーン擦れ止め（車体に残す）",
+    "guide": "chain",
+    "side": "L",
+    "pieces": [],
+    "note": "Rear Swingarm図9番。青で示す短い擦れ止めです。長いチェーンガード T2050400 の脱着では、この部品も固定ねじ1本も外しません。",
+    "source": "https://www.adeptpowersports.com/oem-parts/0000-triumph-daytona-675r-from-vin-564948-rear-swingarm-2-assembly.html",
+    "vinFrom": 564948
+  },
+  {
     "number": "T2050400",
     "name": "チェーンガード",
     "guide": "chain",
