@@ -204,9 +204,9 @@ function go(i:number,keepPlaying=false,keepUndo=false){
  const underView=focus(s).dir[1]<-.9&&list.length>0&&list.every(a=>a.axis[1]<-.9)
  const upperJoint=['hook','hookin','stud'].includes(s.motion)
  const lugs=['tail-06','tail-07','tail-08'].includes(s.motion)
- const orientation=s.clip?'後輪上・位置は推定':lugs?(s.motion==='tail-08'?'左':'右')+'　/　乗車基準':upperJoint?'乗車時の'+sideText[s.side]:
+ const orientation=guide.key==='chain'?'乗車左・位置は推定':s.clip?'後輪上・位置は推定':lugs?(s.motion==='tail-08'?'左':'右')+'　/　乗車基準':upperJoint?'乗車時の'+sideText[s.side]:
   underView?'底面図　作業は横から':s.motion==='reg'?sideText[s.side]+'カウル裏':s.motion==='lift'?'左右・片側ずつ':sideText[s.side]+'　/　乗車基準'
- const hasCue=upperJoint||['both','reg','indicator','indy','mirror','tail-02','tail-03','tail-06','tail-07','tail-08','tail-10','fend-rear','fend-rear-hole'].includes(s.motion)
+ const hasCue=upperJoint||['both','reg','indicator','indy','mirror','tail-02','tail-03','tail-06','tail-07','tail-08','tail-10','fend-rear','fend-rear-hole','chain-check','fend-chain','fend-chain-hole'].includes(s.motion)
  $('status').classList.toggle('upper-joint',upperJoint)
  $('status').innerHTML='<span class="plate">'+orientation+'</span>'+(hasCue?'<span class="joint-action" id="joint-action"></span>':'')
  $('views').innerHTML=(clip()?btn('movie','MP4','play','glass video-trigger'):'')+btn('reset','視点を戻す','reset','glass','',true)+btn('full','全画面','full','glass','',true)
@@ -308,7 +308,7 @@ function render(){
    const direction=(r.t<.35?'右':'左')+'　/　乗車基準'
    if(plate&&plate.textContent!==direction)plate.textContent=direction
   }
-  const follow=playing||r.k==='both'||r.k==='hook'||r.k==='stud'&&r.on||r.k==='seat'&&!r.on||r.k==='fend-rear'||r.k==='fend-identify'&&r.moves.has('fend-rear')
+  const follow=playing||r.k==='chain-check'||r.k==='fend-chain'||r.k==='both'||r.k==='hook'||r.k==='stud'&&r.on||r.k==='seat'&&!r.on||r.k==='fend-rear'||r.k==='fend-identify'&&r.moves.has('fend-rear')
   stage?.draw(r,follow&&!matchMedia('(prefers-reduced-motion: reduce)').matches)
  }else stage?.draw(null)
 }

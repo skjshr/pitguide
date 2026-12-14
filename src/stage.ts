@@ -14,7 +14,7 @@ import type {CadInput} from './load-cad'
 import {anchors,upperInfillAxis,vehicle} from './catalog/vehicle'
 import {mirrorMount} from './exterior'
 import {lockTiming} from './seat-lock'
-import {pose,marker,ease,couplerMoving,whole,focus,infillTravel,huggerTravel,type Shot,type State} from './motion'
+import {pose,marker,ease,couplerMoving,whole,focus,infillTravel,chainTravel,huggerTravel,type Shot,type State} from './motion'
 import type {Point} from './types'
 import type {Part} from './catalog/parts'
 
@@ -124,7 +124,7 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
    if(!(o instanceof T.Mesh))return
    const source=o.material
    if(interactive&&order)o.userData.drawOrder=++order
-   const unique=p.id==='tailLoomC'||/^(indicator-|lock$|main-9|regulator-harness-|nose-loom-)/.test(o.name)||o.name.endsWith('-shell')
+   const unique=p.id==='tailLoomC'||o.name==='chain-arch'||o.name.startsWith('rubbing-')||/^(indicator-|lock$|main-9|regulator-harness-|nose-loom-)/.test(o.name)||o.name.endsWith('-shell')
    const cached=interactive&&!unique&&shared.get(source)
    if(cached){o.material=cached;return}
    let m=o.material=o.material.clone()
@@ -250,8 +250,9 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
    return
   }
   const radius=w<500?11:Math.min(24,Math.max(14,w/87))
+  const chain=r.k==='fend-chain'
   const hugger=r.k==='fend-rear'
-  const movingPanel=(r.k==='high'||r.k==='low'||hugger)&&(r.on?r.t<.36:r.t>.68)
+  const movingPanel=chain?(r.on?r.t<.3:r.t>.66):(r.k==='high'||r.k==='low'||hugger)&&(r.on?r.t<.36:r.t>.68)
   if(fixed&&fixed.span===1040&&['hook','indicator','stud','reg'].includes(r.k)){
    const side=r.step.side==='L'?'L':'R'
    const {offset,rotation}=r.panelPose(side)
@@ -287,6 +288,44 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
    }
   }
   if(r.k==='both'&&selected<0&&!manual&&!flip&&!cut&&!ghost&&fixed!==whole)jointTags(c,project,r,w,h)
+  if(r.k==='chain-check'&&r.t<.78&&!fixed&&!manual){
+   const [x,y]=project(pos(341,439,-77))
+   const width=T.MathUtils.clamp(w*.12,38,134)
+   c.save()
+   c.globalAlpha=1-ease(r.t,.46,.78)
+   c.strokeStyle='#fff';c.lineWidth=5
+   c.beginPath();c.ellipse(x,y,width,width*.34,0,0,2*Math.PI)
+   c.stroke();c.strokeStyle='#b81826';c.lineWidth=2.6;c.stroke();c.restore()
+  }
+  if(r.k==='chain-check'&&!manual&&!fixed&&!flip&&!cut){
+   // Lines end on two different mouldings. Keep the labels in the centre
+   // band clear of the corner controls on short landscape displays.
+   const size=T.MathUtils.clamp(Math.min(w*.035,h*.073),12,32)
+   const tag=(p:T.Vector3,caption:string,color:string,x:number,y:number)=>{
+    const [u,v]=project(p)
+    if(u<0||u>w||v<0||v>h)return
+    c.save()
+    c.font='bold '+size+'px "Noto Sans JP",sans-serif'
+    const box=c.measureText(caption).width+size*1.2
+    c.beginPath();c.moveTo(x,y);c.lineTo(u,v)
+    c.strokeStyle='#fff';c.lineWidth=size*.28;c.stroke()
+    c.strokeStyle=color;c.lineWidth=size*.14;c.stroke()
+    c.fillStyle=color
+    c.beginPath();c.arc(u,v,size*.24,0,Math.PI*2);c.fill()
+    c.lineWidth=size*.095;c.strokeStyle='#fff';c.stroke()
+    c.beginPath();c.roundRect(x-box/2,y-.84*size,box,1.68*size,size*.31);c.fill();c.stroke()
+    c.fillStyle='#fff';c.textAlign='center';c.textBaseline='middle'
+    c.fillText(caption,x,y+.04*size)
+    c.restore()
+   }
+   tag(pos(279,442,-84),'外す','#ab1126',w*.59,h*.304)
+   tag(pos(472,489,-85),'残す','#005e83',w*.416,h*.788)
+  }
+  if(chain&&movingPanel&&selected<0&&!fixed){
+   const p=pos(255,443,-77).add(chainTravel(r.amount(r.k,'L'),r.on))
+   const [x,y]=project(p),size=T.MathUtils.clamp(w*.076,32,78)
+   if(x>size/2&&x<w-size/2&&y>0&&y<h-size*1.25)drawSupport(c,x,y+size*.37,size,'L')
+  }
   if(hugger&&selected<0&&(!r.on||r.t<.65)){
    const p=pos(391,368,-19).add(huggerTravel(r.amount(r.k),r.on))
    const [x,y]=project(p),size=T.MathUtils.clamp(w*.082,34,82)
@@ -303,9 +342,9 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
   // On narrow screens the four infill arrows would cross the opposite
   // rivets. Leave all numbers visible, showing the active tool axis only.
   const travelArrow=(centre:T.Vector3,at:(t:number)=>T.Vector3)=>{
-   const t=r.amount(r.k)
+   const t=r.amount(r.k,chain?'L':'C')
    const d=at(t+.025).sub(at(t-.025))
-   if(hugger&&(t===0||t===1||d.lengthSq()<1e-10))return
+   if((chain||hugger)&&(t===0||t===1||d.lengthSq()<1e-10))return
    const [x,y]=project(centre.add(at(t)))
    const [xx,yy]=project(centre.clone().addScaledVector(d,r.on?-1:1))
    const angle=Math.atan2(yy-y,xx-x)
@@ -317,6 +356,10 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
   }
   // The panel has its own chapter with no selectable screw targets.
   // Track its movement directly, clear of the supporting-hand reminder.
+  if(chain&&movingPanel){
+   travelArrow(pos(309,440,-75),time=>chainTravel(time,r.on))
+   return
+  }
   if(hugger&&movingPanel){
    travelArrow(pos(425,373,14),time=>huggerTravel(time,r.on))
    return
@@ -341,6 +384,12 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
     travelArrow(r.k==='low'?pos(910,610,0):pos(1010,360,sign*88),
      time=>infillTravel(r.k,T.MathUtils.clamp(time,0,1),sign))
     return
+   }
+   if(chain){
+    if(selected>=0&&index!==selected)return
+    const track=r.bolt(a)
+    if(!r.on&&track.n>=.999&&selected<0)return
+    if(selected<0&&r.list.some(item=>item!==a&&r.bolt(item).u>0&&r.bolt(item).u<1))return
    }
    if(hugger){
     if(selected>=0&&selected!==index)return
@@ -369,7 +418,7 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
    const smallPair=r.k==='reg'&&w<=500&&!fixed
    if(smallPair&&selected>=0&&selected!==index)return
    const rivet=selected===index&&a.kind==='rivet'
-   const rearDetail=hugger&&(selected===index||!fixed&&r.bolt(a).u>0&&r.bolt(a).u<1)
+   const rearDetail=(chain||hugger)&&(selected===index||!fixed&&r.bolt(a).u>0&&r.bolt(a).u<1)
    const clear=rearDetail?Math.max(12,Math.min(h*.18,8*w*cam.zoom/(cam.right-cam.left))):r.k==='hook'&&introShot&&selected<0?radius*1.15:connector&&selected<0?
     Math.max(10,Math.min(h*.1,10*w*cam.zoom/(cam.right-cam.left))):
     selected===index?Math.max(rivet?20:16,Math.min(h*(connector?.23:.18),(connector?13:rivet?8:7)*w*cam.zoom/(cam.right-cam.left))):0
@@ -590,6 +639,29 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
     shot.span=1030-685*u
     shot.dir=[-.28+.70*u,.52+.48*u,-1+.57*u]
    }
+   if(r?.k==='chain-check'&&!a){
+    const t=ease(r.t,.05,.89)
+    shot={center:[635-279*t,383+68*t,-73],dir:[-.23,.2-.094*t,-1],span:1370-1016*t}
+   }
+   if(r?.k==='fend-chain'&&!a){
+    const n=r.amount(r.k,'L'),track=chainTravel(n,r.on)
+    shot={center:[349+.84*track.x/mm,439-.83*track.y/mm,-75+.86*track.z/mm],dir:[-.33,.31+.25*n,-1],span:425+55*n}
+    if(r.step.clip?.parked===false&&intro){
+     const u=ease(r.progress,.04,.92)
+     shot.center=[349-30*u,439+31*u,-75]
+     shot.span=425+240*u
+     shot.dir=[-.33+.22*u,.31-.21*u,-1]
+    }
+    for(const [i,item] of r.list.entries()){
+     const u=r.bolt(item).u
+     if(u<=0||u>=1)continue
+     const close=ease(u,0,.21)*(1-ease(u,.81,1))
+     const [x,h,z]=item.position
+     const aim=new T.Vector3(...shot.center).lerp(new T.Vector3(x,h,z+item.axis[2]*(4+11*r.bolt(item).n)),close)
+     const angle=close*(i?.43:2.09)
+     shot={center:aim.toArray(),dir:[-.33-Math.sin(angle)*.36,.31-.20*close,-Math.cos(angle*1.14)],span:T.MathUtils.lerp(shot.span,58,close)}
+    }
+   }
    if(r?.k==='fend-rear'&&!a){
     const n=r.amount(r.k),track=huggerTravel(n,r.on)
     shot.center=[420+.5*track.x/mm,373-.6*track.y/mm,.6*track.z/mm]
@@ -608,6 +680,7 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
     const p=marker(a,r,model)
     const dir=vec(a.axis)
     if(r.k==='both')dir.copy(vec(underAngle))
+    else if(r.k==='fend-chain')dir.set(-.51,.12,a.axis[2])
     else if(a.kind==='nut')dir.set(.79,-.62,a.side==='L'?.89:-.89)
     else if(a.motion==='tail-06'||a.motion==='tail-07')dir.set(-.65,.6,a.side==='L'?-1:1)
     else if(a.kind==='coupler')dir.copy(vec(shot.dir))
@@ -652,7 +725,7 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
     shot={center:new T.Vector3(...shot.center).lerp(target,zoom).toArray(),span:T.MathUtils.lerp(shot.span,81,zoom),
      dir:vec(shot.dir).normalize().lerp(view,zoom).add(through).normalize().toArray()}
    }
-   if(r&&intro&&!a&&r.k!=='rad'&&r.k!=='mirror'){
+   if(r&&intro&&!a&&r.k!=='rad'&&r.k!=='mirror'&&r.k!=='fend-chain'){
     // The interactive guide already opens on the seat. Move continuously
     // from that view into the first fixing, including during a paused seek.
     const first=interactive&&r.k==='seat'&&!r.on?r.segment(0):undefined
@@ -773,6 +846,9 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
   const inside=!locator&&(!upperJoint||handoff&&r.t>.43)&&(electrical||r?.k==='stud')&&detach<1&&(!fixed||fixed.span<995)
   const reveal=handoff?1-ease(r.t,.43,.59):ease(detach,.04,.88)
   const steady=interactive&&r&&steadySteps.has(r.k)
+  const chainWork=r?.k==='fend-chain'||r?.k==='chain-check'
+  const chainDetail=r?.k==='fend-chain'
+  const inboard=chainDetail?ease((cam.position.z-control.target.z)/4800,-.53,.05):0
   const rearWork=r?.k==='fend-rear'||r?.k==='fend-identify'&&r.moves.has('fend-rear')
   const nextStyle=steady?[r.step.id,r.step.side,selected,flip,ghost,cut].join('/'):''
   if(nextStyle!==styleKey){painted.clear();styleKey=nextStyle}
@@ -828,7 +904,8 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
     mesh.visible=false
     continue
    }
-   const obstruction=behindMirror||tailFade>0
+   const obstruction=!!inboard&&(mesh.userData.slot||id)==='rearWheel'||behindMirror||tailFade>0
+    ||chainWork&&r?.k==='fend-chain'&&['seat','tail','rear','frame'].includes(group)&&!['swingarm','drivetrain','rearWheel'].includes(mesh.userData.slot||id)
     ||rearWork&&['seat','tail','frame'].includes(group)&&!['rearWheel','swingarm'].includes(mesh.userData.slot||id)
     ||r?.k==='fend-rear'&&group==='chain'
     ||loomWork&&!active.has(id)||(r?.k==='three'||r?.k==='trim'||r?.k==='lift'||upperJoint)&&['cockpit','frontSuspension'].includes(mesh.userData.slot||id)
@@ -855,7 +932,15 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
     m.opacity=contextFade?T.MathUtils.lerp(depthOpacity,handoff&&obstruction?faded:m.userData.opacity,reveal):transparent?faded:m.userData.opacity
     // The opaque shader forces fragment alpha to one. Re-select the
     // program at each transition, even if the mesh was off screen before.
-    const alpha=!!transparent||m.userData.transparent
+    const archFade=chainWork&&o.name==='chain-arch'&&!manual
+    const screwAlpha=mesh.userData.chainVisibility??1
+    const alpha=!!transparent||m.userData.transparent||archFade||screwAlpha<1
+    m.opacity*=screwAlpha
+    if(chainDetail&&transparent&&obstruction&&!ghost){
+     const wheel=(mesh.userData.slot||id)==='rearWheel'
+     m.opacity=wheel?T.MathUtils.lerp(m.userData.opacity,.02,inboard):.016*ease((cam.right-cam.left)/cam.zoom/mm,182,474)
+    }
+    if(archFade)m.opacity=r?.k==='chain-check'?1-.92*ease(r.t,.52,.92):.068+.51*(r?.amount('fend-chain','L')??0)
     if(rearWork&&transparent&&obstruction&&!ghost){
      // Fade distant layers out of the seat close-up. Several overlaid
      // transparent surfaces otherwise look like a solid over the bores.
@@ -863,7 +948,7 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
      m.opacity=group==='chain'?.13:.018*context
     }
     if(m.transparent!==alpha){m.transparent=alpha;m.needsUpdate=true}
-    m.depthWrite=transparent?false:m.userData.depthWrite
+    m.depthWrite=transparent||archFade?false:m.userData.depthWrite
     m.clippingPlanes=cut?[clip]:null
     if(lugSide&&id==='tailTongue'+lugSide&&m.emissive){
      m.emissive.setHex(o.name.includes('locating tongue')?0xc72906:0x441305)
@@ -932,6 +1017,15 @@ async function createStudio(canvas:HTMLCanvasElement,ink:HTMLCanvasElement,chang
     }
     if(loomWork&&active.has(id)){
      m.emissive?.setHex(o.name==='nose-loom-estimated-retainer'?0x913106:0)
+     return
+    }
+    if(r?.k==='chain-check'&&o.name.startsWith('rubbing-')&&m.emissive){
+     m.emissive.setHex(0x049bc4)
+     return
+    }
+    if(chainWork&&group==='chain'&&m.emissive){
+     const lift=r?.k==='chain-check'?1:ease(r!.amount('fend-chain','L'),0,.18)
+     m.emissive.setRGB(.025+.32*lift,.004+.014*lift,.004+.009*lift)
      return
     }
     if(rearWork&&group==='rear'&&m.emissive){

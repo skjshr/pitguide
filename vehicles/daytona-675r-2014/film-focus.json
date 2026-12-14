@@ -13,6 +13,10 @@
       ["fairing-join-two-on", "底の連結ねじ"]
     ]
   },
+  "chain": {
+    "off": [["chain-off-fend-identify","ガードの識別"],["chain-off-fend-chain","固定2本"],["chain-off-clear","ガードを取り出す"]],
+    "on": [["chain-on-align","位置合わせ"],["chain-on-start","仮止め"],["chain-on-fend-chain-hole","本締め"],["chain-on-check","固定と隙間"]]
+  },
   "trim": {
     "off": [["cockpit-trim-fasteners","内板のねじ"],["cockpit-trim-lift","前端のツメ"]],
     "on": [["cockpit-infill-on","前端の位置決め"],["cockpit-infill-fasteners-on","内板のねじ"]]

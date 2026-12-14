@@ -43,7 +43,8 @@ export function capture(stage:Awaited<ReturnType<typeof studio>>,gl:HTMLCanvasEl
    }
    if(lugs)stage.lock({center:[320,211,0],dir:[-.26,.37,workingSide==='L'?-1:1],span:665})
    if(r.k==='fend-rear')stage.lock(focus(r.step))
-   stage.draw(state(guide[phase],phase,index,lugs&&workingSide==='L'&&r.k==='tail-07'?.44:separated?.655:r.k==='indicator'&&r.on?.215:r.k==='fend-rear'&&r.on?1:0))
+   if(r.k==='fend-chain')stage.lock({center:[350,439,-78],span:434,dir:[-.32,.35,-1]})
+   stage.draw(state(guide[phase],phase,index,lugs&&workingSide==='L'&&r.k==='tail-07'?.44:separated?.655:r.k==='indicator'&&r.on?.215:(r.k==='fend-rear'||r.k==='fend-chain')&&r.on?1:0))
    stage.reset()
    ix.fillStyle='#f4f6f8';ix.fillRect(0,0,560,288)
    ix.drawImage(gl,0,0);ix.drawImage(ink,0,0)
@@ -52,6 +53,7 @@ export function capture(stage:Awaited<ReturnType<typeof studio>>,gl:HTMLCanvasEl
   }
   if(locked){
    const shot=focus(r.step)
+   if(r.k==='fend-chain'){shot.span=595;shot.center=[275,393,-88];shot.dir=[-.21,.36,-1]}
    if(r.k==='fend-rear')shot.span=520
    if(r.k==='indicator'||r.k==='reg'){
     const sign=r.step.side==='L'?-1:1
@@ -127,7 +129,7 @@ export function capture(stage:Awaited<ReturnType<typeof studio>>,gl:HTMLCanvasEl
   const tailWiring=r.k==='tail-09'&&(r.on?t<.27:t>.8)
   const turnPlug=r.k==='tail-02'&&!r.on||r.k==='tail-03'&&r.on&&t>=.71
   const lampCheck=r.k==='tail-02'&&r.on
-  const tool=turnPlug?'配線を引かない':lampCheck?'点灯を現車で確認':r.k==='tail-03'&&r.on?'固定ねじ4本　'+r.step.torque:tailWiring?'配線を挟まない':r.k==='fend-rear'&&r.step.clip?.parked===undefined&&!r.step.torque?(r.on?'手で掛ける':'適合工具・現物確認'):r.k==='tail-08'||r.k==='tail-10'?'手作業・現物確認':r.step.torque||r.step.tool
+  const tool=r.k==='fend-chain'&&r.on&&r.step.clip?.parked===undefined&&!r.step.torque?'手で2本を仮掛け':turnPlug?'配線を引かない':lampCheck?'点灯を現車で確認':r.k==='tail-03'&&r.on?'固定ねじ4本　'+r.step.torque:tailWiring?'配線を挟まない':r.k==='fend-rear'&&r.step.clip?.parked===undefined&&!r.step.torque?(r.on?'手で掛ける':'適合工具・現物確認'):r.k==='tail-08'||r.k==='tail-10'?'手作業・現物確認':r.step.torque||r.step.tool
   text(tool,1395,975,36,470,'#ffccc1')
   const head=r.list.find(a=>r.bolt(a).u>0&&r.bolt(a).u<1)
   const live=head&&r.k!=='rad'&&head.kind!=='point'?'【'+(r.list.indexOf(head)+1)+'】 '+sideText[head.side]+' ／ '+head.label+'    '+(head.kind==='nut'?(r.bolt(head).hand?(r.on?'キャップを戻す':'キャップを外す'):r.on?(r.bolt(head).u<.45?'手で掛ける':'規定値で締める'):'ミラーを支えて外す'):r.on&&head.kind==='screw'?(r.bolt(head).u<.72?'手でねじを掛ける':'締め付けを確認'):''):null
@@ -138,9 +140,13 @@ export function capture(stage:Awaited<ReturnType<typeof studio>>,gl:HTMLCanvasEl
    :r.k==='tail-06'||r.k==='tail-07'?jointCue(r)+'　　ツメの形と移動量は模式'
    :r.k==='tail-08'?'左パネル裏　／　'+jointCue(r)+'　　形と角度は模式'
    :r.k==='fend-identify'&&guide.key==='rear'?'キーを抜き車体を安定させ、排気系が冷えるまで待つ。赤い幅広のカバーを確認'
+   :r.k==='fend-chain'&&r.step.clip?.parked===false?'停止した状態で緩みと接触を点検。不明点があれば走行しない'
+   :r.k==='fend-chain'&&r.step.clip?.parked?jointCue(r)+'　／　'+(r.on?'ねじで引き寄せない':'経路は一例。引っ掛かれば中止')
    :r.step.clip?.parked===false?'ひび・ガタ・タイヤ接触を点検。異常や不明点が残る場合は走行しない'
    :r.step.clip?.parked?jointCue(r)+'　／　'+(r.on?'3か所を合わせる。ねじで引き寄せない':'取り出す方向は一例。干渉したら中止')
    :r.k==='fend-rear'?jointCue(r)+'　／　'+(head?head.label+(r.on&&!r.step.torque?'・抵抗があれば中止':'・工具の向きは現物で確認'):'固定位置・動かす方向は現物で確認')
+   :r.k==='chain-check'?'キーを抜き車体を安定して支持。後輪を回さず、青い擦れ止めは残す'
+   :r.k==='fend-chain'?jointCue(r)+'　／　'+(head?(head===r.list[0]?'後輪を透過。ねじ頭の側は推定':'位置・向きは現物確認'):'ガードを支える。抵抗があれば中止')
    :r.k==='tail-10'?'下側パネルを支えたまま、ロックを現物で確認。配線を引かない'
    :r.k==='tail-09'&&r.on&&t<.16?'尾灯のコネクターを先に接続。向きは現物確認'
    :r.k==='indicator'&&(r.on?t<.16:t>.71)?(r.on?'下から支えて車体へ寄せる。配線を引っ張らない':'下から支えて車体から離す。配線を引っ掛けない')
@@ -155,9 +161,9 @@ export function capture(stage:Awaited<ReturnType<typeof studio>>,gl:HTMLCanvasEl
    :r.k==='hook'?(r.on?'前後のフック（図の赤）を受け（図の青）の入口に合わせる':'前後のフック（図の赤）を受け（図の青）から車体後方へ抜く')
    :r.step.alert&&hint===r.step.loc?hint+'　／　'+r.step.alert:hint
   const prompt=r.k==='indy'?jointCue(r)+'　／　'+(r.step.side==='L'?'金具と灯体は共締め。レギュレーター本体のねじには触れない':'通し方が不明な場合や抵抗があれば止める'):r.k==='both'&&head?jointCue(r)+'　／　'+cue:cue
-  const checkAt=turnPlug||lampCheck?.98:r.k==='fend-rear'?.94:r.k==='both'?.94:.86
+  const checkAt=r.k==='fend-chain'?.957:turnPlug||lampCheck?.98:r.k==='fend-rear'?.94:r.k==='both'?.94:.86
   text(t>checkAt?r.step.check:prompt,55,1042,32,1290,'#dfe2e7')
-  const caption=guide.key==='rear'?'位置・方向・形状は推定':turnPlug?'色・ロック・動きは模式':lampCheck?'点灯は例・番号灯は現車確認':r.k==='tail-03'?'外装透過・取付板と位置は推定':r.k==='indy'?'形状は推定・配線端子は省略':r.k==='reg'||r.k==='indicator'
+  const caption=guide.key==='chain'?'位置・向き・経路は推定':guide.key==='rear'?'位置・方向・形状は推定':turnPlug?'色・ロック・動きは模式':lampCheck?'点灯は例・番号灯は現車確認':r.k==='tail-03'?'外装透過・取付板と位置は推定':r.k==='indy'?'形状は推定・配線端子は省略':r.k==='reg'||r.k==='indicator'
    ? !r.on&&head&&couplerMoving(r,head)?'矢印は外殻の動きの例':r.k==='reg'?'金具・配線・ロック形状は推定':'配線経路・ロック形状は推定'
    : '形状・工具・動作量は推定'
   text(caption,1460,1041,29,398,'#bec4cb')

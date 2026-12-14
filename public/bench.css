@@ -138,6 +138,8 @@ dialog p{line-height:1.7;margin:12px 0}.steprow{border-bottom:1px solid var(--ed
 .working .top button:first-child{flex:0 0 auto;justify-content:flex-start}
 .working .top button:first-child span{overflow:hidden;text-overflow:ellipsis}
 .working .top .read{flex:1;min-width:0;line-height:1.35;color:#871715;background:#fff0e6;padding:2px 6px}
+.working .top .read>span{min-width:0;white-space:normal;overflow-wrap:anywhere;text-align:left}
+.working .top .read>svg{flex-shrink:0}
 .read small{display:block;color:#843b24;letter-spacing:.05em;font-size:11px;text-align:left}
 .read small b{font-size:12px;letter-spacing:0;font-variant-numeric:tabular-nums;color:#77120e}
 .text .tool-check{font-size:14px;color:#434d59;border-left:2px solid #9ca6b0;padding-left:10px}
