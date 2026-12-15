@@ -1,0 +1,35 @@
+import assert from 'node:assert/strict'
+import {chromium} from 'playwright'
+
+const base=new URL(process.env.PITGUIDE_URL||'http://127.0.0.1:8033')
+const browser=await chromium.launch()
+try{
+ const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true})
+ const errors=[]
+ page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
+ page.on('pageerror',e=>errors.push(e.message))
+ await page.goto(base.origin+'/')
+ const link=page.locator('a[href="/triumph/daytona-675r/2014/side/cad.html"]')
+ assert.ok(await link.count(),'home has 3D diagram link')
+ await page.getByText('全外装メニュー',{exact:true}).click()
+ await page.waitForURL('**/triumph/daytona-675r/2014/side/?menu=courses')
+ await page.locator('dialog[open] [data-action="select"]').first().waitFor()
+ assert.equal(await page.locator('dialog[open] [data-action="select"]').count(),12)
+ await page.locator('dialog[open] [data-action="select"]').filter({hasText:'サイド・アンダー'}).click()
+ await page.locator('[data-action="start"]').click()
+ await page.locator('[data-action="steps"]').click()
+ await page.locator('[data-action="jump"][data-value="11"]').click()
+ await page.locator('[data-action="steps"]').click()
+ const row=page.locator('dialog[open] [data-action="jump"][data-value="11"]')
+ await row.waitFor()
+ assert.equal(await row.getAttribute('aria-current'),'step')
+ assert.equal(await row.evaluate(e=>{const r=e.getBoundingClientRect(),p=e.closest('dialog').getBoundingClientRect();return r.top>=p.top&&r.bottom<=p.bottom}),true)
+ await page.goBack()
+ await page.locator('dialog[open]').waitFor({state:'hidden'})
+ assert.match(await page.locator('.text h2').innerText(),/右カウルのスタッド/)
+ await page.goBack()
+ await page.locator('[data-action=resume]').waitFor()
+ await page.locator('[data-action=resume]').click()
+ assert.match(await page.locator('.text h2').innerText(),/右カウルのスタッド/)
+ assert.deepEqual(errors,[])
+}finally{await browser.close()}

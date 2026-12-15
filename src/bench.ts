@@ -86,9 +86,31 @@ function updatePreview(){
  positionPreview(photo,index)
  surface.append(photo)
 }
+// Keep a single history entry for a working session, not one per step.
+// Opening the step list on top of it should only cost one Back gesture.
+function enterWork(){
+ if(!preview||work||history.state?.pitWork)return
+ history.replaceState({pitHome:true},'')
+ history.pushState({pitWork:true},'')
+}
+window.addEventListener('popstate',()=>{
+ if(!preview)return
+ if(modal.open){modal.close();return}
+ if(history.state?.pitList&&work){action('steps')?.click();return}
+ if(history.state?.pitHome&&work)hero()
+ else if(history.state?.pitWork&&!work)resume()
+})
 modal.addEventListener('close',()=>{
+ if(modal.open)return
  const media=modal.querySelector('video')
  if(media){media.pause();media.removeAttribute('src');media.load()}
+ if(history.state?.pitList)history.back()
+ if(preview&&new URL(location.href).searchParams.get('menu')==='courses'){
+  const url=new URL(location.href)
+  url.searchParams.delete('menu')
+  url.searchParams.set('course',guide.key)
+  history.replaceState(history.state,'',url)
+ }
 })
 // While a film is visible, give its decoder and controls priority over
 // parsing geometry, generating meshes, compiling programs and caching.
@@ -561,7 +583,10 @@ document.addEventListener('click',async e=>{
   syncReadingCue()
  }
  if(a==='map'){beforeZoom=null;stop(true);stage?.toggle('map');sync()}
- if(a==='home'||a==='menu')hero()
+ if(a==='home'||a==='menu'){
+  if(history.state?.pitWork)history.back()
+  else hero()
+ }
  if(a==='courses')sheet('作業部位を選ぶ',guideRows())
  if(a==='select'){
   if(modal.open)modal.close()
@@ -581,8 +606,8 @@ document.addEventListener('click',async e=>{
   if(base){modal.close();guide=base;phase=v;go(0)}
  }
  if(a==='phase'){phase=v as Phase;hero()}
- if(a==='resume')resume()
- if(a==='start')go(0)
+ if(a==='resume'){enterWork();resume()}
+ if(a==='start'){enterWork();go(0)}
  if(a==='play')togglePlay()
  if(a==='rewind'){beforeZoom=null;stop(true);time=0;render()}
  if(a==='loop'){loop=(loop+1)%3;b.querySelector('span')!.textContent=['単発','反復','連続'][loop];toast(['この工程だけ再生','この工程を繰り返す','以降の工程を連続再生。完了は手動で記録'][loop])}
@@ -629,7 +654,12 @@ document.addEventListener('click',async e=>{
  }
  if(a==='finish'){modal.close();if(phase==='off'){phase='on';go(0)}else hero()}
  if(a==='steps'){
+  if(preview&&!history.state?.pitList)history.pushState({pitList:true},'')
   sheet('工程一覧','<p>'+guide.name+'　/　'+phaseText[phase]+'</p>'+guide[phase].map(s=>stepForSide(s,selectedSide)).map((s,j)=>'<div class="steprow">'+btn('jump',pad(j+1)+'　'+s.title,'',j===index?'current':'',String(j))+(done(s)?btn('undo','完了を取り消す','check','checked',String(j),true):'')+'</div>').join(''))
+  const current=modal.querySelector<HTMLButtonElement>('.steprow .current')
+  current?.setAttribute('aria-current','step')
+  current?.focus({preventScroll:true})
+  current?.scrollIntoView({block:'center',behavior:'instant'})
   modal.querySelector('.steprow .current')?.setAttribute('aria-current','step')
  }
  if(a==='undo'){memory.mark(key(steps()[Number(v)]),false);modal.close();go(index)}
@@ -692,6 +722,7 @@ async function init(){
  }
  else{
   hero()
+  if(preview&&!watch&&params.get('menu')==='courses')action('courses')?.click()
   if(watch){
    const chapter=Array.from(detail.querySelectorAll<HTMLButtonElement>('[data-action=film-at]')).find(b=>b.dataset.value===requested)
    if(chapter)chapter.click()

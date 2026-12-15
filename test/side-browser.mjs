@@ -34,7 +34,7 @@ try {
   report.urls.home = { status: home.status(), url: page.url() }
   await page.screenshot({ path: path.join(out, 'garage.png'), fullPage: true })
   report.screenshots.push('garage.png')
-  const cowlLink = page.locator(`a[href="${sidePath}"]`).filter({ hasText: 'カウル脱着' })
+  const cowlLink = page.locator(`a[href="${sidePath}?course=side"]`).filter({ hasText: 'カウル脱着' })
   await cowlLink.waitFor({ state: 'visible' })
   await cowlLink.click()
   await page.waitForURL(url => url.pathname === sidePath)

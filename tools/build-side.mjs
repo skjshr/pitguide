@@ -218,13 +218,17 @@ const films=['off','on'].map(phase=>{
   return `<a href="${scope}?film=${encodeURIComponent(first)}"><svg aria-hidden="true" viewBox="0 0 18 18"><path fill="currentColor" d="M4 2.8v12.4L15 9Z"/></svg>${label}</a>`
 })
 assert.equal(garage.split(cta).length,2)
-const home=garage.replace(cta,'<a class="action" href="'+scope+'">').replace('整備手順\n','カウル脱着\n')
+const home=garage.replace(cta,'<a class="action" href="'+scope+'?course='+side.key+'">').replace('整備手順\n','カウル脱着\n')
   .replace('class="photo" href="'+vehicle.route+'"','class="photo" href="'+scope+'"')
+  .replace('href="'+vehicle.route+'cad.html"','href="'+scope+'cad.html"')
   .replaceAll(vehicle.route+'hero.webp',scope+'hero.webp')
   .replaceAll(vehicle.route+'mark.svg',scope+'mark.svg')
-  .replace(/<p class="spec">.*?<\/p>/,`<p class="spec">カウル脱着 ${side.off.length+side.on.length}工程<span></span><a href="${vehicle.route}">全外装メニュー</a></p>`)
+  .replace(/<p class="spec">.*?<\/p>/,`<p class="spec"><a href="${scope}?menu=courses">全外装メニュー</a><span></span>${courses.length}コース</p>`)
   .replace('    </div>\n    <span class="vin">',`      <nav class="films" aria-label="サイド・アンダーカウルの動画">${films.join('')}</nav>\n    </div>\n    <span class="vin">`)
 assert.ok(home.includes('カウル脱着') && home.includes('全外装メニュー') && films.every(film=>home.includes(film)))
+for(const [,href] of home.matchAll(/<a\b[^>]*href="([^"]+)"/g)){
+  assert.ok(href.startsWith(scope),'Garage links must stay in the current guide: '+href)
+}
 await writeFile(path.join(out,'garage.html'),home)
 const files={}
 for(const file of [...new Set([...offline,...media,...Object.keys(extras),'sw.js','garage.html'])].sort()){
